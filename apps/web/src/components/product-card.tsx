@@ -16,6 +16,7 @@ export interface ProductCardData {
   categoryName: string;
   categorySlug: string;
   basePrice: string;
+  maxPrice?: string | null;
   compareAtPrice?: string | null;
   currency: string;
   isNewArrival?: boolean;
@@ -128,7 +129,9 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         <div className="mt-2.5 flex items-center justify-between">
           <div className="flex items-baseline gap-2">
             <span className="font-mono text-xs font-semibold tabular-nums text-[#161311]">
-              {formatMoney(product.basePrice, product.currency)}
+              {product.maxPrice
+                ? `${formatMoney(product.basePrice, product.currency)} – ${formatMoney(product.maxPrice, product.currency)}`
+                : formatMoney(product.basePrice, product.currency)}
             </span>
             {product.compareAtPrice && (
               <span className="font-mono text-[11px] tabular-nums text-[#635a52] line-through">

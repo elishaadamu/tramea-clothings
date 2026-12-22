@@ -2,10 +2,16 @@ import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EditorialFacetBackdrop } from "@tramea/ui";
+import { queryStorefrontProducts } from "@/lib/store-data";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "About TRAMÉA" };
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const latest = await queryStorefrontProducts({ sort: "newest", pageSize: 1 });
+  const editorialProduct = latest.items[0] ?? null;
+
   return (
     <div>
       <section className="relative overflow-hidden bg-[#161311] py-24 text-[#f7f4ef]">
@@ -24,7 +30,18 @@ export default function AboutPage() {
       </section>
       <section className="mx-auto grid max-w-[1100px] gap-12 px-6 py-20 md:grid-cols-2 lg:px-10">
         <div>
-          <img src="/images/cat-clothing.jpg" alt="TRAMÉA tailoring" className="aspect-[3/4] w-full object-cover clip-corner-tr" />
+          {editorialProduct ? (
+            <img
+              src={editorialProduct.primaryImage}
+              alt={editorialProduct.title}
+              referrerPolicy="no-referrer"
+              className="aspect-[3/4] w-full object-cover clip-corner-tr"
+            />
+          ) : (
+            <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#161311] clip-corner-tr">
+              <EditorialFacetBackdrop className="pointer-events-none absolute inset-0 h-full w-full" />
+            </div>
+          )}
         </div>
         <div className="flex flex-col justify-center space-y-6">
           <h2 className="font-serif text-3xl font-medium">Zero excess, deliberate craft.</h2>

@@ -11,11 +11,14 @@ export async function GET() {
     const store = await getDefaultStore();
     const [rawProducts, demoSupplierProductCount] = await Promise.all([
       db.product.findMany({
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
         include: {
           category: true,
-          images: { orderBy: { sortOrder: "asc" }, take: 1 },
-          variants: { include: { inventory: true, mappings: true } },
+          images: { orderBy: { sortOrder: "asc" } },
+          variants: {
+            orderBy: [{ color: "asc" }, { price: "asc" }],
+            include: { inventory: true, mappings: true },
+          },
           orderItems: { select: { orderId: true, order: { select: { isDemo: true } } } },
         },
       }),
@@ -124,19 +127,168 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   try {
     const session = await requireAdminApi("products:write");
-    const body = (await req.json()) as { id?: string; status?: "DRAFT" | "ACTIVE" | "ARCHIVED"; basePrice?: string };
+    const body = (await req.json()) as {
+      id?: string;
+      status?: "DRAFT" | "ACTIVE" | "ARCHIVED";
+      title?: string;
+      subtitle?: string | null;
+      description?: string;
+      categoryId?: string;
+      basePrice?: string;
+      compareAtPrice?: string | null;
+      isFeatured?: boolean;
+      isBestseller?: boolean;
+      isNewArrival?: boolean;
+      variants?: Array<{
+        id: string;
+        price?: string;
+        compareAtPrice?: string | null;
+        stock?: number;
+        isActive?: boolean;
+      }>;
+      addImage?: { url: string; altText?: string; variantColor?: string | null; isPrimary?: boolean };
+      deleteImageId?: string;
+      setPrimaryImageId?: string;
+      updateImage?: { id: string; variantColor?: string | null };
+    };
     if (!body.id) return NextResponse.json({ error: "Product ID required" }, { status: 422 });
     const store = await getDefaultStore();
-    const before = await db.product.findUnique({ where: { id: body.id } });
+    const before = await db.product.findUnique({
+      where: { id: body.id },
+      include: { variants: true, images: true },
+    });
     if (!before) return NextResponse.json({ error: "Product not found" }, { status: 404 });
 
-    const updated = await db.product.update({
-      where: { id: body.id },
-      data: {
-        ...(body.status ? { status: body.status } : {}),
-        ...(body.basePrice ? { basePrice: body.basePrice } : {}),
+    const normalizeMoney = (raw: string | undefined | null): string | null => {
+      if (raw === null || raw === undefined || raw.trim() === "") return null;
+      const cleaned = raw.replace(/[^0-9.]/g, "");
+      const num = Number(cleaned);
+      if (!Number.isFinite(num) || num < 0) return null;
+      return num.toFixed(2);
+    };
+
+    const updated = await db.$transaction(
+      async (tx) => {
+        if (body.variants && body.variants.length > 0) {
+          for (const vPatch of body.variants) {
+            const belongs = before.variants.some((v) => v.id === vPatch.id);
+            if (!belongs) continue;
+            const cleanPrice = normalizeMoney(vPatch.price);
+            const cleanCompare =
+              vPatch.compareAtPrice === null ? null : normalizeMoney(vPatch.compareAtPrice);
+            const stockVal =
+              typeof vPatch.stock === "number" && Number.isFinite(vPatch.stock)
+                ? Math.max(0, Math.floor(vPatch.stock))
+                : undefined;
+
+            await tx.productVariant.update({
+              where: { id: vPatch.id },
+              data: {
+                ...(cleanPrice ? { price: cleanPrice } : {}),
+                ...(vPatch.compareAtPrice !== undefined ? { compareAtPrice: cleanCompare } : {}),
+                ...(typeof vPatch.isActive === "boolean" ? { isActive: vPatch.isActive } : {}),
+                ...(stockVal !== undefined
+                  ? {
+                      availabilityStatus:
+                        stockVal === 0 ? "OUT_OF_STOCK" : stockVal <= 5 ? "LOW_STOCK" : "IN_STOCK",
+                    }
+                  : {}),
+              },
+            });
+
+            if (stockVal !== undefined) {
+              await tx.inventory.upsert({
+                where: { variantId: vPatch.id },
+                update: { localStock: stockVal },
+                create: { variantId: vPatch.id, localStock: stockVal, supplierStock: stockVal },
+              });
+            }
+          }
+        }
+
+        if (body.addImage?.url?.trim()) {
+          const url = body.addImage.url.trim();
+          if (body.addImage.isPrimary) {
+            await tx.productImage.updateMany({
+              where: { productId: before.id },
+              data: { isPrimary: false },
+            });
+          }
+          await tx.productImage.create({
+            data: {
+              productId: before.id,
+              url,
+              altText: body.addImage.altText?.trim() || `${before.title} image`,
+              variantColor: body.addImage.variantColor?.trim() || null,
+              sortOrder: body.addImage.isPrimary ? 0 : before.images.length,
+              isPrimary: Boolean(body.addImage.isPrimary) || before.images.length === 0,
+            },
+          });
+        }
+
+        if (body.deleteImageId) {
+          await tx.productImage.deleteMany({
+            where: { id: body.deleteImageId, productId: before.id },
+          });
+        }
+
+        if (body.setPrimaryImageId) {
+          await tx.productImage.updateMany({
+            where: { productId: before.id },
+            data: { isPrimary: false, sortOrder: 1 },
+          });
+          await tx.productImage.updateMany({
+            where: { id: body.setPrimaryImageId, productId: before.id },
+            data: { isPrimary: true, sortOrder: 0 },
+          });
+        }
+
+        if (body.updateImage?.id) {
+          await tx.productImage.updateMany({
+            where: { id: body.updateImage.id, productId: before.id },
+            data: { variantColor: body.updateImage.variantColor?.trim() || null },
+          });
+        }
+
+        let computedBasePrice = normalizeMoney(body.basePrice);
+        if (body.variants && body.variants.length > 0 && !computedBasePrice) {
+          const refreshed = await tx.productVariant.findMany({
+            where: { productId: before.id, isActive: true },
+            select: { price: true },
+          });
+          const nums = refreshed.map((r) => Number(r.price)).filter((n) => n > 0);
+          if (nums.length > 0) {
+            computedBasePrice = Math.min(...nums).toFixed(2);
+          }
+        }
+
+        const cleanCompareAt =
+          body.compareAtPrice === null ? null : normalizeMoney(body.compareAtPrice);
+
+        return tx.product.update({
+          where: { id: before.id },
+          data: {
+            ...(body.status ? { status: body.status } : {}),
+            ...(body.title?.trim() ? { title: body.title.trim() } : {}),
+            ...(body.subtitle !== undefined ? { subtitle: body.subtitle?.trim() || null } : {}),
+            ...(body.description?.trim() ? { description: body.description.trim() } : {}),
+            ...(body.categoryId ? { categoryId: body.categoryId } : {}),
+            ...(computedBasePrice ? { basePrice: computedBasePrice } : {}),
+            ...(body.compareAtPrice !== undefined ? { compareAtPrice: cleanCompareAt } : {}),
+            ...(typeof body.isFeatured === "boolean" ? { isFeatured: body.isFeatured } : {}),
+            ...(typeof body.isBestseller === "boolean" ? { isBestseller: body.isBestseller } : {}),
+            ...(typeof body.isNewArrival === "boolean" ? { isNewArrival: body.isNewArrival } : {}),
+          },
+          include: {
+            category: true,
+            images: { orderBy: { sortOrder: "asc" } },
+            variants: { orderBy: [{ color: "asc" }, { price: "asc" }], include: { inventory: true } },
+          },
+        });
       },
-    });
+      { maxWait: 10000, timeout: 25000 }
+    );
+
     await logAuditEvent({
       storeId: store.id,
       actorId: session.userId,
@@ -144,13 +296,28 @@ export async function PATCH(req: Request) {
       action: "PRODUCT_UPDATED",
       entityType: "Product",
       entityId: updated.id,
-      before: { status: before.status, basePrice: before.basePrice.toString() },
-      after: { status: updated.status, basePrice: updated.basePrice.toString() },
+      before: {
+        status: before.status,
+        basePrice: before.basePrice.toString(),
+        isFeatured: before.isFeatured,
+        isBestseller: before.isBestseller,
+        isNewArrival: before.isNewArrival,
+      },
+      after: {
+        status: updated.status,
+        basePrice: updated.basePrice.toString(),
+        isFeatured: updated.isFeatured,
+        isBestseller: updated.isBestseller,
+        isNewArrival: updated.isNewArrival,
+      },
     });
     return NextResponse.json({ product: updated });
   } catch (err) {
     if (err instanceof AppError) return NextResponse.json({ error: err.message }, { status: err.statusCode });
-    return NextResponse.json({ error: "Failed to update product" }, { status: 500 });
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Failed to update product" },
+      { status: 500 }
+    );
   }
 }
 

@@ -13,6 +13,19 @@ interface SupplierRow {
   isDemo: boolean;
 }
 
+interface PreviewVariant {
+  externalVariantId: string;
+  sku: string;
+  attributes: Record<string, string>;
+  imageUrl?: string;
+  costPrice: string;
+  shippingCost?: string;
+  stockQuantity: number;
+  suggestedPrice?: string;
+  estimatedProfit?: string;
+  marginPercent?: string;
+}
+
 interface PreviewProduct {
   externalProductId: string;
   sourceUrl: string;
@@ -23,14 +36,7 @@ interface PreviewProduct {
   images: string[];
   baseCost: string;
   shippingCost: string;
-  variants: Array<{
-    externalVariantId: string;
-    sku: string;
-    attributes: Record<string, string>;
-    imageUrl?: string;
-    costPrice: string;
-    stockQuantity: number;
-  }>;
+  variants: PreviewVariant[];
 }
 
 const QUICK_SEARCH_PRESETS = [
@@ -52,12 +58,18 @@ export default function AdminImporterPage() {
   // Modal state
   const [modalOpen, setModalOpen] = useState(false);
   const [preview, setPreview] = useState<PreviewProduct | null>(null);
+  const [hasVariablePricing, setHasVariablePricing] = useState(false);
+  const [pricingRuleName, setPricingRuleName] = useState<string>("");
   const [activeThumbIdx, setActiveThumbIdx] = useState(0);
   const [stagedId, setStagedId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editDescription, setEditDescription] = useState("");
   const [editPrice, setEditPrice] = useState("149.99");
+  const [variantPrices, setVariantPrices] = useState<Record<string, string>>({});
   const [editCategory, setEditCategory] = useState("womens-clothing");
+  const [flagFeatured, setFlagFeatured] = useState(false);
+  const [flagNewArrival, setFlagNewArrival] = useState(true);
+  const [flagBestseller, setFlagBestseller] = useState(false);
   const [modalMsg, setModalMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [publishedLink, setPublishedLink] = useState<{ slug: string; sku: string; status: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -78,7 +90,6 @@ export default function AdminImporterPage() {
       });
   }, []);
 
-  // Close modal with Escape
   useEffect(() => {
     if (!modalOpen) return;
     function onKeyDown(e: KeyboardEvent) {
@@ -109,6 +120,20 @@ export default function AdminImporterPage() {
     return out;
   }, [preview]);
 
+  const priceSummary = useMemo(() => {
+    if (!preview || preview.variants.length === 0) return null;
+    const costs = preview.variants.map((v) => Number(v.costPrice)).filter((n) => Number.isFinite(n));
+    const sells = preview.variants
+      .map((v) => Number(variantPrices[v.externalVariantId] ?? v.suggestedPrice ?? editPrice))
+      .filter((n) => Number.isFinite(n) && n > 0);
+    return {
+      minCost: costs.length ? Math.min(...costs) : 0,
+      maxCost: costs.length ? Math.max(...costs) : 0,
+      minSell: sells.length ? Math.min(...sells) : 0,
+      maxSell: sells.length ? Math.max(...sells) : 0,
+    };
+  }, [preview, variantPrices, editPrice]);
+
   async function handlePreview(urlOverride?: string) {
     const targetUrl = (urlOverride ?? sourceUrl).trim();
     if (!targetUrl) {
@@ -122,6 +147,9 @@ export default function AdminImporterPage() {
     setPublishedLink(null);
     setPreview(null);
     setActiveThumbIdx(0);
+    setFlagFeatured(false);
+    setFlagNewArrival(true);
+    setFlagBestseller(false);
     setModalOpen(true);
 
     try {
@@ -130,21 +158,57 @@ export default function AdminImporterPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mode: "preview", supplierId, sourceUrl: targetUrl }),
       });
-      const data = (await res.json()) as { preview?: PreviewProduct; error?: string };
+      const data = (await res.json()) as {
+        preview?: PreviewProduct;
+        hasVariablePricing?: boolean;
+        pricingRuleName?: string;
+        error?: string;
+      };
       if (!res.ok || !data.preview) {
         setModalMsg({ kind: "err", text: data.error ?? "Preview failed" });
         return;
       }
       setPreview(data.preview);
+      setHasVariablePricing(Boolean(data.hasVariablePricing));
+      setPricingRuleName(data.pricingRuleName ?? "Miterline Pricing Rule");
       setEditTitle(data.preview.title);
       setEditDescription(data.preview.description);
       setEditCategory(data.preview.categoryHint ?? "womens-clothing");
-      const landed = Number(data.preview.baseCost) + Number(data.preview.shippingCost);
-      const suggested = landed > 0 ? Math.max(landed * 2.4, landed + 16) : 49.99;
-      setEditPrice(`${Math.floor(suggested)}.99`);
+
+      const perVariantMap: Record<string, string> = {};
+      for (const v of data.preview.variants) {
+        const landed = Number(v.costPrice) + Number(v.shippingCost ?? data.preview.shippingCost ?? 0);
+        const fallbackSell = landed > 0 ? `${Math.floor(Math.max(landed * 2.4, landed + 16))}.99` : "49.99";
+        perVariantMap[v.externalVariantId] = v.suggestedPrice ?? fallbackSell;
+      }
+      setVariantPrices(perVariantMap);
+
+      const numericSells = Object.values(perVariantMap).map(Number).filter((n) => Number.isFinite(n) && n > 0);
+      setEditPrice(numericSells.length > 0 ? Math.min(...numericSells).toFixed(2) : "49.99");
     } finally {
       setBusy(false);
     }
+  }
+
+  function applyFlatPriceToAll() {
+    if (!preview) return;
+    const num = Number(editPrice);
+    if (!Number.isFinite(num) || num <= 0) return;
+    const formatted = num.toFixed(2);
+    const next: Record<string, string> = {};
+    for (const v of preview.variants) {
+      next[v.externalVariantId] = formatted;
+    }
+    setVariantPrices(next);
+  }
+
+  function resetToAliExpressSuggested() {
+    if (!preview) return;
+    const next: Record<string, string> = {};
+    for (const v of preview.variants) {
+      next[v.externalVariantId] = v.suggestedPrice ?? editPrice;
+    }
+    setVariantPrices(next);
   }
 
   async function stageCurrentProduct(): Promise<string | null> {
@@ -197,7 +261,11 @@ export default function AdminImporterPage() {
           title: editTitle,
           description: editDescription,
           retailPrice: editPrice,
+          variantPrices,
           categorySlug: editCategory,
+          isFeatured: flagFeatured,
+          isNewArrival: flagNewArrival,
+          isBestseller: flagBestseller,
           publishNow,
         }),
       });
@@ -216,7 +284,7 @@ export default function AdminImporterPage() {
       });
       setModalMsg({
         kind: "ok",
-        text: `${publishNow ? "Published live" : "Saved as Draft"}: ${data.product.sku} with auto-mapped variants & colour images.`,
+        text: `${publishNow ? "Published live" : "Saved as Draft"}: ${data.product.sku} with individual variant prices & colour images.`,
       });
       setMsg({
         kind: "ok",
@@ -296,16 +364,16 @@ export default function AdminImporterPage() {
         </span>
         <h1 className="mt-2 text-2xl font-bold tracking-tight">Miterline Product Importer</h1>
         <p className="mt-1 text-xs text-[#635a52]">
-          Search live AliExpress listings, pull <strong>DS Bestsellers / Hot Sales</strong>, or paste a product URL/ID. Clicking any product opens a focused publish modal directly over your screen.
+          Each size, length, or colour variant automatically receives its own selling price calculated directly from AliExpress&apos;s real per-SKU supplier cost — editable inside the modal before publishing.
         </p>
       </div>
 
       {/* Honest permission scope notice */}
       <div className="border border-[#d6cec2] bg-[#ede8df] p-4 text-xs text-[#3f3833]">
-        <strong>API Scope:</strong> Your connected app currently uses the active{" "}
+        <strong>API Scope:</strong> Your connected app uses the active{" "}
         <span className="font-mono font-semibold">AliExpress-dropship</span> permission group (text search,{" "}
-        <span className="font-mono">DS bestseller</span> hot-sales feed, product details, variants, stock &amp; pricing).{" "}
-        <span className="font-mono font-semibold">AE-Affiliate</span> endpoints (referral links, featured promos, commission queries) belong to a separate permission group and Portals account, so they are not enabled here.
+        <span className="font-mono">DS bestseller</span> hot-sales feed, product details, per-SKU costs, stock &amp; images).{" "}
+        <span className="font-mono font-semibold">AE-Affiliate</span> requires a separate permission group and Portals account, so it is not enabled here.
       </div>
 
       {msg && (
@@ -494,12 +562,12 @@ export default function AdminImporterPage() {
             if (e.target === e.currentTarget && !busy) setModalOpen(false);
           }}
         >
-          <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden border border-[#161311] bg-[#f7f4ef]">
+          <div className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden border border-[#161311] bg-[#f7f4ef]">
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-[#d6cec2] bg-white px-6 py-4">
               <div>
                 <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#6e542e]">
-                  {preview ? `EXT ID: ${preview.externalProductId}` : "Loading Listing..."}
+                  {preview ? `EXT ID: ${preview.externalProductId} · ${pricingRuleName}` : "Loading Listing..."}
                 </p>
                 <h2 className="text-sm font-bold uppercase tracking-[0.12em]">
                   Preview &amp; Publish to Storefront
@@ -540,12 +608,12 @@ export default function AdminImporterPage() {
 
               {!preview ? (
                 <div className="py-16 text-center text-xs text-[#635a52]">
-                  {busy ? "Fetching live images, variants, pricing, and stock..." : "Could not load preview."}
+                  {busy ? "Fetching live images, per-SKU prices, variants, and stock..." : "Could not load preview."}
                 </div>
               ) : (
                 <div className="grid gap-6 lg:grid-cols-12">
                   {/* Image Gallery */}
-                  <div className="space-y-3 lg:col-span-5">
+                  <div className="space-y-3 lg:col-span-4">
                     {galleryImages[activeThumbIdx] ? (
                       <img
                         src={galleryImages[activeThumbIdx]}
@@ -576,19 +644,33 @@ export default function AdminImporterPage() {
                     )}
                   </div>
 
-                  {/* Form & Variants */}
-                  <div className="space-y-4 lg:col-span-7">
-                    <div className="flex flex-wrap gap-2 text-xs">
-                      <span className="border border-[#d6cec2] bg-white px-3 py-1 font-mono">
-                        Cost: {formatMoney(preview.baseCost, "USD")}
-                      </span>
-                      <span className="border border-[#d6cec2] bg-white px-3 py-1 font-mono">
-                        Shipping: {formatMoney(preview.shippingCost, "USD")}
-                      </span>
-                      <span className="border border-[#d6cec2] bg-white px-3 py-1 font-mono">
-                        {preview.variants.length} Variant{preview.variants.length === 1 ? "" : "s"}
-                      </span>
-                    </div>
+                  {/* Form & Per-Variant Pricing */}
+                  <div className="space-y-4 lg:col-span-8">
+                    {priceSummary && (
+                      <div className="flex flex-wrap gap-2 text-xs">
+                        <span className="border border-[#d6cec2] bg-white px-3 py-1 font-mono">
+                          AliExpress Cost:{" "}
+                          {priceSummary.minCost === priceSummary.maxCost
+                            ? formatMoney(priceSummary.minCost.toFixed(2), "USD")
+                            : `${formatMoney(priceSummary.minCost.toFixed(2), "USD")} – ${formatMoney(priceSummary.maxCost.toFixed(2), "USD")}`}
+                        </span>
+                        <span className="border border-[#d6cec2] bg-white px-3 py-1 font-mono">
+                          Your Price Range:{" "}
+                          {priceSummary.minSell === priceSummary.maxSell
+                            ? formatMoney(priceSummary.minSell.toFixed(2), "USD")
+                            : `${formatMoney(priceSummary.minSell.toFixed(2), "USD")} – ${formatMoney(priceSummary.maxSell.toFixed(2), "USD")}`}
+                        </span>
+                        <span className="border border-[#d6cec2] bg-white px-3 py-1 font-mono">
+                          {preview.variants.length} Variant{preview.variants.length === 1 ? "" : "s"}
+                        </span>
+                      </div>
+                    )}
+
+                    {hasVariablePricing && (
+                      <div className="border border-[#7c4f0b] bg-[#f5ebdc] px-3.5 py-2.5 text-xs text-[#7c4f0b]">
+                        <strong>Variable AliExpress pricing detected:</strong> Different sizes/lengths have different supplier costs, so each variant below has its own calculated selling price automatically. You can override any single row before publishing.
+                      </div>
+                    )}
 
                     <div>
                       <label className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#635a52]">
@@ -606,7 +688,7 @@ export default function AdminImporterPage() {
                         Description
                       </label>
                       <textarea
-                        rows={3}
+                        rows={2}
                         value={editDescription}
                         onChange={(e) => setEditDescription(e.target.value)}
                         className="mt-1 w-full border border-[#b5aa9a] bg-white px-3 py-2 text-xs leading-relaxed"
@@ -631,35 +713,95 @@ export default function AdminImporterPage() {
                       </div>
                       <div>
                         <label className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#635a52]">
-                          Retail Price (USD)
+                          Bulk Flat Price Helper (USD)
                         </label>
-                        <input
-                          value={editPrice}
-                          onChange={(e) => setEditPrice(e.target.value)}
-                          className="mt-1 w-full border border-[#b5aa9a] bg-white px-3 py-2 font-mono text-sm"
-                        />
+                        <div className="mt-1 flex gap-2">
+                          <input
+                            value={editPrice}
+                            onChange={(e) => setEditPrice(e.target.value)}
+                            className="w-full border border-[#b5aa9a] bg-white px-3 py-2 font-mono text-sm"
+                          />
+                          <button
+                            type="button"
+                            onClick={applyFlatPriceToAll}
+                            className="shrink-0 border border-[#161311] bg-white px-2.5 text-[10px] font-semibold uppercase hover:bg-[#ede8df]"
+                          >
+                            Apply All
+                          </button>
+                          <button
+                            type="button"
+                            onClick={resetToAliExpressSuggested}
+                            className="shrink-0 border border-[#d6cec2] bg-white px-2.5 text-[10px] font-semibold uppercase text-[#635a52] hover:border-[#161311]"
+                          >
+                            Auto
+                          </button>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="max-h-48 overflow-y-auto border border-[#d6cec2] bg-white">
+                    {/* Homepage Placement Toggles */}
+                    <div className="flex flex-wrap items-center gap-4 border border-[#d6cec2] bg-white px-4 py-3 text-xs">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#635a52]">
+                        Homepage Placement:
+                      </span>
+                      <label className="inline-flex cursor-pointer items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          checked={flagFeatured}
+                          onChange={(e) => setFlagFeatured(e.target.checked)}
+                        />
+                        <span>Featured (Hero &amp; Capsule)</span>
+                      </label>
+                      <label className="inline-flex cursor-pointer items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          checked={flagNewArrival}
+                          onChange={(e) => setFlagNewArrival(e.target.checked)}
+                        />
+                        <span>New Arrival</span>
+                      </label>
+                      <label className="inline-flex cursor-pointer items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          checked={flagBestseller}
+                          onChange={(e) => setFlagBestseller(e.target.checked)}
+                        />
+                        <span>Bestseller</span>
+                      </label>
+                    </div>
+
+                    {/* Variants & Per-SKU Selling Price Table */}
+                    <div className="max-h-60 overflow-y-auto border border-[#d6cec2] bg-white">
                       <table className="w-full text-left font-mono text-[11px]">
                         <thead className="sticky top-0 bg-[#ede8df] text-[#635a52]">
                           <tr>
-                            <th className="p-2">SKU</th>
-                            <th className="p-2">Attributes</th>
-                            <th className="p-2">Cost</th>
+                            <th className="p-2">Variant</th>
+                            <th className="p-2">AE Cost</th>
                             <th className="p-2">Stock</th>
+                            <th className="p-2">Sell Price ($)</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#d6cec2]">
                           {preview.variants.map((v) => (
                             <tr key={v.externalVariantId}>
-                              <td className="p-2">{v.sku}</td>
-                              <td className="p-2">
-                                {Object.values(v.attributes).filter(Boolean).join(" / ")}
+                              <td className="p-2 font-sans text-xs">
+                                {Object.values(v.attributes).filter(Boolean).join(" / ") || v.sku}
                               </td>
-                              <td className="p-2">${v.costPrice}</td>
+                              <td className="p-2 text-[#635a52]">${v.costPrice}</td>
                               <td className="p-2">{v.stockQuantity}</td>
+                              <td className="p-1.5">
+                                <input
+                                  value={variantPrices[v.externalVariantId] ?? v.suggestedPrice ?? editPrice}
+                                  onChange={(e) =>
+                                    setVariantPrices((prev) => ({
+                                      ...prev,
+                                      [v.externalVariantId]: e.target.value,
+                                    }))
+                                  }
+                                  aria-label={`Selling price for ${v.sku}`}
+                                  className="w-24 border border-[#b5aa9a] bg-[#f7f4ef] px-2 py-1 font-mono text-xs font-semibold"
+                                />
+                              </td>
                             </tr>
                           ))}
                         </tbody>

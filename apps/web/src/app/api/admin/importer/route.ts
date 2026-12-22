@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { db } from "@tramea/database";
 import { importProductUrlSchema } from "@tramea/validation";
 import { AppError, slugify } from "@tramea/shared";
-import { calculateSellingPrice, supplierRegistry, type SupplierProvider } from "@tramea/supplier-core";
+import {
+  calculateSellingPrice,
+  supplierRegistry,
+  type PricingRuleInput,
+  type SupplierProvider,
+} from "@tramea/supplier-core";
 import { AliExpressProvider } from "@tramea/supplier-aliexpress";
 import { requireAdminApi } from "@/lib/auth";
 import { getDefaultStore, logAuditEvent } from "@/lib/audit";
@@ -30,6 +35,50 @@ async function resolveProviderForSupplier(
   return supplierRegistry.get(adapterKey);
 }
 
+async function resolvePricingRuleConfig(
+  storeId: string,
+  categorySlug?: string | null
+): Promise<{ ruleName: string; config: PricingRuleInput }> {
+  const category = categorySlug
+    ? await db.category.findFirst({ where: { storeId, slug: categorySlug } })
+    : null;
+
+  const categoryRule = category
+    ? await db.pricingRule.findFirst({
+        where: { storeId, scope: "CATEGORY", scopeId: category.id, isActive: true },
+        orderBy: { priority: "desc" },
+      })
+    : null;
+
+  const rule =
+    categoryRule ??
+    (await db.pricingRule.findFirst({
+      where: { storeId, scope: "GLOBAL", isActive: true },
+      orderBy: { priority: "desc" },
+    }));
+
+  return {
+    ruleName: rule?.name ?? "Default 140% Markup",
+    config: {
+      markupType: rule?.markupType ?? "PERCENTAGE",
+      markupValue: rule?.markupValue.toString() ?? "140.00",
+      includeShipping: rule?.includeShipping ?? true,
+      currencyConversionRate: rule?.currencyConversionRate.toString() ?? "1.00",
+      paymentFeePercent: rule?.paymentFeePercent.toString() ?? "2.90",
+      paymentFeeFixed: rule?.paymentFeeFixed.toString() ?? "0.30",
+      minProfitAmount: rule?.minProfitAmount.toString() ?? "12.00",
+      roundingRule: rule?.roundingRule ?? "END_99",
+    },
+  };
+}
+
+function normalizePriceString(raw: string | undefined, fallback: string): string {
+  const cleaned = String(raw ?? "").replace(/[^0-9.]/g, "");
+  const num = Number(cleaned);
+  if (!cleaned || !Number.isFinite(num) || num <= 0) return fallback;
+  return num.toFixed(2);
+}
+
 export async function POST(req: Request) {
   try {
     const session = await requireAdminApi("suppliers:manage");
@@ -46,6 +95,10 @@ export async function POST(req: Request) {
       description?: string;
       categorySlug?: string;
       retailPrice?: string;
+      variantPrices?: Record<string, string>;
+      isFeatured?: boolean;
+      isBestseller?: boolean;
+      isNewArrival?: boolean;
       publishNow?: boolean;
     };
 
@@ -94,28 +147,59 @@ export async function POST(req: Request) {
       });
       if (!sp) return NextResponse.json({ error: "Staged supplier product not found" }, { status: 404 });
 
+      const targetCategorySlug = body.categorySlug ?? sp.categoryHint ?? "womens-clothing";
       const category = await db.category.findFirst({
-        where: { storeId: store.id, slug: body.categorySlug ?? sp.categoryHint ?? "womens-clothing" },
+        where: { storeId: store.id, slug: targetCategorySlug },
       });
       const fallbackCat = category ?? (await db.category.findFirst({ where: { storeId: store.id } }));
       if (!fallbackCat) return NextResponse.json({ error: "No store category exists" }, { status: 400 });
 
       const title = body.title?.trim() || sp.title.replace(/^\[DEMO\]\s*/i, "");
       const description = body.description?.trim() || sp.description;
-      const rule = await db.pricingRule.findFirst({
-        where: { storeId: store.id, scope: "GLOBAL", isActive: true },
-      });
-      const pricing = calculateSellingPrice(sp.baseCost.toString(), sp.shippingCost.toString(), {
-        markupType: rule?.markupType ?? "PERCENTAGE",
-        markupValue: rule?.markupValue.toString() ?? "140.00",
-        includeShipping: rule?.includeShipping ?? true,
-        currencyConversionRate: rule?.currencyConversionRate.toString() ?? "1.00",
-        paymentFeePercent: rule?.paymentFeePercent.toString() ?? "2.90",
-        paymentFeeFixed: rule?.paymentFeeFixed.toString() ?? "0.30",
-        minProfitAmount: rule?.minProfitAmount.toString() ?? "12.00",
-        roundingRule: rule?.roundingRule ?? "END_99",
-      });
-      const finalPrice = body.retailPrice?.trim() || pricing.roundedSellingPrice;
+      const { config: ruleConfig } = await resolvePricingRuleConfig(store.id, fallbackCat.slug);
+
+      const basePricing = calculateSellingPrice(
+        sp.baseCost.toString(),
+        sp.shippingCost.toString(),
+        ruleConfig
+      );
+
+      // Determine whether variants actually have different supplier costs (e.g. 14" vs 24" wigs)
+      const uniqueCosts = new Set(
+        sp.variants.map((sv) => `${sv.costPrice.toString()}:${sv.shippingCost.toString()}`)
+      );
+      const hasVariableSupplierPricing = uniqueCosts.size > 1;
+
+      const resolvedVariantPrices = new Map<string, string>();
+      for (const sv of sp.variants) {
+        const override =
+          body.variantPrices?.[sv.externalVariantId] ?? body.variantPrices?.[sv.id];
+        if (override && override.trim()) {
+          resolvedVariantPrices.set(
+            sv.id,
+            normalizePriceString(override, basePricing.roundedSellingPrice)
+          );
+        } else if (hasVariableSupplierPricing || !body.retailPrice?.trim()) {
+          const vp = calculateSellingPrice(
+            sv.costPrice.toString(),
+            sv.shippingCost.toString(),
+            ruleConfig
+          );
+          resolvedVariantPrices.set(sv.id, vp.roundedSellingPrice);
+        } else {
+          resolvedVariantPrices.set(
+            sv.id,
+            normalizePriceString(body.retailPrice, basePricing.roundedSellingPrice)
+          );
+        }
+      }
+
+      const allPrices = Array.from(resolvedVariantPrices.values()).map(Number).filter((n) => n > 0);
+      const productBasePrice =
+        allPrices.length > 0
+          ? Math.min(...allPrices).toFixed(2)
+          : normalizePriceString(body.retailPrice, basePricing.roundedSellingPrice);
+
       const uniqueSuffix = Date.now().toString(36).toUpperCase().slice(-4);
       const storeSku = `TRM-IMP-${uniqueSuffix}`;
       const slug = `${slugify(title)}-${uniqueSuffix.toLowerCase()}`;
@@ -131,8 +215,10 @@ export async function POST(req: Request) {
           description,
           specifications: sp.specifications as object,
           status: body.publishNow ? "ACTIVE" : "DRAFT",
-          isNewArrival: true,
-          basePrice: finalPrice,
+          isFeatured: Boolean(body.isFeatured),
+          isBestseller: Boolean(body.isBestseller),
+          isNewArrival: body.isNewArrival !== false,
+          basePrice: productBasePrice,
           baseCurrency: "USD",
           isDemo: sp.supplier.isDemo,
         },
@@ -195,6 +281,7 @@ export async function POST(req: Request) {
         const label = `${attrs.color ?? "Default"} / ${attrs.length ?? attrs.size ?? "Standard"}`;
         const varSku = `${storeSku}-${sv.sku.slice(-6)}`;
         const resolvedHex = attrs.color ? resolveColorHex(attrs.color, attrs.colorHex) : null;
+        const variantSellPrice = resolvedVariantPrices.get(sv.id) ?? productBasePrice;
         const variant = await db.productVariant.create({
           data: {
             productId: product.id,
@@ -204,7 +291,7 @@ export async function POST(req: Request) {
             color: attrs.color ?? null,
             colorHex: resolvedHex,
             length: attrs.length ?? null,
-            price: finalPrice,
+            price: variantSellPrice,
             currency: "USD",
             availabilityStatus: sv.stockQuantity > 0 ? "IN_STOCK" : "OUT_OF_STOCK",
           },
@@ -240,10 +327,15 @@ export async function POST(req: Request) {
         action: body.publishNow ? "SUPPLIER_PRODUCT_PUBLISHED" : "SUPPLIER_PRODUCT_DRAFTED",
         entityType: "Product",
         entityId: product.id,
-        after: { sourceId: sp.externalProductId, price: finalPrice },
+        after: {
+          sourceId: sp.externalProductId,
+          basePrice: productBasePrice,
+          variablePricing: hasVariableSupplierPricing,
+          isFeatured: Boolean(body.isFeatured),
+        },
       });
 
-      return NextResponse.json({ product, pricing }, { status: 201 });
+      return NextResponse.json({ product, pricing: basePricing }, { status: 201 });
     }
 
     // Preview / Stage URL import
@@ -258,7 +350,31 @@ export async function POST(req: Request) {
     const catalogItem = await provider.getProduct(parsed.data.sourceUrl);
 
     if (body.mode === "preview") {
-      return NextResponse.json({ preview: catalogItem, isDemo: provider.isDemo });
+      const { ruleName, config: ruleConfig } = await resolvePricingRuleConfig(
+        store.id,
+        catalogItem.categoryHint
+      );
+      const variantsWithPricing = catalogItem.variants.map((v) => {
+        const breakdown = calculateSellingPrice(v.costPrice, v.shippingCost, ruleConfig);
+        return {
+          ...v,
+          suggestedPrice: breakdown.roundedSellingPrice,
+          estimatedProfit: breakdown.estimatedGrossProfit,
+          marginPercent: breakdown.marginPercent,
+        };
+      });
+      const costSet = new Set(
+        catalogItem.variants.map((v) => `${v.costPrice}:${v.shippingCost}`)
+      );
+      return NextResponse.json({
+        preview: {
+          ...catalogItem,
+          variants: variantsWithPricing,
+        },
+        pricingRuleName: ruleName,
+        hasVariablePricing: costSet.size > 1,
+        isDemo: provider.isDemo,
+      });
     }
 
     // Collect unique per-color variant images so imported AliExpress items swap photos on color click

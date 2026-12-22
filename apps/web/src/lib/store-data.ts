@@ -137,6 +137,9 @@ export async function queryStorefrontProducts(params: ProductFilterParams = {}) 
         p.reviews.length > 0
           ? p.reviews.reduce((sum, r) => sum + r.rating, 0) / p.reviews.length
           : 5;
+      const variantPrices = p.variants.map((v) => Number(v.price)).filter((n) => Number.isFinite(n) && n > 0);
+      const minPriceVal = variantPrices.length > 0 ? Math.min(...variantPrices) : Number(p.basePrice);
+      const maxPriceVal = variantPrices.length > 0 ? Math.max(...variantPrices) : Number(p.basePrice);
       return {
         id: p.id,
         slug: p.slug,
@@ -145,7 +148,8 @@ export async function queryStorefrontProducts(params: ProductFilterParams = {}) 
         subtitle: p.subtitle,
         categoryName: p.category.name,
         categorySlug: p.category.slug,
-        basePrice: p.basePrice.toString(),
+        basePrice: minPriceVal.toFixed(2),
+        maxPrice: maxPriceVal > minPriceVal ? maxPriceVal.toFixed(2) : null,
         compareAtPrice: p.compareAtPrice?.toString() ?? null,
         currency: p.baseCurrency,
         isNewArrival: p.isNewArrival,

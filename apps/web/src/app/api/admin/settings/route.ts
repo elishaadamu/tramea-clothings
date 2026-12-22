@@ -5,6 +5,18 @@ import { AppError } from "@tramea/shared";
 import { requireAdminApi } from "@/lib/auth";
 import { getDefaultStore, logAuditEvent } from "@/lib/audit";
 
+export async function GET() {
+  try {
+    await requireAdminApi("settings:manage");
+    const store = await getDefaultStore();
+    const settings = await db.storeSettings.findUnique({ where: { storeId: store.id } });
+    return NextResponse.json({ settings });
+  } catch (err) {
+    if (err instanceof AppError) return NextResponse.json({ error: err.message }, { status: err.statusCode });
+    return NextResponse.json({ error: "Failed to load store settings" }, { status: 500 });
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const session = await requireAdminApi("settings:manage");
