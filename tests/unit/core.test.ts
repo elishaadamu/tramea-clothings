@@ -18,6 +18,7 @@ import {
 } from "@tramea/shared";
 import {
   calculateSellingPrice,
+  calculateTieredSellingPrice,
   decryptCredentialPayload,
   encryptCredentialPayload,
 } from "@tramea/supplier-core";
@@ -137,6 +138,28 @@ describe("Miterline Pricing Engine", () => {
       "199.00"
     );
     expect(res.roundedSellingPrice).toBe("199.00");
+  });
+
+  it("computes monotonic tiered profit pricing with >= $10 net profit under $15", () => {
+    const low = calculateTieredSellingPrice("3.00", "0.00");
+    expect(Number(low.estimatedGrossProfit)).toBeGreaterThanOrEqual(10);
+    expect(low.roundedSellingPrice).toBe("13.99");
+
+    const boundaryLow = calculateTieredSellingPrice("14.99", "0.00");
+    const boundaryMid = calculateTieredSellingPrice("15.00", "0.00");
+    expect(Number(boundaryLow.estimatedGrossProfit)).toBeGreaterThanOrEqual(10);
+    expect(Number(boundaryMid.roundedSellingPrice)).toBeGreaterThanOrEqual(Number(boundaryLow.roundedSellingPrice));
+
+    const dress = calculateTieredSellingPrice("25.00", "0.00");
+    const midWig = calculateTieredSellingPrice("65.00", "0.00");
+    const longWig = calculateTieredSellingPrice("160.00", "0.00");
+    expect(Number(dress.roundedSellingPrice)).toBeGreaterThan(Number(boundaryMid.roundedSellingPrice));
+    expect(Number(midWig.roundedSellingPrice)).toBeGreaterThan(Number(dress.roundedSellingPrice));
+    expect(Number(longWig.roundedSellingPrice)).toBeGreaterThan(Number(midWig.roundedSellingPrice));
+    expect(Number(longWig.marginPercent)).toBeLessThan(Number(low.marginPercent));
+
+    const zero = calculateTieredSellingPrice("0.00", "0.00");
+    expect(zero.roundedSellingPrice).toBe("0.00");
   });
 });
 

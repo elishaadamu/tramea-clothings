@@ -3,7 +3,7 @@ import { db } from "@tramea/database";
 import { importProductUrlSchema } from "@tramea/validation";
 import { AppError, slugify } from "@tramea/shared";
 import {
-  calculateSellingPrice,
+  calculateTieredSellingPrice,
   supplierRegistry,
   type PricingRuleInput,
   type SupplierProvider,
@@ -158,10 +158,16 @@ export async function POST(req: Request) {
       const description = body.description?.trim() || sp.description;
       const { config: ruleConfig } = await resolvePricingRuleConfig(store.id, fallbackCat.slug);
 
-      const basePricing = calculateSellingPrice(
+      const basePricing = calculateTieredSellingPrice(
         sp.baseCost.toString(),
         sp.shippingCost.toString(),
-        ruleConfig
+        {
+          includeShipping: ruleConfig.includeShipping,
+          currencyConversionRate: ruleConfig.currencyConversionRate,
+          paymentFeePercent: ruleConfig.paymentFeePercent,
+          paymentFeeFixed: ruleConfig.paymentFeeFixed,
+          roundingRule: ruleConfig.roundingRule,
+        }
       );
 
       // Determine whether variants actually have different supplier costs (e.g. 14" vs 24" wigs)
@@ -180,10 +186,16 @@ export async function POST(req: Request) {
             normalizePriceString(override, basePricing.roundedSellingPrice)
           );
         } else if (hasVariableSupplierPricing || !body.retailPrice?.trim()) {
-          const vp = calculateSellingPrice(
+          const vp = calculateTieredSellingPrice(
             sv.costPrice.toString(),
             sv.shippingCost.toString(),
-            ruleConfig
+            {
+              includeShipping: ruleConfig.includeShipping,
+              currencyConversionRate: ruleConfig.currencyConversionRate,
+              paymentFeePercent: ruleConfig.paymentFeePercent,
+              paymentFeeFixed: ruleConfig.paymentFeeFixed,
+              roundingRule: ruleConfig.roundingRule,
+            }
           );
           resolvedVariantPrices.set(sv.id, vp.roundedSellingPrice);
         } else {
@@ -350,17 +362,24 @@ export async function POST(req: Request) {
     const catalogItem = await provider.getProduct(parsed.data.sourceUrl);
 
     if (body.mode === "preview") {
-      const { ruleName, config: ruleConfig } = await resolvePricingRuleConfig(
+      const { config: ruleConfig } = await resolvePricingRuleConfig(
         store.id,
         catalogItem.categoryHint
       );
       const variantsWithPricing = catalogItem.variants.map((v) => {
-        const breakdown = calculateSellingPrice(v.costPrice, v.shippingCost, ruleConfig);
+        const breakdown = calculateTieredSellingPrice(v.costPrice, v.shippingCost, {
+          includeShipping: ruleConfig.includeShipping,
+          currencyConversionRate: ruleConfig.currencyConversionRate,
+          paymentFeePercent: ruleConfig.paymentFeePercent,
+          paymentFeeFixed: ruleConfig.paymentFeeFixed,
+          roundingRule: ruleConfig.roundingRule,
+        });
         return {
           ...v,
           suggestedPrice: breakdown.roundedSellingPrice,
           estimatedProfit: breakdown.estimatedGrossProfit,
           marginPercent: breakdown.marginPercent,
+          tierLabel: breakdown.tierLabel,
         };
       });
       const costSet = new Set(
@@ -371,7 +390,7 @@ export async function POST(req: Request) {
           ...catalogItem,
           variants: variantsWithPricing,
         },
-        pricingRuleName: ruleName,
+        pricingRuleName: "Automatic Tiered Profit Engine (<$15 → +$10 net profit)",
         hasVariablePricing: costSet.size > 1,
         isDemo: provider.isDemo,
       });

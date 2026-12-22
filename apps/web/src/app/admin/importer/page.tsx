@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Download, ExternalLink, Flame, Search, X } from "lucide-react";
+import { Download, ExternalLink, Flame, Search, Sparkles, X } from "lucide-react";
 import { formatMoney } from "@tramea/shared";
 
 interface SupplierRow {
@@ -73,6 +73,7 @@ export default function AdminImporterPage() {
   const [modalMsg, setModalMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [publishedLink, setPublishedLink] = useState<{ slug: string; sku: string; status: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
 
   // Page-level feedback banner
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string; slug?: string } | null>(null);
@@ -209,6 +210,42 @@ export default function AdminImporterPage() {
       next[v.externalVariantId] = v.suggestedPrice ?? editPrice;
     }
     setVariantPrices(next);
+  }
+
+  async function generateAiDescription() {
+    if (!preview) return;
+    setAiBusy(true);
+    setModalMsg(null);
+    try {
+      const res = await fetch("/api/admin/ai/description", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: editTitle || preview.title,
+          category: editCategory,
+          existingDescription: editDescription,
+          variants: preview.variants
+            .slice(0, 12)
+            .map((v) => Object.values(v.attributes).filter(Boolean).join(" / ")),
+        }),
+      });
+      const data = (await res.json()) as {
+        description?: string;
+        model?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.description) {
+        setModalMsg({ kind: "err", text: data.error ?? "AI description generation failed." });
+        return;
+      }
+      setEditDescription(data.description);
+      setModalMsg({
+        kind: "ok",
+        text: `Generated description with ${data.model ?? "gemini-3.5-flash-lite"}. Review before publishing.`,
+      });
+    } finally {
+      setAiBusy(false);
+    }
   }
 
   async function stageCurrentProduct(): Promise<string | null> {
@@ -684,11 +721,22 @@ export default function AdminImporterPage() {
                     </div>
 
                     <div>
-                      <label className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#635a52]">
-                        Description
-                      </label>
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#635a52]">
+                          Description
+                        </label>
+                        <button
+                          type="button"
+                          disabled={aiBusy || busy}
+                          onClick={() => void generateAiDescription()}
+                          className="inline-flex items-center gap-1 border border-[#161311] bg-white px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#161311] hover:bg-[#161311] hover:text-[#f7f4ef] disabled:opacity-50"
+                        >
+                          <Sparkles className="h-3 w-3 text-[#a83823]" />
+                          {aiBusy ? "Writing..." : "Generate with AI"}
+                        </button>
+                      </div>
                       <textarea
-                        rows={2}
+                        rows={3}
                         value={editDescription}
                         onChange={(e) => setEditDescription(e.target.value)}
                         className="mt-1 w-full border border-[#b5aa9a] bg-white px-3 py-2 text-xs leading-relaxed"
@@ -733,7 +781,7 @@ export default function AdminImporterPage() {
                             onClick={resetToAliExpressSuggested}
                             className="shrink-0 border border-[#d6cec2] bg-white px-2.5 text-[10px] font-semibold uppercase text-[#635a52] hover:border-[#161311]"
                           >
-                            Auto
+                            Auto (Tiered)
                           </button>
                         </div>
                       </div>
@@ -779,31 +827,40 @@ export default function AdminImporterPage() {
                             <th className="p-2">AE Cost</th>
                             <th className="p-2">Stock</th>
                             <th className="p-2">Sell Price ($)</th>
+                            <th className="p-2">Est. Profit</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#d6cec2]">
-                          {preview.variants.map((v) => (
-                            <tr key={v.externalVariantId}>
-                              <td className="p-2 font-sans text-xs">
-                                {Object.values(v.attributes).filter(Boolean).join(" / ") || v.sku}
-                              </td>
-                              <td className="p-2 text-[#635a52]">${v.costPrice}</td>
-                              <td className="p-2">{v.stockQuantity}</td>
-                              <td className="p-1.5">
-                                <input
-                                  value={variantPrices[v.externalVariantId] ?? v.suggestedPrice ?? editPrice}
-                                  onChange={(e) =>
-                                    setVariantPrices((prev) => ({
-                                      ...prev,
-                                      [v.externalVariantId]: e.target.value,
-                                    }))
-                                  }
-                                  aria-label={`Selling price for ${v.sku}`}
-                                  className="w-24 border border-[#b5aa9a] bg-[#f7f4ef] px-2 py-1 font-mono text-xs font-semibold"
-                                />
-                              </td>
-                            </tr>
-                          ))}
+                          {preview.variants.map((v) => {
+                            const sellStr = variantPrices[v.externalVariantId] ?? v.suggestedPrice ?? editPrice;
+                            const estProfit = Number(sellStr) - Number(v.costPrice) - Number(v.shippingCost ?? 0) - (Number(sellStr) * 0.029 + 0.3);
+                            const margin = Number(sellStr) > 0 ? ((estProfit / Number(sellStr)) * 100).toFixed(0) : "0";
+                            return (
+                              <tr key={v.externalVariantId}>
+                                <td className="p-2 font-sans text-xs">
+                                  {Object.values(v.attributes).filter(Boolean).join(" / ") || v.sku}
+                                </td>
+                                <td className="p-2 text-[#635a52]">${v.costPrice}</td>
+                                <td className="p-2">{v.stockQuantity}</td>
+                                <td className="p-1.5">
+                                  <input
+                                    value={sellStr}
+                                    onChange={(e) =>
+                                      setVariantPrices((prev) => ({
+                                        ...prev,
+                                        [v.externalVariantId]: e.target.value,
+                                      }))
+                                    }
+                                    aria-label={`Selling price for ${v.sku}`}
+                                    className="w-24 border border-[#b5aa9a] bg-[#f7f4ef] px-2 py-1 font-mono text-xs font-semibold"
+                                  />
+                                </td>
+                                <td className="p-2 text-[#2f5d46] whitespace-nowrap">
+                                  ${Number.isFinite(estProfit) ? estProfit.toFixed(2) : "0.00"} ({margin}%)
+                                </td>
+                              </tr>
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>

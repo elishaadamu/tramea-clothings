@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ExternalLink, Pencil, Plus, Star, Trash2, X } from "lucide-react";
+import { AlertTriangle, ExternalLink, Pencil, Plus, Sparkles, Star, Trash2, X } from "lucide-react";
 import { formatMoney } from "@tramea/shared";
 
 interface AdminVariantRow {
@@ -82,6 +82,7 @@ export default function AdminProductsPage() {
   const [newImageUrl, setNewImageUrl] = useState("");
   const [newImageColor, setNewImageColor] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
 
   // Delete modals
   const [pendingDelete, setPendingDelete] = useState<AdminProductRow | null>(null);
@@ -200,6 +201,45 @@ export default function AdminProductsPage() {
       await load();
     } finally {
       setSavingEdit(false);
+    }
+  }
+
+  async function generateEditDescription() {
+    if (!editing) return;
+    setAiBusy(true);
+    setMsg(null);
+    try {
+      const catName = categories.find((c) => c.id === editCategoryId)?.name ?? editing.category.name;
+      const res = await fetch("/api/admin/ai/description", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: editTitle || editing.title,
+          category: catName,
+          existingDescription: editDescription,
+          variants: editing.variants.slice(0, 12).map((v) => v.title),
+        }),
+      });
+      const d = (await res.json()) as {
+        description?: string;
+        subtitle?: string;
+        model?: string;
+        error?: string;
+      };
+      if (!res.ok || !d.description) {
+        setMsg({ kind: "err", text: d.error ?? "AI description generation failed." });
+        return;
+      }
+      setEditDescription(d.description);
+      if (!editSubtitle.trim() && d.subtitle) {
+        setEditSubtitle(d.subtitle);
+      }
+      setMsg({
+        kind: "ok",
+        text: `Generated description with ${d.model ?? "gemini-3.5-flash-lite"}. Click Save Changes to persist.`,
+      });
+    } finally {
+      setAiBusy(false);
     }
   }
 
@@ -671,7 +711,18 @@ export default function AdminProductsPage() {
                   <input value={editCompareAt} onChange={(e) => setEditCompareAt(e.target.value)} placeholder="e.g. 199.00" className="mt-1 w-full border border-[#b5aa9a] bg-white px-3 py-2 font-mono text-xs" />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="text-[10px] font-semibold uppercase text-[#635a52]">Description</label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-[10px] font-semibold uppercase text-[#635a52]">Description</label>
+                    <button
+                      type="button"
+                      disabled={aiBusy || savingEdit}
+                      onClick={() => void generateEditDescription()}
+                      className="inline-flex items-center gap-1 border border-[#161311] bg-white px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] hover:bg-[#161311] hover:text-[#f7f4ef] disabled:opacity-50"
+                    >
+                      <Sparkles className="h-3 w-3 text-[#a83823]" />
+                      {aiBusy ? "Writing..." : "Generate with AI"}
+                    </button>
+                  </div>
                   <textarea rows={3} value={editDescription} onChange={(e) => setEditDescription(e.target.value)} className="mt-1 w-full border border-[#b5aa9a] bg-white px-3 py-2 text-xs" />
                 </div>
               </div>

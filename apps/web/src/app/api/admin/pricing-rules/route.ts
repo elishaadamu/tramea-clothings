@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@tramea/database";
 import { pricingRuleSchema } from "@tramea/validation";
 import { AppError } from "@tramea/shared";
-import { calculateSellingPrice } from "@tramea/supplier-core";
+import { calculateSellingPrice, calculateTieredSellingPrice, DEFAULT_PROFIT_TIERS } from "@tramea/supplier-core";
 import { requireAdminApi } from "@/lib/auth";
 import { getDefaultStore, logAuditEvent } from "@/lib/audit";
 
@@ -10,7 +10,7 @@ export async function GET() {
   try {
     await requireAdminApi("pricing:manage");
     const rules = await db.pricingRule.findMany({ orderBy: [{ priority: "desc" }, { createdAt: "desc" }] });
-    return NextResponse.json({ rules });
+    return NextResponse.json({ rules, tieredSchedule: DEFAULT_PROFIT_TIERS });
   } catch (err) {
     if (err instanceof AppError) return NextResponse.json({ error: err.message }, { status: err.statusCode });
     return NextResponse.json({ error: "Failed to load pricing rules" }, { status: 500 });
@@ -20,7 +20,19 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const session = await requireAdminApi("pricing:manage");
-    const body = (await req.json()) as { mode?: "simulate"; cost?: string; shipping?: string } & Record<string, unknown>;
+    const body = (await req.json()) as { mode?: "simulate" | "simulate-tiered"; cost?: string; shipping?: string; roundingRule?: string } & Record<string, unknown>;
+
+    if (body.mode === "simulate-tiered") {
+      const breakdown = calculateTieredSellingPrice(
+        String(body.cost ?? "10.00"),
+        String(body.shipping ?? "0.00"),
+        {
+          includeShipping: true,
+          roundingRule: (body.roundingRule as "END_99" | "END_95" | "WHOLE" | "NEAREST_5" | "NONE") ?? "END_99",
+        }
+      );
+      return NextResponse.json({ breakdown });
+    }
 
     if (body.mode === "simulate") {
       const parsed = pricingRuleSchema.safeParse(body);
