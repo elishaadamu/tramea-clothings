@@ -28,11 +28,20 @@ export async function GET(req: Request) {
   };
 
   try {
-    const session = await requireAdminApi("integrations:manage");
     const url = new URL(req.url);
     const code = url.searchParams.get("code")?.trim();
     const state = url.searchParams.get("state")?.trim();
     const errorParam = url.searchParams.get("error_description") ?? url.searchParams.get("error");
+
+    // Lightweight URL availability ping (e.g. AliExpress console verifier with no OAuth code/error)
+    if (!code && !errorParam) {
+      return NextResponse.json(
+        { success: true, code: 200, message: "success" },
+        { status: 200 }
+      );
+    }
+
+    const session = await requireAdminApi("integrations:manage");
 
     if (errorParam) {
       return redirectBack({ aliexpress: "error", reason: errorParam.slice(0, 120) });
@@ -130,4 +139,15 @@ export async function GET(req: Request) {
     const msg = err instanceof Error ? err.message : "OAuth callback failed";
     return redirectBack({ aliexpress: "error", reason: msg.slice(0, 140) });
   }
+}
+
+/**
+ * AliExpress console callback availability probe (POST ping expecting fast 200 OK).
+ * Does NOT alter orders, tokens, or credentials.
+ */
+export async function POST() {
+  return NextResponse.json(
+    { success: true, code: 200, message: "success" },
+    { status: 200 }
+  );
 }
