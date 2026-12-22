@@ -8,15 +8,37 @@ import { getDefaultStore, logAuditEvent } from "@/lib/audit";
 export async function GET() {
   try {
     await requireAdminApi("products:read");
-    const products = await db.product.findMany({
-      orderBy: { createdAt: "desc" },
-      include: {
-        category: true,
-        images: { orderBy: { sortOrder: "asc" }, take: 1 },
-        variants: { include: { inventory: true, mappings: true } },
-      },
+    const store = await getDefaultStore();
+    const [rawProducts, demoSupplierProductCount] = await Promise.all([
+      db.product.findMany({
+        orderBy: { createdAt: "desc" },
+        include: {
+          category: true,
+          images: { orderBy: { sortOrder: "asc" }, take: 1 },
+          variants: { include: { inventory: true, mappings: true } },
+          orderItems: { select: { orderId: true, order: { select: { isDemo: true } } } },
+        },
+      }),
+      db.supplierProduct.count({
+        where: { supplier: { storeId: store.id, isDemo: true } },
+      }),
+    ]);
+
+    const products = rawProducts.map(({ orderItems, ...rest }) => {
+      const liveOrderIds = new Set<string>();
+      const demoOrderIds = new Set<string>();
+      for (const oi of orderItems) {
+        if (oi.order.isDemo) demoOrderIds.add(oi.orderId);
+        else liveOrderIds.add(oi.orderId);
+      }
+      return {
+        ...rest,
+        liveOrderCount: liveOrderIds.size,
+        demoOrderCount: demoOrderIds.size,
+      };
     });
-    return NextResponse.json({ products });
+
+    return NextResponse.json({ products, demoSupplierProductCount });
   } catch (err) {
     if (err instanceof AppError) return NextResponse.json({ error: err.message }, { status: err.statusCode });
     return NextResponse.json({ error: "Failed to load products" }, { status: 500 });
@@ -129,5 +151,264 @@ export async function PATCH(req: Request) {
   } catch (err) {
     if (err instanceof AppError) return NextResponse.json({ error: err.message }, { status: err.statusCode });
     return NextResponse.json({ error: "Failed to update product" }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    const session = await requireAdminApi("products:write");
+    const store = await getDefaultStore();
+    const url = new URL(req.url);
+    const queryId = url.searchParams.get("id");
+
+    let body: {
+      id?: string;
+      deleteDemo?: boolean;
+      forceDemoOrders?: boolean;
+      includeDemoSupplierProducts?: boolean;
+    } = {};
+    try {
+      const text = await req.text();
+      if (text.trim()) {
+        body = JSON.parse(text) as typeof body;
+      }
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON request body" }, { status: 400 });
+    }
+
+    // BULK DELETE: Remove all demo/mockup products (never deletes live products or live customer orders)
+    if (body.deleteDemo === true) {
+      const includeDemoSupplierProducts = body.includeDemoSupplierProducts !== false;
+      const demoProducts = await db.product.findMany({
+        where: { storeId: store.id, isDemo: true },
+        select: {
+          id: true,
+          sku: true,
+          title: true,
+          orderItems: {
+            select: {
+              orderId: true,
+              order: { select: { isDemo: true } },
+            },
+          },
+        },
+      });
+
+      const deletableIds: string[] = [];
+      const skippedProducts: Array<{ id: string; sku: string; title: string; reason: string }> = [];
+
+      for (const p of demoProducts) {
+        const hasLiveOrder = p.orderItems.some((oi) => !oi.order.isDemo);
+        if (hasLiveOrder) {
+          skippedProducts.push({
+            id: p.id,
+            sku: p.sku,
+            title: p.title,
+            reason: "Linked to a live (non-demo) customer order",
+          });
+        } else {
+          deletableIds.push(p.id);
+        }
+      }
+
+      const result = await db.$transaction(
+        async (tx) => {
+          let deletedDemoOrders = 0;
+          let deletedDemoSupplierProducts = 0;
+
+          if (deletableIds.length > 0) {
+            await tx.supplierOrderItem.deleteMany({
+              where: {
+                orderItem: {
+                  productId: { in: deletableIds },
+                  order: { isDemo: true },
+                },
+              },
+            });
+
+            await tx.orderItem.deleteMany({
+              where: {
+                productId: { in: deletableIds },
+                order: { isDemo: true },
+              },
+            });
+
+            await tx.supplierOrder.deleteMany({
+              where: {
+                order: { storeId: store.id, isDemo: true },
+                items: { none: {} },
+              },
+            });
+
+            const delOrders = await tx.order.deleteMany({
+              where: {
+                storeId: store.id,
+                isDemo: true,
+                items: { none: {} },
+              },
+            });
+            deletedDemoOrders = delOrders.count;
+
+            await tx.product.deleteMany({
+              where: {
+                storeId: store.id,
+                id: { in: deletableIds },
+              },
+            });
+          }
+
+          if (includeDemoSupplierProducts) {
+            const delSup = await tx.supplierProduct.deleteMany({
+              where: {
+                supplier: { storeId: store.id, isDemo: true },
+                importedProductId: null,
+              },
+            });
+            deletedDemoSupplierProducts = delSup.count;
+          }
+
+          return {
+            deletedProducts: deletableIds.length,
+            deletedDemoOrders,
+            deletedDemoSupplierProducts,
+          };
+        },
+        { maxWait: 10000, timeout: 30000 }
+      );
+
+      await logAuditEvent({
+        storeId: store.id,
+        actorId: session.userId,
+        actorEmail: session.email,
+        action: "DEMO_PRODUCTS_BULK_DELETED",
+        entityType: "Product",
+        after: {
+          ...result,
+          skippedLiveReferenced: skippedProducts.length,
+        },
+      });
+
+      return NextResponse.json({
+        ...result,
+        skippedProducts,
+      });
+    }
+
+    // SINGLE DELETE
+    const productId = body.id ?? queryId;
+    if (!productId) {
+      return NextResponse.json({ error: "Product ID required" }, { status: 422 });
+    }
+
+    const target = await db.product.findFirst({
+      where: { id: productId, storeId: store.id },
+      select: {
+        id: true,
+        sku: true,
+        title: true,
+        isDemo: true,
+        orderItems: {
+          select: {
+            orderId: true,
+            order: { select: { isDemo: true } },
+          },
+        },
+      },
+    });
+    if (!target) {
+      return NextResponse.json({ error: "Product not found" }, { status: 404 });
+    }
+
+    const liveOrderIds = new Set<string>();
+    const demoOrderIds = new Set<string>();
+    for (const oi of target.orderItems) {
+      if (oi.order.isDemo) demoOrderIds.add(oi.orderId);
+      else liveOrderIds.add(oi.orderId);
+    }
+
+    if (liveOrderIds.size > 0) {
+      return NextResponse.json(
+        {
+          error: `Cannot delete "${target.title}" because it appears in ${liveOrderIds.size} live customer order${liveOrderIds.size === 1 ? "" : "s"}. Archive it instead to preserve order history.`,
+          code: "HAS_LIVE_ORDERS",
+          liveOrderCount: liveOrderIds.size,
+        },
+        { status: 409 }
+      );
+    }
+
+    if (demoOrderIds.size > 0 && !body.forceDemoOrders) {
+      return NextResponse.json(
+        {
+          error: `"${target.title}" appears in ${demoOrderIds.size} demo order${demoOrderIds.size === 1 ? "" : "s"}. Confirm removing those demo order items to delete it.`,
+          code: "HAS_DEMO_ORDERS",
+          demoOrderCount: demoOrderIds.size,
+        },
+        { status: 409 }
+      );
+    }
+
+    const deletedDemoOrders = await db.$transaction(
+      async (tx) => {
+        let removedOrders = 0;
+        if (demoOrderIds.size > 0) {
+          const affectedIds = Array.from(demoOrderIds);
+          await tx.supplierOrderItem.deleteMany({
+            where: {
+              orderItem: {
+                productId: target.id,
+                order: { isDemo: true },
+              },
+            },
+          });
+          await tx.orderItem.deleteMany({
+            where: {
+              productId: target.id,
+              order: { isDemo: true },
+            },
+          });
+          await tx.supplierOrder.deleteMany({
+            where: {
+              orderId: { in: affectedIds },
+              items: { none: {} },
+            },
+          });
+          const res = await tx.order.deleteMany({
+            where: {
+              id: { in: affectedIds },
+              isDemo: true,
+              items: { none: {} },
+            },
+          });
+          removedOrders = res.count;
+        }
+        await tx.product.delete({ where: { id: target.id } });
+        return removedOrders;
+      },
+      { maxWait: 10000, timeout: 20000 }
+    );
+
+    await logAuditEvent({
+      storeId: store.id,
+      actorId: session.userId,
+      actorEmail: session.email,
+      action: "PRODUCT_DELETED",
+      entityType: "Product",
+      entityId: target.id,
+      before: { sku: target.sku, title: target.title, isDemo: target.isDemo },
+      after: { deletedDemoOrders },
+    });
+
+    return NextResponse.json({
+      deleted: true,
+      id: target.id,
+      deletedDemoOrders,
+    });
+  } catch (err) {
+    if (err instanceof AppError) return NextResponse.json({ error: err.message }, { status: err.statusCode });
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Failed to delete product" },
+      { status: 500 }
+    );
   }
 }

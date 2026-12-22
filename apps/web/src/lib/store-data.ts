@@ -1,4 +1,5 @@
 import { db } from "@tramea/database";
+import { resolveColorHex } from "./color-swatches";
 
 export async function getStorefrontCategories() {
   return db.category.findMany({
@@ -87,7 +88,7 @@ export async function queryStorefrontProducts(params: ProductFilterParams = {}) 
       take: pageSize,
       include: {
         category: true,
-        images: { orderBy: { sortOrder: "asc" }, take: 2 },
+        images: { orderBy: { sortOrder: "asc" }, select: { url: true, variantColor: true } },
         variants: {
           where: { isActive: true },
           orderBy: { price: "asc" },
@@ -120,11 +121,16 @@ export async function queryStorefrontProducts(params: ProductFilterParams = {}) 
         isFeatured: p.isFeatured,
         primaryImage: p.images[0]?.url ?? "/images/cat-clothing.jpg",
         secondaryImage: p.images[1]?.url ?? p.images[0]?.url ?? "/images/cat-clothing.jpg",
+        colorImages: Object.fromEntries(
+          p.images
+            .filter((img) => img.variantColor)
+            .map((img) => [img.variantColor!.toLowerCase(), img.url])
+        ),
         colors: Array.from(
           new Map(
             p.variants
               .filter((v) => v.color)
-              .map((v) => [v.color!, { name: v.color!, hex: v.colorHex ?? "#161311" }])
+              .map((v) => [v.color!, { name: v.color!, hex: resolveColorHex(v.color, v.colorHex) }])
           ).values()
         ),
         inStock: p.variants.some((v) => v.availabilityStatus !== "OUT_OF_STOCK"),

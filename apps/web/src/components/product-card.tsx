@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Heart } from "lucide-react";
 import { formatMoney } from "@tramea/shared";
 import { useCart } from "./cart-provider";
+import { isLightSwatch, resolveColorHex } from "@/lib/color-swatches";
 
 export interface ProductCardData {
   id: string;
@@ -21,6 +22,7 @@ export interface ProductCardData {
   isBestseller?: boolean;
   primaryImage: string;
   secondaryImage: string;
+  colorImages?: Record<string, string>;
   colors: Array<{ name: string; hex: string }>;
   inStock: boolean;
 }
@@ -28,6 +30,13 @@ export interface ProductCardData {
 export function ProductCard({ product }: { product: ProductCardData }) {
   const { showToast } = useCart();
   const [saved, setSaved] = useState(false);
+  const [previewColor, setPreviewColor] = useState<string | null>(null);
+
+  const previewImage =
+    (previewColor && product.colorImages?.[previewColor.toLowerCase()]) || product.primaryImage;
+  const productHref = previewColor
+    ? `/product/${product.slug}?color=${encodeURIComponent(previewColor)}`
+    : `/product/${product.slug}`;
 
   async function toggleWishlist(e: React.MouseEvent) {
     e.preventDefault();
@@ -51,16 +60,16 @@ export function ProductCard({ product }: { product: ProductCardData }) {
   return (
     <article className="group flex flex-col">
       <Link
-        href={`/product/${product.slug}`}
+        href={productHref}
         className="relative aspect-[3/4] w-full overflow-hidden bg-[#ede8df] clip-corner-tr"
       >
         <img
-          src={product.primaryImage}
+          src={previewImage}
           alt={product.title}
           loading="lazy"
           className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
         />
-        {product.secondaryImage !== product.primaryImage && (
+        {!previewColor && product.secondaryImage !== product.primaryImage && (
           <img
             src={product.secondaryImage}
             alt=""
@@ -107,7 +116,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             {product.categoryName}
           </p>
           <Link
-            href={`/product/${product.slug}`}
+            href={productHref}
             className="mt-1 block text-sm font-medium leading-snug text-[#161311] transition group-hover:text-[#a83823]"
           >
             {product.title}
@@ -127,14 +136,31 @@ export function ProductCard({ product }: { product: ProductCardData }) {
           </div>
 
           <div className="flex items-center gap-1.5" aria-label="Available colours">
-            {product.colors.slice(0, 3).map((c) => (
-              <span
-                key={c.name}
-                title={c.name}
-                className="h-3 w-3 border border-[#b5aa9a]"
-                style={{ backgroundColor: c.hex }}
-              />
-            ))}
+            {product.colors.slice(0, 4).map((c) => {
+              const hex = resolveColorHex(c.name, c.hex);
+              const light = isLightSwatch(hex);
+              const isPreviewed = previewColor === c.name;
+              return (
+                <Link
+                  key={c.name}
+                  href={`/product/${product.slug}?color=${encodeURIComponent(c.name)}`}
+                  title={`View in ${c.name}`}
+                  aria-label={`View ${product.title} in ${c.name}`}
+                  onMouseEnter={() => setPreviewColor(c.name)}
+                  onMouseLeave={() => setPreviewColor(null)}
+                  onFocus={() => setPreviewColor(c.name)}
+                  onBlur={() => setPreviewColor(null)}
+                  className={`h-3.5 w-3.5 border transition ${
+                    isPreviewed
+                      ? "border-[#161311] ring-1 ring-[#a83823] ring-offset-1"
+                      : light
+                      ? "border-[#635a52]"
+                      : "border-[#b5aa9a]"
+                  }`}
+                  style={{ backgroundColor: hex }}
+                />
+              );
+            })}
           </div>
         </div>
       </div>

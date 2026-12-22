@@ -27,10 +27,13 @@ export async function generateMetadata({
 
 export default async function ProductDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ color?: string }>;
 }) {
   const { slug } = await params;
+  const sp = await searchParams;
   const product = await getProductBySlug(slug);
   if (!product || product.status !== "ACTIVE") notFound();
 
@@ -75,7 +78,13 @@ export default async function ProductDetailPage({
           categorySlug: product.category.slug,
           sizeGuideType: product.sizeGuideType,
           specifications: (product.specifications as Record<string, string>) ?? {},
-          images: product.images.map((i) => ({ id: i.id, url: i.url, altText: i.altText })),
+          images: product.images.map((i) => ({
+            id: i.id,
+            url: i.url,
+            altText: i.altText,
+            variantColor: i.variantColor ?? null,
+          })),
+          initialColor: sp.color ?? null,
           variants: product.variants.map((v) => ({
             id: v.id,
             sku: v.sku,

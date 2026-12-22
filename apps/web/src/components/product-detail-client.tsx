@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { Check, Heart, Minus, Plus, Ruler, ShieldCheck, Star, Truck, X, ZoomIn } from "lucide-react";
 import { formatMoney } from "@tramea/shared";
 import { useCart } from "./cart-provider";
+import { isLightSwatch, resolveColorHex } from "@/lib/color-swatches";
 
 interface VariantView {
   id: string;
@@ -42,7 +43,8 @@ interface ProductDetailProps {
     categorySlug: string;
     sizeGuideType: string;
     specifications: Record<string, string>;
-    images: Array<{ id: string; url: string; altText: string }>;
+    images: Array<{ id: string; url: string; altText: string; variantColor?: string | null }>;
+    initialColor?: string | null;
     variants: VariantView[];
     reviews: ReviewView[];
   };
@@ -102,7 +104,21 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
         new Map(
           product.variants
             .filter((v) => v.color)
-            .map((v) => [v.color!, { name: v.color!, hex: v.colorHex ?? "#161311" }])
+            .map((v) => {
+              const name = v.color!;
+              const colorVariants = product.variants.filter((pv) => pv.color === name);
+              const anyInStock = colorVariants.some(
+                (pv) => pv.availabilityStatus !== "OUT_OF_STOCK" && pv.stock > 0
+              );
+              return [
+                name,
+                {
+                  name,
+                  hex: resolveColorHex(name, v.colorHex),
+                  inStock: anyInStock,
+                },
+              ];
+            })
         ).values()
       ),
     [product.variants]
@@ -116,24 +132,108 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
     [product.variants]
   );
 
+  const matchedInitialColor = useMemo(() => {
+    if (!product.initialColor) return null;
+    const target = product.initialColor.trim().toLowerCase();
+    return colors.find((c) => c.name.toLowerCase() === target)?.name ?? null;
+  }, [colors, product.initialColor]);
+
   const initialVariant =
+    (matchedInitialColor
+      ? product.variants.find(
+          (v) =>
+            v.color === matchedInitialColor &&
+            v.availabilityStatus !== "OUT_OF_STOCK" &&
+            v.stock > 0
+        ) ?? product.variants.find((v) => v.color === matchedInitialColor)
+      : undefined) ??
     product.variants.find((v) => v.availabilityStatus !== "OUT_OF_STOCK" && v.stock > 0) ??
     product.variants[0];
 
-  const [selectedColor, setSelectedColor] = useState<string>(initialVariant?.color ?? colors[0]?.name ?? "");
+  const [selectedColor, setSelectedColor] = useState<string>(
+    matchedInitialColor ?? initialVariant?.color ?? colors[0]?.name ?? ""
+  );
   const [selectedSize, setSelectedSize] = useState<string>(
     initialVariant?.length ?? initialVariant?.size ?? sizeOptions[0] ?? "One Size"
   );
 
-  const activeVariant = useMemo(() => {
-    return (
-      product.variants.find(
-        (v) =>
-          (!selectedColor || v.color === selectedColor) &&
-          (v.length ?? v.size ?? "One Size") === selectedSize
-      ) ?? product.variants.find((v) => (v.length ?? v.size ?? "One Size") === selectedSize) ?? initialVariant
+  const hasColorTaggedImages = useMemo(
+    () => product.images.some((img) => Boolean(img.variantColor)),
+    [product.images]
+  );
+
+  // When landing via ?color=..., align initial image if a matching variantColor image exists
+  React.useEffect(() => {
+    if (!selectedColor) return;
+    const matchIdx = product.images.findIndex(
+      (img) => img.variantColor?.toLowerCase() === selectedColor.toLowerCase()
     );
+    if (matchIdx >= 0) setActiveImageIdx(matchIdx);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function handleSelectColor(colorName: string) {
+    setSelectedColor(colorName);
+
+    const variantsForColor = product.variants.filter((v) => v.color === colorName);
+    const currentSizeStillValid = variantsForColor.find(
+      (v) =>
+        (v.length ?? v.size ?? "One Size") === selectedSize &&
+        v.availabilityStatus !== "OUT_OF_STOCK" &&
+        v.stock > 0
+    );
+    const nextVariant =
+      currentSizeStillValid ??
+      variantsForColor.find((v) => v.availabilityStatus !== "OUT_OF_STOCK" && v.stock > 0) ??
+      variantsForColor[0];
+
+    if (nextVariant) {
+      const nextSize = nextVariant.length ?? nextVariant.size ?? "One Size";
+      setSelectedSize(nextSize);
+      setQty((prev) => Math.max(1, Math.min(prev, Math.max(1, nextVariant.stock))));
+    }
+
+    const matchingImageIdx = product.images.findIndex(
+      (img) => img.variantColor?.toLowerCase() === colorName.toLowerCase()
+    );
+    if (matchingImageIdx >= 0) {
+      setActiveImageIdx(matchingImageIdx);
+    }
+  }
+
+  function handleSelectSize(sz: string) {
+    setSelectedSize(sz);
+    const candidate = product.variants.find(
+      (v) =>
+        (!selectedColor || v.color === selectedColor) &&
+        (v.length ?? v.size ?? "One Size") === sz
+    );
+    if (candidate && candidate.stock > 0) {
+      setQty((prev) => Math.max(1, Math.min(prev, candidate.stock)));
+    }
+  }
+
+  const activeVariant = useMemo(() => {
+    const exact = product.variants.find(
+      (v) =>
+        (!selectedColor || v.color === selectedColor) &&
+        (v.length ?? v.size ?? "One Size") === selectedSize
+    );
+    if (exact) return exact;
+    if (selectedColor) {
+      const sameColor = product.variants.filter((v) => v.color === selectedColor);
+      return (
+        sameColor.find((v) => v.availabilityStatus !== "OUT_OF_STOCK" && v.stock > 0) ??
+        sameColor[0] ??
+        null
+      );
+    }
+    return product.variants.find((v) => (v.length ?? v.size ?? "One Size") === selectedSize) ?? initialVariant ?? null;
   }, [product.variants, selectedColor, selectedSize, initialVariant]);
+
+  const activeColorMeta = useMemo(
+    () => colors.find((c) => c.name === selectedColor) ?? null,
+    [colors, selectedColor]
+  );
 
   const inStock = Boolean(
     activeVariant && activeVariant.availabilityStatus !== "OUT_OF_STOCK" && activeVariant.stock > 0
@@ -222,6 +322,15 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
               alt={activeImage.altText}
               className="h-full w-full object-cover"
             />
+            {activeColorMeta && !hasColorTaggedImages && colors.length > 1 && (
+              <div className="absolute bottom-4 left-4 inline-flex items-center gap-2 border border-[#d6cec2] bg-[#f7f4ef]/95 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#161311]">
+                <span
+                  className={`h-3 w-3 border ${isLightSwatch(activeColorMeta.hex) ? "border-[#635a52]" : "border-[#b5aa9a]"}`}
+                  style={{ backgroundColor: activeColorMeta.hex }}
+                />
+                {activeColorMeta.name}
+              </div>
+            )}
             <button
               type="button"
               onClick={() => setZoomOpen(true)}
@@ -284,17 +393,32 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
               <div className="mt-2.5 flex flex-wrap gap-2.5">
                 {colors.map((c) => {
                   const active = c.name === selectedColor;
+                  const light = isLightSwatch(c.hex);
                   return (
                     <button
                       key={c.name}
                       type="button"
-                      onClick={() => setSelectedColor(c.name)}
+                      aria-pressed={active}
+                      onClick={() => handleSelectColor(c.name)}
                       className={`inline-flex items-center gap-2 border px-3 py-2 text-xs transition ${
-                        active ? "border-[#161311] bg-[#ede8df] font-semibold" : "border-[#d6cec2] bg-white hover:border-[#635a52]"
+                        active
+                          ? "border-[#161311] bg-[#ede8df] font-semibold ring-1 ring-[#a83823]"
+                          : c.inStock
+                          ? "border-[#d6cec2] bg-white hover:border-[#161311]"
+                          : "border-[#d6cec2] bg-[#f7f4ef] text-[#9c9288] hover:border-[#635a52]"
                       }`}
                     >
-                      <span className="h-3.5 w-3.5 border border-[#b5aa9a]" style={{ backgroundColor: c.hex }} />
-                      {c.name}
+                      <span
+                        className={`inline-flex h-4 w-4 items-center justify-center border ${
+                          light ? "border-[#635a52]" : "border-[#b5aa9a]"
+                        } ${!c.inStock ? "opacity-45" : ""}`}
+                        style={{ backgroundColor: c.hex }}
+                      >
+                        {active && (
+                          <Check className={`h-2.5 w-2.5 ${light ? "text-[#161311]" : "text-[#f7f4ef]"}`} />
+                        )}
+                      </span>
+                      <span className={!c.inStock ? "line-through" : ""}>{c.name}</span>
                     </button>
                   );
                 })}
@@ -332,7 +456,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
                     key={sz}
                     type="button"
                     disabled={unavailable}
-                    onClick={() => setSelectedSize(sz)}
+                    onClick={() => handleSelectSize(sz)}
                     className={`min-w-[54px] border px-3.5 py-2.5 font-mono text-xs transition ${
                       unavailable
                         ? "cursor-not-allowed border-[#d6cec2] bg-[#ede8df] text-[#9c9288] line-through"
