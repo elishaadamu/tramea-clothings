@@ -213,15 +213,35 @@ export function normalizeAliExpressProductResponse(
   fallbackProductId: string,
   currency = "USD"
 ): SupplierCatalogProduct {
-  const resp = rawJson.aliexpress_ds_product_get_response as Record<string, unknown> | undefined;
-  const respResult = (resp?.resp_result as Record<string, unknown> | undefined) ?? resp;
-  const result = (respResult?.result as Record<string, unknown> | undefined) ?? undefined;
+  const resp =
+    (rawJson.aliexpress_ds_product_get_response as Record<string, unknown> | undefined) ??
+    (rawJson as Record<string, unknown>);
+  const respResult =
+    (resp.resp_result as Record<string, unknown> | undefined) ??
+    (resp.rsp_result as Record<string, unknown> | undefined) ??
+    resp;
+  const result =
+    (respResult.result as Record<string, unknown> | undefined) ??
+    (resp.result as Record<string, unknown> | undefined) ??
+    (rawJson.ae_item_base_info_dto ? rawJson : undefined) ??
+    (resp.ae_item_base_info_dto ? resp : undefined);
 
-  if (!result) {
+  if (!result || typeof result !== "object") {
     const errResp = rawJson.error_response as Record<string, unknown> | undefined;
-    const msg =
-      String(errResp?.sub_msg ?? errResp?.msg ?? respResult?.resp_msg ?? "Product data missing from AliExpress response.");
-    throw new AppError("ALIEXPRESS_PRODUCT_PARSE_FAILED", msg, 502);
+    const snippet = JSON.stringify(rawJson).slice(0, 420);
+    const msg = String(
+      errResp?.sub_msg ??
+        errResp?.msg ??
+        respResult?.resp_msg ??
+        respResult?.rsp_msg ??
+        resp?.msg ??
+        "Product data missing from AliExpress response."
+    );
+    throw new AppError(
+      "ALIEXPRESS_PRODUCT_PARSE_FAILED",
+      `${msg} | keys=[${Object.keys(rawJson).join(",")}] | raw=${snippet}`,
+      502
+    );
   }
 
   const baseInfo = (result.ae_item_base_info_dto as Record<string, unknown> | undefined) ?? result;
@@ -508,10 +528,11 @@ export class AliExpressProvider implements SupplierProvider {
         pageSize: "1",
       });
       const count = normalizeAliExpressSearchResponse(json, this.config.targetCurrency).length;
+      const snippet = count === 0 ? ` | raw=${JSON.stringify(json).slice(0, 320)}` : "";
       return {
         ok: true,
         status: "CONNECTED",
-        message: `Connected to live AliExpress-dropship API (probe returned ${count} item${count === 1 ? "" : "s"}). Live order placement remains safely disabled.`,
+        message: `Connected to live AliExpress-dropship API (probe returned ${count} item${count === 1 ? "" : "s"}${snippet}). Live order placement remains safely disabled.`,
         permissions: REQUIRED_ALIEXPRESS_PERMISSIONS.map((p) => ({ name: p.name, status: "GRANTED" })),
         latencyMs: Date.now() - start,
       };
