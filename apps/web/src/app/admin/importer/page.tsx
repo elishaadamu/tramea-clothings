@@ -52,6 +52,7 @@ export default function AdminImporterPage() {
   const [sourceUrl, setSourceUrl] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<PreviewProduct[]>([]);
+  const [availableFeeds, setAvailableFeeds] = useState<string[]>([]);
   const [resultsLabel, setResultsLabel] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
 
@@ -359,30 +360,45 @@ export default function AdminImporterPage() {
     }
   }
 
-  async function handleHotSales(feedName = "DS bestseller") {
+  async function handleHotSales(feedName?: string) {
     setSearching(true);
     setMsg(null);
     try {
       const res = await fetch("/api/admin/importer", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode: "hot", supplierId, feedName, sort: "volumeDesc" }),
+        body: JSON.stringify({
+          mode: "hot",
+          supplierId,
+          ...(feedName ? { feedName } : {}),
+          sort: "volumeDesc",
+        }),
       });
       const data = (await res.json()) as {
         results?: PreviewProduct[];
         feedName?: string;
+        availableFeeds?: string[];
+        rawSnippet?: string;
         error?: string;
       };
       if (!res.ok) {
         setMsg({ kind: "err", text: data.error ?? "Hot sales feed failed" });
         return;
       }
+      if (Array.isArray(data.availableFeeds) && data.availableFeeds.length > 0) {
+        setAvailableFeeds(data.availableFeeds);
+      }
       setSearchResults(data.results ?? []);
-      setResultsLabel(`Hot Sales · ${data.feedName ?? feedName}`);
+      setResultsLabel(`Hot Sales · ${data.feedName ?? feedName ?? "DS bestseller"}`);
       if ((data.results ?? []).length === 0) {
+        const feedHint =
+          data.availableFeeds && data.availableFeeds.length > 0
+            ? ` Available feeds: ${data.availableFeeds.slice(0, 6).join(", ")}.`
+            : "";
+        const rawHint = data.rawSnippet ? ` | raw=${data.rawSnippet}` : "";
         setMsg({
           kind: "err",
-          text: `Feed "${feedName}" returned 0 items. Try keyword search or another feed name.`,
+          text: `Feed "${data.feedName ?? feedName ?? "DS bestseller"}" returned 0 items.${feedHint}${rawHint}`,
         });
       }
     } finally {
@@ -490,7 +506,7 @@ export default function AdminImporterPage() {
           <button
             type="button"
             disabled={searching}
-            onClick={() => void handleHotSales("DS bestseller")}
+            onClick={() => void handleHotSales()}
             className="inline-flex items-center gap-1.5 bg-[#a83823] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#8c2d1b] disabled:opacity-60"
           >
             <Flame className="h-3.5 w-3.5" /> {searching ? "Loading..." : "Hot Sales / Bestsellers"}
@@ -535,6 +551,25 @@ export default function AdminImporterPage() {
             </button>
           ))}
         </div>
+
+        {availableFeeds.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#635a52]">
+              AliExpress Feeds:
+            </span>
+            {availableFeeds.slice(0, 10).map((feed) => (
+              <button
+                key={feed}
+                type="button"
+                disabled={searching}
+                onClick={() => void handleHotSales(feed)}
+                className="border border-[#a83823] bg-white px-2.5 py-1 text-[10px] font-semibold uppercase text-[#a83823] hover:bg-[#a83823] hover:text-white"
+              >
+                {feed}
+              </button>
+            ))}
+          </div>
+        )}
 
         {resultsLabel && searchResults.length > 0 && (
           <p className="pt-2 font-mono text-[11px] text-[#635a52]">

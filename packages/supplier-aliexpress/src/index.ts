@@ -433,21 +433,36 @@ export function normalizeAliExpressSearchResponse(
 
 /**
  * Parses `aliexpress.ds.recommend.feed.get` (AliExpress-dropship Hot / Bestseller feeds).
+ * Handles both `resp_result.result` / `rsp_result.result` and direct `result` IOP envelopes.
  */
 export function normalizeAliExpressRecommendFeedResponse(
   rawJson: Record<string, unknown>,
   currency = "USD"
 ): SupplierCatalogProduct[] {
   const resp =
-    (rawJson.aliexpress_ds_recommend_feed_get_response as Record<string, unknown> | undefined) ?? rawJson;
-  const result = (resp.result as Record<string, unknown> | undefined) ?? resp;
-  const productsRoot = result.products as Record<string, unknown> | Record<string, unknown>[] | undefined;
+    (rawJson.aliexpress_ds_recommend_feed_get_response as Record<string, unknown> | undefined) ??
+    (rawJson as Record<string, unknown>);
+  const respResult =
+    (resp.resp_result as Record<string, unknown> | undefined) ??
+    (resp.rsp_result as Record<string, unknown> | undefined) ??
+    resp;
+  const result =
+    (respResult.result as Record<string, unknown> | undefined) ??
+    (resp.result as Record<string, unknown> | undefined) ??
+    (resp.data as Record<string, unknown> | undefined) ??
+    respResult;
+  const productsRoot = result.products as
+    | Record<string, unknown>
+    | Record<string, unknown>[]
+    | undefined;
   const items = Array.isArray(productsRoot)
     ? productsRoot
     : asArray(
         (productsRoot?.traffic_product_d_t_o as Record<string, unknown>[] | undefined) ??
-          (productsRoot?.ds_recommend_product_dto as Record<string, unknown>[] | undefined) ??
           (productsRoot?.product as Record<string, unknown>[] | undefined) ??
+          (productsRoot?.ds_recommend_product_dto as Record<string, unknown>[] | undefined) ??
+          (productsRoot?.selection_search_product as Record<string, unknown>[] | undefined) ??
+          (result.traffic_product_d_t_o as Record<string, unknown>[] | undefined) ??
           []
       );
 
@@ -457,7 +472,12 @@ export function normalizeAliExpressRecommendFeedResponse(
       const title = String(it.product_title ?? it.subject ?? it.title ?? `AliExpress Item ${pid}`);
       const img = normalizeImageUrl(it.product_main_image_url ?? it.itemMainPic);
       const cost = safeMoney(
-        it.target_sale_price ?? it.sale_price ?? it.target_original_price ?? it.original_price,
+        it.target_sale_price ??
+          it.target_app_sale_price ??
+          it.app_sale_price ??
+          it.sale_price ??
+          it.target_original_price ??
+          it.original_price,
         "0.00"
       );
       const url = String(it.product_detail_url ?? it.product_url ?? `https://www.aliexpress.com/item/${pid}.html`);
@@ -488,6 +508,44 @@ export function normalizeAliExpressRecommendFeedResponse(
       };
     })
     .filter((p) => p.externalProductId.length > 0);
+}
+
+/**
+ * Extracts available feed names from `aliexpress.ds.feedname.get`.
+ */
+export function normalizeAliExpressFeedNamesResponse(rawJson: Record<string, unknown>): string[] {
+  const resp =
+    (rawJson.aliexpress_ds_feedname_get_response as Record<string, unknown> | undefined) ??
+    (rawJson as Record<string, unknown>);
+  const respResult =
+    (resp.resp_result as Record<string, unknown> | undefined) ??
+    (resp.rsp_result as Record<string, unknown> | undefined) ??
+    resp;
+  const result =
+    (respResult.result as Record<string, unknown> | undefined) ??
+    (resp.result as Record<string, unknown> | undefined) ??
+    respResult;
+  const promosRoot = result.promos as Record<string, unknown> | Record<string, unknown>[] | undefined;
+  const promoList: unknown[] = Array.isArray(promosRoot)
+    ? promosRoot
+    : asArray<unknown>(
+        (promosRoot?.promo as unknown[] | undefined) ??
+          (result.feed_names as unknown[] | undefined) ??
+          []
+      );
+
+  const names = promoList
+    .map((p) => {
+      if (typeof p === "string") return p.trim();
+      if (p && typeof p === "object") {
+        const obj = p as Record<string, unknown>;
+        return String(obj.promo_name ?? obj.feed_name ?? obj.name ?? "").trim();
+      }
+      return "";
+    })
+    .filter(Boolean);
+
+  return Array.from(new Set(names));
 }
 
 export class AliExpressProvider implements SupplierProvider {
@@ -636,28 +694,95 @@ export class AliExpressProvider implements SupplierProvider {
     return normalizeAliExpressSearchResponse(json, this.config.targetCurrency);
   }
 
+  async getFeedNames(): Promise<string[]> {
+    try {
+      const json = await this.callSyncApi("aliexpress.ds.feedname.get", {});
+      return normalizeAliExpressFeedNamesResponse(json);
+    } catch {
+      return [];
+    }
+  }
+
   /**
    * Fetches AliExpress Dropshipper hot / bestseller feed via documented `aliexpress.ds.recommend.feed.get`.
-   * Note: Uses `AliExpress-dropship` permission (NOT `AE-Affiliate`).
+   * Automatically checks `aliexpress.ds.feedname.get` if the requested feed returns 0 items.
    */
+  async getRecommendFeedWithMeta(opts?: {
+    feedName?: string;
+    categoryId?: string;
+    sort?: "volumeDesc" | "priceAsc" | "priceDesc" | "discountDesc";
+    limit?: number;
+  }): Promise<{
+    products: SupplierCatalogProduct[];
+    feedName: string;
+    availableFeeds: string[];
+    rawSnippet?: string;
+  }> {
+    const requestedFeed = opts?.feedName?.trim() || "DS bestseller";
+    const callFeed = async (feedName: string) => {
+      const params: Record<string, string> = {
+        feed_name: feedName,
+        country: this.config.shipToCountry ?? "US",
+        target_currency: this.config.targetCurrency ?? "USD",
+        target_language: this.config.targetLanguage ?? "EN",
+        page_no: "1",
+        page_size: String(Math.min(50, Math.max(1, opts?.limit ?? 16))),
+        sort: opts?.sort ?? "volumeDesc",
+      };
+      if (opts?.categoryId?.trim()) params.category_id = opts.categoryId.trim();
+      const json = await this.callSyncApi("aliexpress.ds.recommend.feed.get", params);
+      return {
+        json,
+        products: normalizeAliExpressRecommendFeedResponse(json, this.config.targetCurrency),
+      };
+    };
+
+    const first = await callFeed(requestedFeed);
+    if (first.products.length > 0) {
+      return {
+        products: first.products,
+        feedName: requestedFeed,
+        availableFeeds: [],
+      };
+    }
+
+    const availableFeeds = await this.getFeedNames();
+    const fallbackFeed = availableFeeds.find(
+      (name) => name.toLowerCase() !== requestedFeed.toLowerCase()
+    );
+    if (!opts?.feedName && fallbackFeed) {
+      const retry = await callFeed(fallbackFeed);
+      if (retry.products.length > 0) {
+        return {
+          products: retry.products,
+          feedName: fallbackFeed,
+          availableFeeds,
+        };
+      }
+      return {
+        products: [],
+        feedName: fallbackFeed,
+        availableFeeds,
+        rawSnippet: JSON.stringify(retry.json).slice(0, 380),
+      };
+    }
+
+    return {
+      products: [],
+      feedName: requestedFeed,
+      availableFeeds,
+      rawSnippet: JSON.stringify(first.json).slice(0, 380),
+    };
+  }
+
   async getRecommendFeed(opts?: {
     feedName?: string;
     categoryId?: string;
     sort?: "volumeDesc" | "priceAsc" | "priceDesc" | "discountDesc";
     limit?: number;
   }): Promise<SupplierCatalogProduct[]> {
-    const params: Record<string, string> = {
-      feed_name: opts?.feedName?.trim() || "DS bestseller",
-      country: this.config.shipToCountry ?? "US",
-      target_currency: this.config.targetCurrency ?? "USD",
-      target_language: this.config.targetLanguage ?? "EN",
-      page_no: "1",
-      page_size: String(Math.min(50, Math.max(1, opts?.limit ?? 16))),
-      sort: opts?.sort ?? "volumeDesc",
-    };
-    if (opts?.categoryId?.trim()) params.category_id = opts.categoryId.trim();
-    const json = await this.callSyncApi("aliexpress.ds.recommend.feed.get", params);
-    return normalizeAliExpressRecommendFeedResponse(json, this.config.targetCurrency);
+    const res = await this.getRecommendFeedWithMeta(opts);
+    return res.products;
   }
 
   async getProduct(externalProductIdOrUrl: string): Promise<SupplierCatalogProduct> {

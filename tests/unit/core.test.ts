@@ -324,18 +324,21 @@ describe("AliExpressPlaceholder & Payment Webhook Security", () => {
 
     const parsedFeed = normalizeAliExpressRecommendFeedResponse({
       aliexpress_ds_recommend_feed_get_response: {
-        result: {
-          products: {
-            traffic_product_d_t_o: [
-              {
-                product_id: "100500111222333",
-                product_title: "Mulberry Silk Lace Bralette Set",
-                product_main_image_url: "http://ae01.alicdn.com/kf/lace.jpg",
-                target_sale_price: "14.20",
-                target_sale_price_currency: "USD",
-                lastest_volume: 420,
-              },
-            ],
+        resp_result: {
+          resp_code: 200,
+          result: {
+            products: {
+              traffic_product_d_t_o: [
+                {
+                  product_id: "100500111222333",
+                  product_title: "Mulberry Silk Lace Bralette Set",
+                  product_main_image_url: "http://ae01.alicdn.com/kf/lace.jpg",
+                  target_sale_price: "14.20",
+                  target_sale_price_currency: "USD",
+                  lastest_volume: 420,
+                },
+              ],
+            },
           },
         },
       },

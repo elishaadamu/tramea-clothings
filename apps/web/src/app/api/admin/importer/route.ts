@@ -112,16 +112,18 @@ export async function POST(req: Request) {
       const adapterKey = selectedSupplier?.adapterKey ?? "mock";
       const provider = await resolveProviderForSupplier(store.id, adapterKey);
       if (provider instanceof AliExpressProvider) {
-        const results = await provider.getRecommendFeed({
-          feedName: body.feedName ?? "DS bestseller",
+        const meta = await provider.getRecommendFeedWithMeta({
+          feedName: body.feedName,
           sort: body.sort ?? "volumeDesc",
           limit: 16,
         });
         return NextResponse.json({
-          results,
+          results: meta.products,
           isDemo: false,
           adapterKey,
-          feedName: body.feedName ?? "DS bestseller",
+          feedName: meta.feedName,
+          availableFeeds: meta.availableFeeds,
+          rawSnippet: meta.rawSnippet,
         });
       }
       const results = await provider.searchProducts(body.query ?? "", { limit: 16 });
