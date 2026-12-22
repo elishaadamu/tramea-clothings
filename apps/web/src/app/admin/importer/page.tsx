@@ -27,7 +27,7 @@ interface PreviewProduct {
 export default function AdminImporterPage() {
   const [suppliers, setSuppliers] = useState<SupplierRow[]>([]);
   const [supplierId, setSupplierId] = useState("");
-  const [sourceUrl, setSourceUrl] = useState("mock://demo-supplier/item/MOCK-CL-003");
+  const [sourceUrl, setSourceUrl] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<PreviewProduct[]>([]);
   const [preview, setPreview] = useState<PreviewProduct | null>(null);
@@ -44,8 +44,10 @@ export default function AdminImporterPage() {
       .then((d: { suppliers?: SupplierRow[] }) => {
         const list = d.suppliers ?? [];
         setSuppliers(list);
+        const ae = list.find((s) => s.adapterKey === "aliexpress");
         const mock = list.find((s) => s.adapterKey === "mock") ?? list[0];
-        if (mock) setSupplierId(mock.id);
+        if (ae) setSupplierId(ae.id);
+        else if (mock) setSupplierId(mock.id);
       });
   }, []);
 
@@ -143,6 +145,9 @@ export default function AdminImporterPage() {
     }
   }
 
+  const activeSupplier = suppliers.find((s) => s.id === supplierId);
+  const isAliExpress = activeSupplier?.adapterKey === "aliexpress";
+
   return (
     <div className="space-y-8">
       <div>
@@ -167,7 +172,14 @@ export default function AdminImporterPage() {
         <div className="grid gap-3 md:grid-cols-12">
           <select
             value={supplierId}
-            onChange={(e) => setSupplierId(e.target.value)}
+            onChange={(e) => {
+              const nextId = e.target.value;
+              setSupplierId(nextId);
+              const nextSup = suppliers.find((s) => s.id === nextId);
+              if (nextSup?.adapterKey === "aliexpress" && sourceUrl.startsWith("mock://")) {
+                setSourceUrl("");
+              }
+            }}
             className="border border-[#b5aa9a] px-3 py-2.5 text-xs md:col-span-4"
           >
             {suppliers.map((s) => (
@@ -179,7 +191,11 @@ export default function AdminImporterPage() {
           <input
             value={sourceUrl}
             onChange={(e) => setSourceUrl(e.target.value)}
-            placeholder="Paste URL (https://...) or mock ID like MOCK-CL-003"
+            placeholder={
+              isAliExpress
+                ? "Paste https://www.aliexpress.com/item/100500XXXX.html or numeric product ID"
+                : "Paste URL or mock ID like MOCK-CL-003"
+            }
             className="border border-[#b5aa9a] px-3 py-2.5 font-mono text-xs md:col-span-6"
           />
           <button
