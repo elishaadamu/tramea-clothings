@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Builds & caches
+.next/
+dist/
+build/
+out/
+.turbo/
+*.tsbuildinfo
+
+# Environment & secrets (NEVER commit)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.pem
+*.key
+
+# Testing & logs
+coverage/
+playwright-report/
+test-results/
+*.log
+npm-debug.log*
+
+# Local database state
+*.db
+*.sqlite
+.prisma-dev/
+
+# OS & editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

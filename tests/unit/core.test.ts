@@ -1,0 +1,221 @@
+import { describe, expect, it } from "vitest";
+import {
+  addMoney,
+  applyPriceRounding,
+  assertCustomerOrderTransition,
+  assertSupplierOrderTransition,
+  canTransitionCustomerOrder,
+  canTransitionSupplierOrder,
+  formatMoney,
+  hasPermission,
+  isAdminRole,
+  maskSecret,
+  multiplyMoneyByFactor,
+  multiplyMoneyByInt,
+  percentageOfMoney,
+  redactSecrets,
+  subtractMoney,
+} from "@tramea/shared";
+import {
+  calculateSellingPrice,
+  decryptCredentialPayload,
+  encryptCredentialPayload,
+} from "@tramea/supplier-core";
+import { MOCK_CATALOG_BLUEPRINTS, MockSupplierProvider } from "@tramea/supplier-mock";
+import { AliExpressProvider, signAliExpressParams } from "@tramea/supplier-aliexpress";
+import { DemoSandboxPaymentProvider, PaystackSandboxProvider } from "@tramea/payments";
+
+describe("Decimal-safe money math", () => {
+  it("avoids IEEE-754 floating-point drift (0.10 + 0.20 = 0.30)", () => {
+    expect(addMoney("0.10", "0.20")).toBe("0.30");
+    expect(subtractMoney("100.00", "33.33")).toBe("66.67");
+    expect(multiplyMoneyByInt("19.99", 3)).toBe("59.97");
+    expect(multiplyMoneyByFactor("100.00", "1.075")).toBe("107.50");
+    expect(percentageOfMoney("180.00", "10")).toBe("18.00");
+  });
+
+  it("applies psychological rounding rules accurately", () => {
+    expect(applyPriceRounding("124.20", "END_99")).toBe("124.99");
+    expect(applyPriceRounding("124.20", "END_95")).toBe("124.95");
+    expect(applyPriceRounding("124.60", "WHOLE")).toBe("125.00");
+    expect(applyPriceRounding("122.00", "NEAREST_5")).toBe("120.00");
+    expect(applyPriceRounding("123.00", "NEAREST_5")).toBe("125.00");
+    expect(formatMoney("1289.50", "USD")).toBe("$1,289.50");
+    expect(formatMoney("15500.00", "NGN")).toBe("₦15,500.00");
+  });
+});
+
+describe("Order & Supplier State Machine", () => {
+  it("enforces valid customer order lifecycle transitions", () => {
+    expect(canTransitionCustomerOrder("PENDING_PAYMENT", "PAID")).toBe(true);
+    expect(canTransitionCustomerOrder("PAID", "SUPPLIER_ORDER_PENDING")).toBe(true);
+    expect(canTransitionCustomerOrder("SUPPLIER_ORDER_PENDING", "SUPPLIER_ORDER_FAILED")).toBe(true);
+    expect(canTransitionCustomerOrder("SUPPLIER_ORDER_FAILED", "SUPPLIER_ORDER_PENDING")).toBe(true);
+    // Never jump directly from PENDING_PAYMENT to DELIVERED or resurrect CANCELLED
+    expect(canTransitionCustomerOrder("PENDING_PAYMENT", "DELIVERED")).toBe(false);
+    expect(() => assertCustomerOrderTransition("CANCELLED", "PAID")).toThrow();
+  });
+
+  it("enforces manual approval before supplier submission", () => {
+    expect(canTransitionSupplierOrder("AWAITING_APPROVAL", "APPROVED")).toBe(true);
+    expect(canTransitionSupplierOrder("AWAITING_APPROVAL", "SUBMITTED")).toBe(false);
+    expect(canTransitionSupplierOrder("FAILED", "APPROVED")).toBe(true);
+    expect(() => assertSupplierOrderTransition("AWAITING_APPROVAL", "SUBMITTING")).toThrow();
+  });
+});
+
+describe("RBAC authorization matrix", () => {
+  it("grants least-privilege access per role", () => {
+    expect(hasPermission(["SUPER_ADMIN"], "integrations:manage")).toBe(true);
+    expect(hasPermission(["OPERATIONS_MANAGER"], "supplier_orders:approve")).toBe(true);
+    expect(hasPermission(["OPERATIONS_MANAGER"], "users:manage")).toBe(false);
+    expect(hasPermission(["CATALOG_MANAGER"], "products:write")).toBe(true);
+    expect(hasPermission(["CATALOG_MANAGER"], "payments:refund")).toBe(false);
+    expect(hasPermission(["SUPPORT_AGENT"], "orders:read")).toBe(true);
+    expect(hasPermission(["SUPPORT_AGENT"], "supplier_orders:approve")).toBe(false);
+    expect(hasPermission(["CUSTOMER"], "dashboard:view")).toBe(false);
+    expect(isAdminRole(["CUSTOMER"])).toBe(false);
+    expect(isAdminRole(["CATALOG_MANAGER"])).toBe(true);
+  });
+});
+
+describe("Miterline Pricing Engine", () => {
+  it("computes percentage markup with shipping, fees, and rounding", () => {
+    const res = calculateSellingPrice("42.00", "7.50", {
+      markupType: "PERCENTAGE",
+      markupValue: "140.00",
+      includeShipping: true,
+      currencyConversionRate: "1.00",
+      paymentFeePercent: "2.90",
+      paymentFeeFixed: "0.30",
+      minProfitAmount: "16.00",
+      roundingRule: "END_99",
+    });
+    expect(res.landedCostConverted).toBe("49.50");
+    expect(res.roundedSellingPrice).toBe("118.99");
+    expect(Number(res.estimatedGrossProfit)).toBeGreaterThan(60);
+    expect(res.minProfitApplied).toBe(false);
+  });
+
+  it("applies minimum profit floor when low markup would violate floor", () => {
+    const res = calculateSellingPrice("20.00", "5.00", {
+      markupType: "FIXED",
+      markupValue: "2.00",
+      includeShipping: true,
+      currencyConversionRate: "1.00",
+      paymentFeePercent: "3.00",
+      paymentFeeFixed: "0.30",
+      minProfitAmount: "15.00",
+      roundingRule: "END_99",
+    });
+    expect(res.minProfitApplied).toBe(true);
+    expect(Number(res.estimatedGrossProfit)).toBeGreaterThanOrEqual(14.5);
+  });
+
+  it("respects manual price override", () => {
+    const res = calculateSellingPrice(
+      "30.00",
+      "6.00",
+      {
+        markupType: "PERCENTAGE",
+        markupValue: "200.00",
+        includeShipping: true,
+        currencyConversionRate: "1.00",
+        paymentFeePercent: "2.90",
+        paymentFeeFixed: "0.30",
+        minProfitAmount: "10.00",
+        roundingRule: "END_99",
+      },
+      "199.00"
+    );
+    expect(res.roundedSellingPrice).toBe("199.00");
+  });
+});
+
+describe("Credential Vault & Redaction", () => {
+  it("encrypts and decrypts secrets with AES-256-GCM", () => {
+    const testKey = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    const blob = encryptCredentialPayload({ appKey: "k_test_12345", appSecret: "s_test_99999" }, testKey);
+    expect(blob.encryptedPayload).not.toContain("s_test_99999");
+    const decrypted = decryptCredentialPayload(blob, testKey);
+    expect(decrypted.appSecret).toBe("s_test_99999");
+    expect(maskSecret("s_test_99999")).toBe("••••••••9999");
+  });
+
+  it("redacts sensitive fields from logs/audit payloads", () => {
+    const clean = redactSecrets({ appSecret: "topsecret", nested: { password: "pw", title: "Dress" } }) as {
+      appSecret: string;
+      nested: { password: string; title: string };
+    };
+    expect(clean.appSecret).toBe("[REDACTED]");
+    expect(clean.nested.password).toBe("[REDACTED]");
+    expect(clean.nested.title).toBe("Dress");
+  });
+});
+
+describe("MockSupplierProvider & Catalog Integrity", () => {
+  it("contains at least 30 realistic products matching category quotas", () => {
+    expect(MOCK_CATALOG_BLUEPRINTS.length).toBeGreaterThanOrEqual(30);
+    expect(MOCK_CATALOG_BLUEPRINTS.filter((p) => p.categoryHint === "womens-clothing").length).toBeGreaterThanOrEqual(10);
+    expect(MOCK_CATALOG_BLUEPRINTS.filter((p) => p.categoryHint === "lingerie-underwear").length).toBeGreaterThanOrEqual(8);
+    expect(MOCK_CATALOG_BLUEPRINTS.filter((p) => p.categoryHint === "hair-extensions").length).toBeGreaterThanOrEqual(8);
+    expect(MOCK_CATALOG_BLUEPRINTS.filter((p) => p.categoryHint === "accessories").length).toBeGreaterThanOrEqual(4);
+    const skus = new Set(MOCK_CATALOG_BLUEPRINTS.map((p) => p.storeSku));
+    expect(skus.size).toBe(MOCK_CATALOG_BLUEPRINTS.length);
+  });
+
+  it("supports URL import preview, deterministic order placement, failure simulation, and tracking", async () => {
+    const mock = new MockSupplierProvider();
+    const preview = await mock.getProduct("https://example.invalid/item/12345");
+    expect(preview.isDemo).toBe(true);
+    expect(preview.variants.length).toBeGreaterThan(0);
+
+    const placed = await mock.placeOrder({
+      idempotencyKey: "idem-test-001",
+      supplierOrderNumber: "SUP-90001",
+      shippingMethodCode: "MOCK-STD",
+      recipient: { name: "Ada", phone: "123", line1: "1 St", city: "Lagos", state: "Lagos", country: "Nigeria" },
+      items: [{ externalProductId: "MOCK-CL-001", externalVariantId: "M-CL01-SV-1", quantity: 1, expectedUnitCost: "42.00" }],
+    });
+    expect(placed.isDemo).toBe(true);
+    expect(placed.externalOrderId).toMatch(/^DEMO-EXT-/);
+
+    await expect(
+      mock.placeOrder({
+        idempotencyKey: "idem-fail-001",
+        supplierOrderNumber: "SUP-90002",
+        shippingMethodCode: "MOCK-STD",
+        recipient: { name: "Ada", phone: "123", line1: "1 St", city: "Lagos", state: "Lagos", country: "Nigeria" },
+        items: [],
+        simulateFailure: true,
+      })
+    ).rejects.toThrow(/temporary warehouse capacity hold/i);
+
+    const tracking = await mock.getTracking(placed.externalOrderId);
+    expect(tracking.trackingNumber).toMatch(/^TRM-EX-/);
+    expect(tracking.events.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("AliExpressPlaceholder & Payment Webhook Security", () => {
+  it("refuses unconfigured AliExpress live calls and computes sorted HMAC signatures", async () => {
+    const ali = new AliExpressProvider({});
+    const status = await ali.testConnection();
+    expect(status.ok).toBe(false);
+    expect(status.status).toBe("UNCONFIGURED");
+    await expect(ali.searchProducts("dress")).rejects.toThrow(/not configured/i);
+
+    const sig1 = signAliExpressParams({ b: "2", a: "1" }, "secret", "sha256");
+    const sig2 = signAliExpressParams({ a: "1", b: "2" }, "secret", "sha256");
+    expect(sig1).toBe(sig2);
+  });
+
+  it("verifies signed payment webhooks and blocks live Paystack keys", () => {
+    const demo = new DemoSandboxPaymentProvider("whsec_test");
+    const body = JSON.stringify({ reference: "DEMO-PAY-123" });
+    const sig = demo.signWebhookPayload(body);
+    expect(demo.verifyWebhookSignature(body, sig)).toBe(true);
+    expect(demo.verifyWebhookSignature(body, "bad-sig")).toBe(false);
+    expect(() => new PaystackSandboxProvider("sk_live_forbidden")).toThrow(/blocked/i);
+  });
+});

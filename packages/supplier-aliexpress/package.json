@@ -1,0 +1,16 @@
+{
+  "name": "@tramea/supplier-aliexpress",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@tramea/shared": "*",
+    "@tramea/supplier-core": "*"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

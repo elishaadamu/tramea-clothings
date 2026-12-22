@@ -1,0 +1,31 @@
+{
+  "name": "tramea-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm --workspace @tramea/web run dev",
+    "worker:dev": "npm --workspace @tramea/worker run dev",
+    "worker:start": "npm --workspace @tramea/worker run start",
+    "build": "npm --workspace @tramea/web run build && npm --workspace @tramea/worker run build",
+    "typecheck": "npm --workspaces --if-present run typecheck",
+    "db:generate": "npm --workspace @tramea/database run generate",
+    "db:local": "npm --workspace @tramea/database run local",
+    "db:migrate": "npm --workspace @tramea/database run migrate",
+    "db:push": "npm --workspace @tramea/database run push",
+    "db:seed": "npm --workspace @tramea/database run seed",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "^22.15.0",
+    "tsx": "4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "5.1.2"
+  }
+}

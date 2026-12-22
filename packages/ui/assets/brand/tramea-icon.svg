@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="TRAMÉA emblem">
+  <title>TRAMÉA</title>
+  <!-- Faceted Loom Emblem: strictly solid tones, zero gradients -->
+  <polygon points="32,3 59,20 32,61 5,20" fill="none" stroke="#8E6E3F" stroke-width="1.5"/>
+  <!-- Upper left beam facet -->
+  <polygon points="10,16 32,12 32,23 18,23" fill="#161311"/>
+  <!-- Upper right beam facet -->
+  <polygon points="32,12 54,16 46,23 32,23" fill="#A83823"/>
+  <!-- Center weft diamond clasp -->
+  <polygon points="32,17 39,24 32,31 25,24" fill="#8E6E3F"/>
+  <!-- Left pleated stem -->
+  <polygon points="24,25 32,33 32,57 24,46" fill="#161311"/>
+  <!-- Right pleated stem -->
+  <polygon points="32,33 40,25 40,46 32,57" fill="#A83823"/>
+  <!-- Inner keystone cut -->
+  <polygon points="32,21 35,24 32,27 29,24" fill="#F7F4EF"/>
+</svg>

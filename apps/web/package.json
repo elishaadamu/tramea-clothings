@@ -1,0 +1,45 @@
+{
+  "name": "@tramea/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build --webpack",
+    "start": "next start --port 3000",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "better-auth": "1.7.31",
+    "zod": "^3.25.0",
+    "react-hook-form": "7.94.0",
+    "@hookform/resolvers": "7.0.25",
+    "lucide-react": "1.95.0",
+    "recharts": "3.11.3",
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^3.3.1",
+    "@fontsource/cormorant-garamond": "5.3.1",
+    "@fontsource/dm-sans": "5.3.1",
+    "@fontsource/jetbrains-mono": "5.3.1",
+    "@tramea/shared": "*",
+    "@tramea/validation": "*",
+    "@tramea/database": "*",
+    "@tramea/ui": "*",
+    "@tramea/supplier-core": "*",
+    "@tramea/supplier-mock": "*",
+    "@tramea/supplier-aliexpress": "*",
+    "@tramea/payments": "*",
+    "@tramea/notifications": "*",
+    "bullmq": "6.9.0",
+    "ioredis": "6.2.0"
+  },
+  "devDependencies": {
+    "tailwindcss": "4.3.5",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0"
+  }
+}

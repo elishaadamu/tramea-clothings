@@ -1,0 +1,34 @@
+{
+  "name": "@tramea/database",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./seed": "./src/seed.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-socket": "^0.3.4",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@tramea/shared": "*",
+    "@tramea/supplier-core": "*",
+    "@tramea/supplier-mock": "*",
+    "dotenv": "^16.5.0",
+    "pg": "8.23.1",
+    "pglite-prisma-adapter": "0.7.2"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.14",
+    "prisma": "7.10.1"
+  },
+  "scripts": {
+    "generate": "prisma generate",
+    "local": "tsx src/local-pg-server.ts",
+    "migrate": "prisma migrate dev",
+    "push": "prisma db push",
+    "seed": "tsx src/seed.ts",
+    "typecheck": "tsc --noEmit"
+  }
+}

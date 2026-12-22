@@ -1,0 +1,43 @@
+@import "tailwindcss";
+@import "@tramea/ui/tokens.css";
+
+@theme inline {
+  --color-alabaster: #f7f4ef;
+  --color-limestone: #ede8df;
+  --color-stone: #e3dcd0;
+  --color-obsidian: #161311;
+  --color-obsidian-soft: #211d1a;
+  --color-umber: #635a52;
+  --color-cinnabar: #a83823;
+  --color-cinnabar-dark: #8c2d1b;
+  --color-brass: #8e6e3f;
+  --color-brass-text: #6e542e;
+  --color-rule: #d6cec2;
+  --color-rule-strong: #b5aa9a;
+  --color-rule-dark: #2e2925;
+  --color-moss: #2f5d46;
+  --color-moss-bg: #e5ece7;
+  --color-ochre: #7c4f0b;
+  --color-ochre-bg: #f5ebdc;
+  --color-oxblood: #8b1e24;
+  --color-oxblood-bg: #f3e3e4;
+
+  --font-serif: var(--font-serif);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+}
+
+html,
+body {
+  background-color: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Sharp architectural focus outlines */
+:focus-visible {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: 2px;
+}

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 440" width="260" height="440" role="img" aria-label="TRAMÉA garment hang tag">
+  <title>TRAMÉA Packaging Hang Tag</title>
+  <!-- Chamfered card silhouette -->
+  <polygon points="32,8 228,8 252,32 252,432 8,432 8,32" fill="#EDE8DF" stroke="#161311" stroke-width="1.5"/>
+  <!-- Cord eyelet -->
+  <polygon points="130,28 140,38 130,48 120,38" fill="#161311"/>
+  <polygon points="130,32 136,38 130,44 124,38" fill="#F7F4EF"/>
+  <!-- Inner border -->
+  <polygon points="40,66 220,66 236,82 236,416 24,416 24,82" fill="none" stroke="#8E6E3F" stroke-width="1"/>
+  <!-- Emblem -->
+  <g transform="translate(82,110) scale(1.5)">
+    <polygon points="32,3 59,20 32,61 5,20" fill="none" stroke="#8E6E3F" stroke-width="1.5"/>
+    <polygon points="10,16 32,12 32,23 18,23" fill="#161311"/>
+    <polygon points="32,12 54,16 46,23 32,23" fill="#A83823"/>
+    <polygon points="32,17 39,24 32,31 25,24" fill="#8E6E3F"/>
+    <polygon points="24,25 32,33 32,57 24,46" fill="#161311"/>
+    <polygon points="32,33 40,25 40,46 32,57" fill="#A83823"/>
+    <polygon points="32,21 35,24 32,27 29,24" fill="#EDE8DF"/>
+  </g>
+  <text x="130" y="256" text-anchor="middle" font-family="Cormorant Garamond, Georgia, serif" font-size="30" font-weight="600" letter-spacing="8" fill="#161311">TRAMÉA</text>
+  <polygon points="64,274 196,274 192,276 68,276" fill="#A83823"/>
+  <text x="130" y="298" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="9" font-weight="600" letter-spacing="3" fill="#635A52">APPAREL · LINGERIE · HAIR</text>
+  <!-- Bottom seal block -->
+  <polygon points="24,352 236,352 236,416 24,416" fill="#161311"/>
+  <polygon points="24,352 96,352 72,416 24,416" fill="#A83823"/>
+  <text x="148" y="380" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" letter-spacing="1.5" fill="#F7F4EF">BATCH NO. TRM-26</text>
+  <text x="148" y="398" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="8" letter-spacing="2" fill="#D6CEC2">COMPOSED TO ENDURE</text>
+</svg>

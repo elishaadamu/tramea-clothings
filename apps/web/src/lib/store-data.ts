@@ -1,0 +1,159 @@
+import { db } from "@tramea/database";
+
+export async function getStorefrontCategories() {
+  return db.category.findMany({
+    where: { isActive: true },
+    orderBy: { sortOrder: "asc" },
+    include: {
+      _count: { select: { products: { where: { status: "ACTIVE" } } } },
+    },
+  });
+}
+
+export async function getStoreSettings() {
+  const store = await db.store.findUnique({
+    where: { slug: "tramea" },
+    include: { settings: true },
+  });
+  return store?.settings ?? null;
+}
+
+export interface ProductFilterParams {
+  categorySlug?: string;
+  query?: string;
+  sort?: string;
+  isNewArrival?: boolean;
+  isBestseller?: boolean;
+  isFeatured?: boolean;
+  minPrice?: number;
+  maxPrice?: number;
+  inStockOnly?: boolean;
+  page?: number;
+  pageSize?: number;
+}
+
+export async function queryStorefrontProducts(params: ProductFilterParams = {}) {
+  const page = Math.max(1, params.page ?? 1);
+  const pageSize = Math.min(48, Math.max(1, params.pageSize ?? 12));
+
+  const where: Record<string, unknown> = { status: "ACTIVE" };
+  if (params.categorySlug) where.category = { slug: params.categorySlug };
+  if (params.isNewArrival) where.isNewArrival = true;
+  if (params.isBestseller) where.isBestseller = true;
+  if (params.isFeatured) where.isFeatured = true;
+  if (params.query?.trim()) {
+    const q = params.query.trim();
+    where.OR = [
+      { title: { contains: q, mode: "insensitive" } },
+      { subtitle: { contains: q, mode: "insensitive" } },
+      { description: { contains: q, mode: "insensitive" } },
+      { sku: { contains: q, mode: "insensitive" } },
+    ];
+  }
+  if (params.minPrice !== undefined || params.maxPrice !== undefined) {
+    const priceCond: Record<string, number> = {};
+    if (params.minPrice !== undefined && !Number.isNaN(params.minPrice)) priceCond.gte = params.minPrice;
+    if (params.maxPrice !== undefined && !Number.isNaN(params.maxPrice)) priceCond.lte = params.maxPrice;
+    where.basePrice = priceCond;
+  }
+  if (params.inStockOnly) {
+    where.variants = { some: { isActive: true, availabilityStatus: { not: "OUT_OF_STOCK" } } };
+  }
+
+  let orderBy: Record<string, string> = { createdAt: "desc" };
+  switch (params.sort) {
+    case "price-asc":
+      orderBy = { basePrice: "asc" };
+      break;
+    case "price-desc":
+      orderBy = { basePrice: "desc" };
+      break;
+    case "title-asc":
+      orderBy = { title: "asc" };
+      break;
+    case "bestseller":
+      orderBy = { isBestseller: "desc" };
+      break;
+    default:
+      orderBy = { createdAt: "desc" };
+  }
+
+  const [total, items] = await Promise.all([
+    db.product.count({ where }),
+    db.product.findMany({
+      where,
+      orderBy,
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      include: {
+        category: true,
+        images: { orderBy: { sortOrder: "asc" }, take: 2 },
+        variants: {
+          where: { isActive: true },
+          orderBy: { price: "asc" },
+          include: { inventory: true },
+        },
+        reviews: { where: { status: "APPROVED" }, select: { rating: true } },
+      },
+    }),
+  ]);
+
+  return {
+    items: items.map((p) => {
+      const avgRating =
+        p.reviews.length > 0
+          ? p.reviews.reduce((sum, r) => sum + r.rating, 0) / p.reviews.length
+          : 5;
+      return {
+        id: p.id,
+        slug: p.slug,
+        sku: p.sku,
+        title: p.title,
+        subtitle: p.subtitle,
+        categoryName: p.category.name,
+        categorySlug: p.category.slug,
+        basePrice: p.basePrice.toString(),
+        compareAtPrice: p.compareAtPrice?.toString() ?? null,
+        currency: p.baseCurrency,
+        isNewArrival: p.isNewArrival,
+        isBestseller: p.isBestseller,
+        isFeatured: p.isFeatured,
+        primaryImage: p.images[0]?.url ?? "/images/cat-clothing.jpg",
+        secondaryImage: p.images[1]?.url ?? p.images[0]?.url ?? "/images/cat-clothing.jpg",
+        colors: Array.from(
+          new Map(
+            p.variants
+              .filter((v) => v.color)
+              .map((v) => [v.color!, { name: v.color!, hex: v.colorHex ?? "#161311" }])
+          ).values()
+        ),
+        inStock: p.variants.some((v) => v.availabilityStatus !== "OUT_OF_STOCK"),
+        reviewCount: p.reviews.length,
+        avgRating: Number(avgRating.toFixed(1)),
+      };
+    }),
+    total,
+    page,
+    pageSize,
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
+  };
+}
+
+export async function getProductBySlug(slug: string) {
+  return db.product.findUnique({
+    where: { slug },
+    include: {
+      category: true,
+      images: { orderBy: { sortOrder: "asc" } },
+      variants: {
+        where: { isActive: true },
+        orderBy: [{ color: "asc" }, { price: "asc" }],
+        include: { inventory: true },
+      },
+      reviews: {
+        where: { status: "APPROVED" },
+        orderBy: { createdAt: "desc" },
+      },
+    },
+  });
+}

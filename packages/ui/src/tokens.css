@@ -1,0 +1,96 @@
+/* ============================================================
+ * TRAMÉA & Miterline Design System Tokens
+ * Strictly solid surfaces — ZERO linear or radial gradients.
+ * ============================================================ */
+
+:root {
+  /* Surfaces */
+  --color-bg-primary: #f7f4ef;
+  --color-bg-secondary: #ede8df;
+  --color-bg-tertiary: #e3dcd0;
+  --color-bg-elevated: #ffffff;
+  --color-bg-dark: #161311;
+  --color-bg-dark-elevated: #211d1a;
+
+  /* Text */
+  --color-text-primary: #161311;
+  --color-text-secondary: #3f3833;
+  --color-text-muted: #635a52;
+  --color-text-inverse: #f7f4ef;
+  --color-text-inverse-muted: #b7afa6;
+
+  /* Brand Accents */
+  --color-accent-primary: #a83823;
+  --color-accent-primary-hover: #8c2d1b;
+  --color-accent-primary-soft: #f2e4e0;
+  --color-accent-secondary: #8e6e3f;
+  --color-accent-brass-text: #6e542e;
+  --color-accent-brass-soft: #efe7d8;
+
+  /* Borders */
+  --color-border: #d6cec2;
+  --color-border-strong: #b5aa9a;
+  --color-border-dark: #2e2925;
+
+  /* Status */
+  --color-success: #2f5d46;
+  --color-success-bg: #e5ece7;
+  --color-warning: #7c4f0b;
+  --color-warning-bg: #f5ebdc;
+  --color-error: #8b1e24;
+  --color-error-bg: #f3e3e4;
+  --color-info: #3f3833;
+  --color-info-bg: #e9e4dc;
+
+  /* Typography */
+  --font-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Radii (Architectural editorial sharpness) */
+  --radius-none: 0px;
+  --radius-sm: 2px;
+}
+
+/* Polygonal architectural clip-paths */
+.clip-chamfer-sm {
+  clip-path: polygon(
+    10px 0,
+    calc(100% - 10px) 0,
+    100% 10px,
+    100% calc(100% - 10px),
+    calc(100% - 10px) 100%,
+    10px 100%,
+    0 calc(100% - 10px),
+    0 10px
+  );
+}
+
+.clip-chamfer-lg {
+  clip-path: polygon(
+    24px 0,
+    calc(100% - 24px) 0,
+    100% 24px,
+    100% calc(100% - 24px),
+    calc(100% - 24px) 100%,
+    24px 100%,
+    0 calc(100% - 24px),
+    0 24px
+  );
+}
+
+.clip-corner-tr {
+  clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 0 100%);
+}
+
+.clip-corner-bl {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 28px 100%, 0 calc(100% - 28px));
+}
+
+.clip-facet-badge {
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

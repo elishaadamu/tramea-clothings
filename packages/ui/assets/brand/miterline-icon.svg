@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Miterline icon">
+  <title>Miterline Engine</title>
+  <!-- 45-degree chamfered frame -->
+  <polygon points="12,4 52,4 60,12 60,52 52,60 12,60 4,52 4,12" fill="#161311" stroke="#8E6E3F" stroke-width="1.5"/>
+  <!-- Miter transfer diagonal -->
+  <polygon points="14,50 48,16 50,18 16,52" fill="#8E6E3F"/>
+  <!-- Supplier chevron (top-left plane) -->
+  <polygon points="14,14 38,14 32,22 22,22 22,32 14,38" fill="#F7F4EF"/>
+  <!-- Storefront chevron (bottom-right plane) -->
+  <polygon points="50,50 26,50 32,42 42,42 42,32 50,26" fill="#C44D36"/>
+</svg>

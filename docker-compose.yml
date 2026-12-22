@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: tramea-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tramea
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tramea_local_dev}
+      POSTGRES_DB: tramea
+    ports:
+      - "5432:5432"
+    volumes:
+      - tramea_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tramea -d tramea"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: tramea-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - tramea_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    container_name: tramea-worker
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://tramea:${POSTGRES_PASSWORD:-tramea_local_dev}@postgres:5432/tramea?schema=public
+      REDIS_URL: redis://redis:6379
+      QUEUE_MODE: bullmq
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      ENABLE_LIVE_SUPPLIER_ORDERS: "false"
+
+volumes:
+  tramea_pgdata:
+  tramea_redisdata:

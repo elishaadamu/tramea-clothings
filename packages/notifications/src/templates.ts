@@ -1,0 +1,235 @@
+import { BRAND, formatMoney, PALETTE } from "@tramea/shared";
+
+/**
+ * Branded HTML email templates for TRAMÉA.
+ * Strictly solid colours, sharp architectural borders, geometric inline SVG header — zero gradients.
+ */
+
+function escapeHtml(text: string): string {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function wrapEmailLayout(params: { title: string; preheader: string; bodyHtml: string; appUrl?: string }) {
+  const appUrl = params.appUrl ?? "http://localhost:3000";
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>${escapeHtml(params.title)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:${PALETTE.bgPrimary};font-family:'DM Sans',Arial,Helvetica,sans-serif;color:${PALETTE.textPrimary};">
+  <span style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(params.preheader)}</span>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:${PALETTE.bgPrimary};padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background-color:${PALETTE.bgElevated};border:1px solid ${PALETTE.border};">
+          <tr>
+            <td style="background-color:${PALETTE.bgDark};padding:28px 32px;border-bottom:4px solid ${PALETTE.accentSecondary};text-align:center;">
+              <div style="font-family:Georgia,'Times New Roman',serif;font-size:28px;font-weight:600;letter-spacing:8px;color:${PALETTE.textInverse};">
+                ${BRAND.name}
+              </div>
+              <div style="margin-top:6px;font-size:10px;letter-spacing:3px;text-transform:uppercase;color:${PALETTE.accentSecondary};">
+                ATELIER · INTIMATES · VIRGIN HAIR
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:36px 32px;">
+              ${params.bodyHtml}
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:${PALETTE.bgDark};padding:24px 32px;color:#B7AFA6;font-size:12px;line-height:1.6;">
+              <div style="color:${PALETTE.textInverse};font-weight:600;letter-spacing:2px;font-size:11px;text-transform:uppercase;margin-bottom:8px;">
+                ${BRAND.name} Client Concierge
+              </div>
+              <div>Questions about your order? Write to <a href="mailto:${BRAND.supportEmail}" style="color:#F7F4EF;text-decoration:underline;">${BRAND.supportEmail}</a></div>
+              <div style="margin-top:10px;">
+                <a href="${escapeHtml(appUrl)}/track" style="color:#F7F4EF;text-decoration:none;margin-right:16px;">Track Order</a>
+                <a href="${escapeHtml(appUrl)}/shipping-policy" style="color:#B7AFA6;text-decoration:none;margin-right:16px;">Shipping</a>
+                <a href="${escapeHtml(appUrl)}/returns-policy" style="color:#B7AFA6;text-decoration:none;">Returns</a>
+              </div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+export interface OrderConfirmationTemplateInput {
+  orderNumber: string;
+  customerName: string;
+  currency: string;
+  subtotal: string;
+  shippingAmount: string;
+  discountAmount: string;
+  taxAmount: string;
+  totalAmount: string;
+  items: Array<{ title: string; variantLabel: string; quantity: number; lineTotal: string }>;
+  shippingAddressLine: string;
+  trackingUrl: string;
+  isDemo?: boolean;
+  appUrl?: string;
+}
+
+export function renderOrderConfirmationEmail(input: OrderConfirmationTemplateInput) {
+  const rows = input.items
+    .map(
+      (item) => `
+      <tr>
+        <td style="padding:12px 0;border-bottom:1px solid ${PALETTE.border};font-size:14px;">
+          <strong style="color:${PALETTE.textPrimary};">${escapeHtml(item.title)}</strong>
+          <div style="color:${PALETTE.textMuted};font-size:12px;margin-top:2px;">${escapeHtml(item.variantLabel)} × ${item.quantity}</div>
+        </td>
+        <td align="right" style="padding:12px 0;border-bottom:1px solid ${PALETTE.border};font-size:14px;font-family:'Courier New',monospace;color:${PALETTE.textPrimary};">
+          ${formatMoney(item.lineTotal, input.currency)}
+        </td>
+      </tr>`
+    )
+    .join("");
+
+  const demoNotice = input.isDemo
+    ? `<div style="background-color:${PALETTE.warningBg};border-left:3px solid ${PALETTE.warning};padding:10px 14px;margin-bottom:20px;font-size:12px;color:${PALETTE.warning};">
+        <strong>SANDBOX / DEMO ORDER:</strong> No real payment was charged and no live supplier order will be placed.
+      </div>`
+    : "";
+
+  const html = wrapEmailLayout({
+    title: `Order Confirmed — ${input.orderNumber}`,
+    preheader: `Thank you ${input.customerName}. Your TRAMÉA order ${input.orderNumber} is confirmed.`,
+    appUrl: input.appUrl,
+    bodyHtml: `
+      ${demoNotice}
+      <div style="font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:${PALETTE.accentPrimary};margin-bottom:8px;">
+        Order Confirmation
+      </div>
+      <h1 style="font-family:Georgia,'Times New Roman',serif;font-size:30px;font-weight:500;margin:0 0 12px 0;color:${PALETTE.textPrimary};">
+        Thank you, ${escapeHtml(input.customerName)}.
+      </h1>
+      <p style="font-size:14px;line-height:1.65;color:${PALETTE.textMuted};margin:0 0 24px 0;">
+        Your order <strong style="color:${PALETTE.textPrimary};font-family:'Courier New',monospace;">${escapeHtml(input.orderNumber)}</strong> has been received and confirmed. Our atelier is preparing your pieces for dispatch.
+      </p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
+        ${rows}
+      </table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:${PALETTE.bgSecondary};padding:16px;margin-bottom:24px;">
+        <tr><td style="font-size:13px;color:${PALETTE.textMuted};padding:4px 0;">Subtotal</td><td align="right" style="font-size:13px;font-family:'Courier New',monospace;">${formatMoney(input.subtotal, input.currency)}</td></tr>
+        <tr><td style="font-size:13px;color:${PALETTE.textMuted};padding:4px 0;">Shipping</td><td align="right" style="font-size:13px;font-family:'Courier New',monospace;">${formatMoney(input.shippingAmount, input.currency)}</td></tr>
+        <tr><td style="font-size:13px;color:${PALETTE.textMuted};padding:4px 0;">Discount</td><td align="right" style="font-size:13px;font-family:'Courier New',monospace;">-${formatMoney(input.discountAmount, input.currency)}</td></tr>
+        <tr><td style="font-size:13px;color:${PALETTE.textMuted};padding:4px 0;">Tax</td><td align="right" style="font-size:13px;font-family:'Courier New',monospace;">${formatMoney(input.taxAmount, input.currency)}</td></tr>
+        <tr><td style="font-size:15px;font-weight:700;padding-top:10px;border-top:1px solid ${PALETTE.borderStrong};">Total</td><td align="right" style="font-size:15px;font-weight:700;font-family:'Courier New',monospace;padding-top:10px;border-top:1px solid ${PALETTE.borderStrong};">${formatMoney(input.totalAmount, input.currency)}</td></tr>
+      </table>
+      <div style="font-size:12px;color:${PALETTE.textMuted};margin-bottom:28px;">
+        <strong style="color:${PALETTE.textPrimary};text-transform:uppercase;letter-spacing:1px;font-size:10px;">Delivery Destination</strong>
+        <div style="margin-top:6px;">${escapeHtml(input.shippingAddressLine)}</div>
+      </div>
+      <a href="${escapeHtml(input.trackingUrl)}" style="display:inline-block;background-color:${PALETTE.accentPrimary};color:${PALETTE.textInverse};text-decoration:none;padding:14px 28px;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;">
+        Track Your Order
+      </a>
+    `,
+  });
+
+  return {
+    subject: `Order Confirmed — ${input.orderNumber} | ${BRAND.name}`,
+    html,
+  };
+}
+
+export function renderShipmentTrackingEmail(input: {
+  orderNumber: string;
+  customerName: string;
+  carrier: string;
+  trackingNumber: string;
+  statusLabel: string;
+  trackingPageUrl: string;
+  appUrl?: string;
+}) {
+  const html = wrapEmailLayout({
+    title: `Dispatch Update — ${input.orderNumber}`,
+    preheader: `Your TRAMÉA parcel ${input.orderNumber} is now ${input.statusLabel}.`,
+    appUrl: input.appUrl,
+    bodyHtml: `
+      <div style="font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:${PALETTE.accentPrimary};margin-bottom:8px;">
+        Shipment Update
+      </div>
+      <h1 style="font-family:Georgia,'Times New Roman',serif;font-size:28px;font-weight:500;margin:0 0 12px 0;">
+        Your order is moving, ${escapeHtml(input.customerName)}.
+      </h1>
+      <p style="font-size:14px;line-height:1.65;color:${PALETTE.textMuted};margin:0 0 24px 0;">
+        Order <strong style="color:${PALETTE.textPrimary};font-family:'Courier New',monospace;">${escapeHtml(input.orderNumber)}</strong> status has updated to <strong>${escapeHtml(input.statusLabel)}</strong>.
+      </p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:${PALETTE.bgSecondary};border:1px solid ${PALETTE.border};padding:18px;margin-bottom:24px;">
+        <tr><td style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:${PALETTE.textMuted};">Carrier</td><td align="right" style="font-size:13px;font-weight:600;">${escapeHtml(input.carrier)}</td></tr>
+        <tr><td style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:${PALETTE.textMuted};padding-top:10px;">Tracking Number</td><td align="right" style="font-size:13px;font-family:'Courier New',monospace;padding-top:10px;">${escapeHtml(input.trackingNumber)}</td></tr>
+      </table>
+      <a href="${escapeHtml(input.trackingPageUrl)}" style="display:inline-block;background-color:${PALETTE.bgDark};color:${PALETTE.textInverse};text-decoration:none;padding:14px 28px;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;">
+        View Live Journey
+      </a>
+    `,
+  });
+
+  return {
+    subject: `Shipment Update: ${input.statusLabel} — ${input.orderNumber}`,
+    html,
+  };
+}
+
+export function renderPasswordResetEmail(input: { name: string; resetUrl: string; appUrl?: string }) {
+  const html = wrapEmailLayout({
+    title: "Reset your TRAMÉA password",
+    preheader: "Use this link to choose a new password for your TRAMÉA account.",
+    appUrl: input.appUrl,
+    bodyHtml: `
+      <h1 style="font-family:Georgia,'Times New Roman',serif;font-size:28px;font-weight:500;margin:0 0 12px 0;">
+        Password reset request
+      </h1>
+      <p style="font-size:14px;line-height:1.65;color:${PALETTE.textMuted};margin:0 0 24px 0;">
+        Hello ${escapeHtml(input.name)}, a password reset was requested for your account. This link expires in 60 minutes. If you did not request this, you can safely ignore this message.
+      </p>
+      <a href="${escapeHtml(input.resetUrl)}" style="display:inline-block;background-color:${PALETTE.accentPrimary};color:${PALETTE.textInverse};text-decoration:none;padding:14px 28px;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;">
+        Reset Password
+      </a>
+    `,
+  });
+
+  return {
+    subject: `Reset your ${BRAND.name} password`,
+    html,
+  };
+}
+
+export function renderAdminAlertEmail(input: { title: string; message: string; adminUrl: string }) {
+  const html = wrapEmailLayout({
+    title: input.title,
+    preheader: input.message,
+    appUrl: input.adminUrl,
+    bodyHtml: `
+      <div style="font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:${PALETTE.error};margin-bottom:8px;">
+        Miterline Operations Alert
+      </div>
+      <h1 style="font-family:Arial,sans-serif;font-size:22px;font-weight:700;margin:0 0 12px 0;">
+        ${escapeHtml(input.title)}
+      </h1>
+      <p style="font-size:14px;line-height:1.65;color:${PALETTE.textMuted};margin:0 0 24px 0;">
+        ${escapeHtml(input.message)}
+      </p>
+      <a href="${escapeHtml(input.adminUrl)}" style="display:inline-block;background-color:${PALETTE.bgDark};color:${PALETTE.textInverse};text-decoration:none;padding:12px 24px;font-size:12px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;">
+        Open Operations Console
+      </a>
+    `,
+  });
+
+  return {
+    subject: `[Miterline Alert] ${input.title}`,
+    html,
+  };
+}

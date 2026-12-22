@@ -1,0 +1,609 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import { Check, Heart, Minus, Plus, Ruler, ShieldCheck, Star, Truck, X, ZoomIn } from "lucide-react";
+import { formatMoney } from "@tramea/shared";
+import { useCart } from "./cart-provider";
+
+interface VariantView {
+  id: string;
+  sku: string;
+  title: string;
+  size: string | null;
+  color: string | null;
+  colorHex: string | null;
+  length: string | null;
+  price: string;
+  compareAtPrice: string | null;
+  currency: string;
+  availabilityStatus: "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK";
+  stock: number;
+}
+
+interface ReviewView {
+  id: string;
+  authorName: string;
+  rating: number;
+  title: string;
+  body: string;
+  verifiedPurchase: boolean;
+  createdAt: string;
+}
+
+interface ProductDetailProps {
+  product: {
+    id: string;
+    sku: string;
+    slug: string;
+    title: string;
+    subtitle: string | null;
+    description: string;
+    categoryName: string;
+    categorySlug: string;
+    sizeGuideType: string;
+    specifications: Record<string, string>;
+    images: Array<{ id: string; url: string; altText: string }>;
+    variants: VariantView[];
+    reviews: ReviewView[];
+  };
+}
+
+const SIZE_GUIDE_TABLES: Record<string, { headers: string[]; rows: string[][] }> = {
+  APPAREL: {
+    headers: ["Size", "Bust (cm)", "Waist (cm)", "Hip (cm)"],
+    rows: [
+      ["XS", "80–84", "62–66", "88–92"],
+      ["S", "85–89", "67–71", "93–97"],
+      ["M", "90–95", "72–77", "98–103"],
+      ["L", "96–102", "78–84", "104–110"],
+      ["XL", "103–110", "85–92", "111–118"],
+    ],
+  },
+  LINGERIE: {
+    headers: ["Size", "Underbust (cm)", "Full Bust (cm)", "Brief Waist (cm)"],
+    rows: [
+      ["32B / S", "68–72", "82–85", "65–70"],
+      ["34B / M", "73–77", "87–90", "71–76"],
+      ["34C / M", "73–77", "90–93", "71–76"],
+      ["36C / L", "78–82", "95–98", "77–83"],
+      ["36D / L", "78–82", "98–102", "77–83"],
+    ],
+  },
+  HAIR: {
+    headers: ["Length", "Inches", "Fall Position (Average Height)"],
+    rows: [
+      ["Bob", "10\"–14\"", "Chin to collarbone"],
+      ["Mid", "16\"–20\"", "Mid-back / bra strap"],
+      ["Long", "22\"–26\"", "Lower back to waist"],
+    ],
+  },
+  ACCESSORIES: {
+    headers: ["Dimension", "Measurement"],
+    rows: [
+      ["Cuff Diameter", "62 mm open adjustable"],
+      ["Silk Square", "90 × 90 cm hand-rolled"],
+      ["Acetate Claw", "11.5 cm jumbo grip"],
+    ],
+  },
+};
+
+export function ProductDetailClient({ product }: ProductDetailProps) {
+  const { addToCart, showToast } = useCart();
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
+  const [zoomOpen, setZoomOpen] = useState(false);
+  const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  const [qty, setQty] = useState(1);
+  const [adding, setAdding] = useState(false);
+  const [wishlisted, setWishlisted] = useState(false);
+
+  const colors = useMemo(
+    () =>
+      Array.from(
+        new Map(
+          product.variants
+            .filter((v) => v.color)
+            .map((v) => [v.color!, { name: v.color!, hex: v.colorHex ?? "#161311" }])
+        ).values()
+      ),
+    [product.variants]
+  );
+
+  const sizeOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(product.variants.map((v) => v.length ?? v.size ?? "One Size"))
+      ),
+    [product.variants]
+  );
+
+  const initialVariant =
+    product.variants.find((v) => v.availabilityStatus !== "OUT_OF_STOCK" && v.stock > 0) ??
+    product.variants[0];
+
+  const [selectedColor, setSelectedColor] = useState<string>(initialVariant?.color ?? colors[0]?.name ?? "");
+  const [selectedSize, setSelectedSize] = useState<string>(
+    initialVariant?.length ?? initialVariant?.size ?? sizeOptions[0] ?? "One Size"
+  );
+
+  const activeVariant = useMemo(() => {
+    return (
+      product.variants.find(
+        (v) =>
+          (!selectedColor || v.color === selectedColor) &&
+          (v.length ?? v.size ?? "One Size") === selectedSize
+      ) ?? product.variants.find((v) => (v.length ?? v.size ?? "One Size") === selectedSize) ?? initialVariant
+    );
+  }, [product.variants, selectedColor, selectedSize, initialVariant]);
+
+  const inStock = Boolean(
+    activeVariant && activeVariant.availabilityStatus !== "OUT_OF_STOCK" && activeVariant.stock > 0
+  );
+
+  // Review state
+  const [reviews, setReviews] = useState(product.reviews);
+  const [revName, setRevName] = useState("");
+  const [revRating, setRevRating] = useState(5);
+  const [revTitle, setRevTitle] = useState("");
+  const [revBody, setRevBody] = useState("");
+  const [revBusy, setRevBusy] = useState(false);
+
+  const activeImage = product.images[activeImageIdx] ?? product.images[0] ?? {
+    id: "fallback",
+    url: "/images/cat-clothing.jpg",
+    altText: product.title,
+  };
+
+  async function handleAddToCart() {
+    if (!activeVariant || !inStock) return;
+    setAdding(true);
+    try {
+      await addToCart(activeVariant.id, qty);
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  async function handleWishlist() {
+    const res = await fetch("/api/wishlist", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ productId: product.id, variantId: activeVariant?.id }),
+    });
+    if (res.status === 401) {
+      showToast("Sign in to save items to your wishlist");
+      return;
+    }
+    if (res.ok) {
+      const data = (await res.json()) as { saved: boolean };
+      setWishlisted(data.saved);
+      showToast(data.saved ? "Saved to wishlist" : "Removed from wishlist");
+    }
+  }
+
+  async function submitReview(e: React.FormEvent) {
+    e.preventDefault();
+    setRevBusy(true);
+    try {
+      const res = await fetch("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productId: product.id,
+          rating: revRating,
+          title: revTitle,
+          body: revBody,
+          authorName: revName || undefined,
+        }),
+      });
+      const data = (await res.json()) as { review?: ReviewView; error?: string };
+      if (res.ok && data.review) {
+        setReviews((prev) => [data.review!, ...prev]);
+        setRevTitle("");
+        setRevBody("");
+        showToast("Thank you — your review has been published.");
+      } else {
+        showToast(data.error ?? "Could not submit review");
+      }
+    } finally {
+      setRevBusy(false);
+    }
+  }
+
+  const sizeGuide = SIZE_GUIDE_TABLES[product.sizeGuideType] ?? SIZE_GUIDE_TABLES.APPAREL!;
+
+  return (
+    <div className="mx-auto max-w-[1400px] px-6 py-12 lg:px-10">
+      <div className="grid gap-12 lg:grid-cols-12">
+        {/* Image Gallery */}
+        <div className="lg:col-span-7">
+          <div className="relative aspect-[3/4] w-full overflow-hidden border border-[#d6cec2] bg-[#ede8df] clip-corner-tr">
+            <img
+              src={activeImage.url}
+              alt={activeImage.altText}
+              className="h-full w-full object-cover"
+            />
+            <button
+              type="button"
+              onClick={() => setZoomOpen(true)}
+              aria-label="Zoom product image"
+              className="absolute bottom-4 right-4 inline-flex items-center gap-1.5 border border-[#161311] bg-[#f7f4ef]/95 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] hover:bg-[#161311] hover:text-[#f7f4ef]"
+            >
+              <ZoomIn className="h-3.5 w-3.5" /> Zoom
+            </button>
+          </div>
+          {product.images.length > 1 && (
+            <div className="mt-4 grid grid-cols-4 gap-3">
+              {product.images.map((img, i) => (
+                <button
+                  key={img.id}
+                  type="button"
+                  onClick={() => setActiveImageIdx(i)}
+                  className={`aspect-[3/4] overflow-hidden border transition ${
+                    i === activeImageIdx ? "border-[#a83823] ring-1 ring-[#a83823]" : "border-[#d6cec2] opacity-80 hover:opacity-100"
+                  }`}
+                >
+                  <img src={img.url} alt={img.altText} className="h-full w-full object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Product Info & Variant Purchase Panel */}
+        <div className="lg:col-span-5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6e542e]">
+            {product.categoryName}
+          </p>
+          <h1 className="mt-2 font-serif text-4xl font-medium leading-tight sm:text-5xl">
+            {product.title}
+          </h1>
+          {product.subtitle && (
+            <p className="mt-2 text-sm text-[#635a52]">{product.subtitle}</p>
+          )}
+
+          <div className="mt-5 flex items-baseline gap-3 border-b border-[#d6cec2] pb-5">
+            <span className="font-mono text-2xl font-semibold tabular-nums">
+              {formatMoney(activeVariant?.price ?? "0.00", activeVariant?.currency ?? "USD")}
+            </span>
+            {activeVariant?.compareAtPrice && (
+              <span className="font-mono text-sm tabular-nums text-[#635a52] line-through">
+                {formatMoney(activeVariant.compareAtPrice, activeVariant.currency)}
+              </span>
+            )}
+            <span className="ml-auto font-mono text-[11px] text-[#635a52]">
+              SKU: {activeVariant?.sku ?? product.sku}
+            </span>
+          </div>
+
+          {/* Colour Selector */}
+          {colors.length > 0 && (
+            <div className="mt-6">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#635a52]">
+                Colour: <span className="text-[#161311]">{selectedColor}</span>
+              </p>
+              <div className="mt-2.5 flex flex-wrap gap-2.5">
+                {colors.map((c) => {
+                  const active = c.name === selectedColor;
+                  return (
+                    <button
+                      key={c.name}
+                      type="button"
+                      onClick={() => setSelectedColor(c.name)}
+                      className={`inline-flex items-center gap-2 border px-3 py-2 text-xs transition ${
+                        active ? "border-[#161311] bg-[#ede8df] font-semibold" : "border-[#d6cec2] bg-white hover:border-[#635a52]"
+                      }`}
+                    >
+                      <span className="h-3.5 w-3.5 border border-[#b5aa9a]" style={{ backgroundColor: c.hex }} />
+                      {c.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Size / Length Selector */}
+          <div className="mt-6">
+            <div className="flex items-center justify-between">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#635a52]">
+                {product.sizeGuideType === "HAIR" ? "Length" : "Size"}:{" "}
+                <span className="text-[#161311]">{selectedSize}</span>
+              </p>
+              <button
+                type="button"
+                onClick={() => setSizeGuideOpen(true)}
+                className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6e542e] underline hover:text-[#a83823]"
+              >
+                <Ruler className="h-3.5 w-3.5" /> Size Guide
+              </button>
+            </div>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {sizeOptions.map((sz) => {
+                const candidate = product.variants.find(
+                  (v) =>
+                    (!selectedColor || v.color === selectedColor) &&
+                    (v.length ?? v.size ?? "One Size") === sz
+                );
+                const unavailable =
+                  !candidate || candidate.availabilityStatus === "OUT_OF_STOCK" || candidate.stock <= 0;
+                const active = sz === selectedSize;
+                return (
+                  <button
+                    key={sz}
+                    type="button"
+                    disabled={unavailable}
+                    onClick={() => setSelectedSize(sz)}
+                    className={`min-w-[54px] border px-3.5 py-2.5 font-mono text-xs transition ${
+                      unavailable
+                        ? "cursor-not-allowed border-[#d6cec2] bg-[#ede8df] text-[#9c9288] line-through"
+                        : active
+                        ? "border-[#161311] bg-[#161311] font-semibold text-[#f7f4ef]"
+                        : "border-[#b5aa9a] bg-white text-[#161311] hover:border-[#161311]"
+                    }`}
+                  >
+                    {sz}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Availability Status */}
+          <div className="mt-5 flex items-center gap-2 text-xs">
+            {inStock ? (
+              activeVariant && activeVariant.stock <= 5 ? (
+                <span className="inline-flex items-center gap-1.5 bg-[#f5ebdc] px-3 py-1 font-medium text-[#7c4f0b]">
+                  Low stock — {activeVariant.stock} remaining
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 bg-[#e5ece7] px-3 py-1 font-medium text-[#2f5d46]">
+                  <Check className="h-3.5 w-3.5" /> In Stock &amp; Ready to Prepare
+                </span>
+              )
+            ) : (
+              <span className="inline-flex items-center gap-1.5 bg-[#f3e3e4] px-3 py-1 font-medium text-[#8b1e24]">
+                Out of Stock — Select another option
+              </span>
+            )}
+          </div>
+
+          {/* Quantity + CTA */}
+          <div className="mt-6 flex gap-3">
+            <div className="flex items-center border border-[#161311] bg-white">
+              <button
+                type="button"
+                aria-label="Decrease quantity"
+                onClick={() => setQty((q) => Math.max(1, q - 1))}
+                className="px-3 py-3.5 hover:bg-[#ede8df]"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <span className="min-w-10 text-center font-mono text-sm tabular-nums">{qty}</span>
+              <button
+                type="button"
+                aria-label="Increase quantity"
+                disabled={!activeVariant || qty >= activeVariant.stock}
+                onClick={() => setQty((q) => Math.min(activeVariant?.stock ?? 10, q + 1))}
+                className="px-3 py-3.5 hover:bg-[#ede8df] disabled:opacity-40"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <button
+              type="button"
+              disabled={!inStock || adding}
+              onClick={() => void handleAddToCart()}
+              className="flex-1 bg-[#a83823] px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#f7f4ef] transition hover:bg-[#8c2d1b] disabled:cursor-not-allowed disabled:bg-[#b5aa9a]"
+            >
+              {!inStock ? "Unavailable" : adding ? "Adding..." : "Add to Bag"}
+            </button>
+            <button
+              type="button"
+              aria-label="Save to wishlist"
+              onClick={() => void handleWishlist()}
+              className="border border-[#161311] px-4 transition hover:bg-[#161311] hover:text-[#f7f4ef]"
+            >
+              <Heart className="h-4 w-4" fill={wishlisted ? "#a83823" : "none"} />
+            </button>
+          </div>
+
+          {/* Delivery Info */}
+          <div className="mt-7 space-y-2.5 border-y border-[#d6cec2] py-5 text-xs text-[#3f3833]">
+            <p className="flex items-center gap-2.5">
+              <Truck className="h-4 w-4 text-[#8e6e3f]" />
+              Standard tracked dispatch: 7–12 business days · Free over $180
+            </p>
+            <p className="flex items-center gap-2.5">
+              <ShieldCheck className="h-4 w-4 text-[#8e6e3f]" />
+              14-day unworn returns &amp; exchanges on apparel and sealed hair units
+            </p>
+          </div>
+
+          {/* Description & Specs */}
+          <div className="mt-7">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6e542e]">
+              Description
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-[#3f3833]">{product.description}</p>
+          </div>
+
+          <div className="mt-7">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6e542e]">
+              Specifications
+            </h2>
+            <dl className="mt-3 divide-y divide-[#d6cec2] border border-[#d6cec2] bg-white text-xs">
+              {Object.entries(product.specifications).map(([k, v]) => (
+                <div key={k} className="grid grid-cols-3 gap-2 px-4 py-3">
+                  <dt className="font-semibold text-[#635a52]">{k}</dt>
+                  <dd className="col-span-2 text-[#161311]">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      </div>
+
+      {/* Customer Reviews */}
+      <section className="mt-20 border-t border-[#d6cec2] pt-14">
+        <div className="grid gap-12 lg:grid-cols-12">
+          <div className="lg:col-span-7">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#a83823]">
+              Client Feedback
+            </p>
+            <h2 className="mt-2 font-serif text-3xl font-medium">
+              Reviews ({reviews.length})
+            </h2>
+            <div className="mt-6 space-y-5">
+              {reviews.length === 0 ? (
+                <p className="text-sm text-[#635a52]">Be the first client to review this piece.</p>
+              ) : (
+                reviews.map((r) => (
+                  <article key={r.id} className="border border-[#d6cec2] bg-white p-6">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1">
+                        {Array.from({ length: 5 }).map((_, idx) => (
+                          <Star
+                            key={idx}
+                            className="h-3.5 w-3.5"
+                            fill={idx < r.rating ? "#8e6e3f" : "none"}
+                            stroke="#8e6e3f"
+                          />
+                        ))}
+                      </div>
+                      {r.verifiedPurchase && (
+                        <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#2f5d46]">
+                          Verified Purchase
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="mt-3 text-sm font-semibold">{r.title}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-[#3f3833]">{r.body}</p>
+                    <p className="mt-3 font-mono text-[11px] text-[#635a52]">{r.authorName}</p>
+                  </article>
+                ))
+              )}
+            </div>
+          </div>
+
+          <form onSubmit={submitReview} className="border border-[#d6cec2] bg-[#ede8df] p-7 lg:col-span-5 h-fit">
+            <h3 className="font-serif text-2xl font-medium">Leave a Review</h3>
+            <div className="mt-4 space-y-4">
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#635a52]">
+                  Name
+                </label>
+                <input
+                  value={revName}
+                  onChange={(e) => setRevName(e.target.value)}
+                  placeholder="Your name"
+                  className="mt-1 w-full border border-[#b5aa9a] bg-white px-3 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#635a52]">
+                  Rating
+                </label>
+                <select
+                  value={revRating}
+                  onChange={(e) => setRevRating(Number(e.target.value))}
+                  className="mt-1 w-full border border-[#b5aa9a] bg-white px-3 py-2.5 text-sm"
+                >
+                  {[5, 4, 3, 2, 1].map((n) => (
+                    <option key={n} value={n}>
+                      {n} Star{n > 1 ? "s" : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#635a52]">
+                  Headline
+                </label>
+                <input
+                  required
+                  value={revTitle}
+                  onChange={(e) => setRevTitle(e.target.value)}
+                  placeholder="Impeccable fit"
+                  className="mt-1 w-full border border-[#b5aa9a] bg-white px-3 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#635a52]">
+                  Your Experience
+                </label>
+                <textarea
+                  required
+                  rows={4}
+                  value={revBody}
+                  onChange={(e) => setRevBody(e.target.value)}
+                  placeholder="Share notes on fabric, sizing, or hair texture..."
+                  className="mt-1 w-full border border-[#b5aa9a] bg-white px-3 py-2.5 text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={revBusy}
+                className="w-full bg-[#161311] py-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#f7f4ef] hover:bg-[#a83823]"
+              >
+                {revBusy ? "Submitting..." : "Publish Review"}
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      {/* Image Zoom Lightbox */}
+      {zoomOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#161311]/90 p-4">
+          <button
+            type="button"
+            aria-label="Close zoom modal"
+            onClick={() => setZoomOpen(false)}
+            className="absolute right-6 top-6 bg-[#f7f4ef] p-2 text-[#161311]"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <img
+            src={activeImage.url}
+            alt={activeImage.altText}
+            className="max-h-[90vh] max-w-full border border-[#8e6e3f] object-contain"
+          />
+        </div>
+      )}
+
+      {/* Size Guide Modal */}
+      {sizeGuideOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#161311]/70 p-4">
+          <div className="w-full max-w-lg border border-[#161311] bg-[#f7f4ef] p-7">
+            <div className="flex items-center justify-between border-b border-[#d6cec2] pb-4">
+              <h2 className="font-serif text-2xl font-medium">TRAMÉA Size &amp; Fit Guide</h2>
+              <button type="button" onClick={() => setSizeGuideOpen(false)} aria-label="Close size guide">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <table className="mt-5 w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#161311] uppercase tracking-[0.1em] text-[#635a52]">
+                  {sizeGuide.headers.map((h) => (
+                    <th key={h} className="py-2 pr-3">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#d6cec2]">
+                {sizeGuide.rows.map((row) => (
+                  <tr key={row[0]}>
+                    {row.map((cell, i) => (
+                      <td key={i} className={`py-2.5 pr-3 ${i === 0 ? "font-semibold" : "font-mono"}`}>
+                        {cell}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
