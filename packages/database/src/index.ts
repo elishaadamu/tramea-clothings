@@ -16,12 +16,33 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 export function createPrismaClient(connectionString?: string): PrismaClient {
-  const url =
+  let url =
     connectionString ??
     process.env.DATABASE_URL ??
+    process.env.POSTGRES_PRISMA_URL ??
+    process.env.POSTGRES_URL ??
     "postgresql://tramea:tramea_local_dev@localhost:5432/tramea?schema=public";
 
-  const adapter = new PrismaPg({ connectionString: url });
+  const isSupabaseOrSslRequire =
+    url.includes("supabase.com") || url.includes("supabase.co");
+
+  if (isSupabaseOrSslRequire) {
+    try {
+      const parsed = new URL(url);
+      if (parsed.searchParams.has("sslmode") && !parsed.searchParams.has("uselibpqcompat")) {
+        parsed.searchParams.set("uselibpqcompat", "true");
+        url = parsed.toString();
+      }
+    } catch {
+      // Keep original URL if non-standard string
+    }
+  }
+
+  const adapter = new PrismaPg(
+    isSupabaseOrSslRequire
+      ? { connectionString: url, ssl: { rejectUnauthorized: false } }
+      : { connectionString: url }
+  );
   return new PrismaClient({
     adapter,
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
