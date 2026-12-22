@@ -3,10 +3,11 @@
   <!-- Architectural faceted framing planes -->
   <polygon points="0,0 140,0 0,140" fill="#1F1B18"/>
   <polygon points="512,512 372,512 512,372" fill="#1F1B18"/>
-  <polygon points="256,42 470,256 256,470 42,256" fill="none" stroke="#8E6E3F" stroke-width="3"/>
-  <polygon points="256,64 448,256 256,448 64,256" fill="none" stroke="#2E2925" stroke-width="1.5"/>
-  <!-- Scaled Emblem -->
-  <g transform="translate(128,92) scale(4)">
+  <!-- Raised brass diamond framing the emblem cleanly above wordmark -->
+  <polygon points="256,38 416,198 256,358 96,198" fill="none" stroke="#8E6E3F" stroke-width="3"/>
+  <polygon points="256,56 398,198 256,340 114,198" fill="none" stroke="#2E2925" stroke-width="1.5"/>
+  <!-- Scaled Emblem centered inside diamond -->
+  <g transform="translate(144,86) scale(3.5)">
     <polygon points="10,16 32,12 32,23 18,23" fill="#F7F4EF"/>
     <polygon points="32,12 54,16 46,23 32,23" fill="#A83823"/>
     <polygon points="32,17 39,24 32,31 25,24" fill="#8E6E3F"/>
@@ -14,5 +15,7 @@
     <polygon points="32,33 40,25 40,46 32,57" fill="#A83823"/>
     <polygon points="32,21 35,24 32,27 29,24" fill="#161311"/>
   </g>
-  <text x="256" y="388" text-anchor="middle" font-family="Cormorant Garamond, Georgia, serif" font-size="48" font-weight="600" letter-spacing="14" fill="#F7F4EF">TRAMÉA</text>
+  <!-- Editorial wordmark clearly separated below diamond -->
+  <text x="256" y="426" text-anchor="middle" font-family="Cormorant Garamond, Georgia, serif" font-size="48" font-weight="600" letter-spacing="14" fill="#F7F4EF">TRAMÉA</text>
+  <polygon points="200,446 312,446 306,450 206,450" fill="#A83823"/>
 </svg>

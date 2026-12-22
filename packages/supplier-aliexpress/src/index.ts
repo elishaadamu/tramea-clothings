@@ -39,6 +39,8 @@ export interface AliExpressConfig {
 }
 
 export const DOCUMENTED_ALIEXPRESS_OAUTH_PATHS = {
+  authorizeUrl: "https://api-sg.aliexpress.com/oauth/authorize",
+  restBaseUrl: "https://api-sg.aliexpress.com/rest",
   createToken: "/auth/token/create",
   refreshToken: "/auth/token/refresh",
 } as const;
@@ -48,6 +50,99 @@ export const REQUIRED_ALIEXPRESS_PERMISSIONS = [
   { name: "AE-Freight / AE-Logistics", description: "Freight options and shipment tracking lookup" },
   { name: "AE-Product Management", description: "Category attributes and SKU specs" },
 ] as const;
+
+export function buildAliExpressAuthorizeUrl(params: {
+  appKey: string;
+  redirectUri: string;
+  state: string;
+  forceAuth?: boolean;
+}): string {
+  const url = new URL(DOCUMENTED_ALIEXPRESS_OAUTH_PATHS.authorizeUrl);
+  url.searchParams.set("response_type", "code");
+  url.searchParams.set("force_auth", String(params.forceAuth ?? true));
+  url.searchParams.set("redirect_uri", params.redirectUri);
+  url.searchParams.set("client_id", params.appKey);
+  url.searchParams.set("state", params.state);
+  return url.toString();
+}
+
+export interface AliExpressTokenResponse {
+  access_token?: string;
+  refresh_token?: string;
+  expires_in?: number;
+  refresh_expires_in?: number;
+  account_id?: string;
+  user_id?: string;
+  seller_id?: string;
+  code?: string;
+  message?: string;
+  request_id?: string;
+}
+
+/**
+ * Exchanges an OAuth authorization `code` for tokens using the documented
+ * AliExpress Open Platform endpoint: POST/GET https://api-sg.aliexpress.com/rest/auth/token/create
+ */
+export async function exchangeAliExpressAuthCode(params: {
+  appKey: string;
+  appSecret: string;
+  code: string;
+}): Promise<AliExpressTokenResponse> {
+  const apiPath = DOCUMENTED_ALIEXPRESS_OAUTH_PATHS.createToken;
+  const query: Record<string, string> = {
+    app_key: params.appKey,
+    code: params.code,
+    sign_method: "sha256",
+    timestamp: String(Date.now()),
+  };
+  const sign = signAliExpressParams(query, params.appSecret, "sha256", apiPath);
+  const url = new URL(`${DOCUMENTED_ALIEXPRESS_OAUTH_PATHS.restBaseUrl}${apiPath}`);
+  for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v);
+  url.searchParams.set("sign", sign);
+
+  const res = await fetch(url.toString(), { method: "POST" });
+  const json = (await res.json()) as AliExpressTokenResponse;
+  if (!res.ok || !json.access_token) {
+    throw new AppError(
+      "ALIEXPRESS_OAUTH_FAILED",
+      json.message ?? `AliExpress token exchange failed (HTTP ${res.status}, code: ${json.code ?? "unknown"}).`,
+      502
+    );
+  }
+  return json;
+}
+
+/**
+ * Refreshes an existing OAuth token via documented /auth/token/refresh.
+ */
+export async function refreshAliExpressToken(params: {
+  appKey: string;
+  appSecret: string;
+  refreshToken: string;
+}): Promise<AliExpressTokenResponse> {
+  const apiPath = DOCUMENTED_ALIEXPRESS_OAUTH_PATHS.refreshToken;
+  const query: Record<string, string> = {
+    app_key: params.appKey,
+    refresh_token: params.refreshToken,
+    sign_method: "sha256",
+    timestamp: String(Date.now()),
+  };
+  const sign = signAliExpressParams(query, params.appSecret, "sha256", apiPath);
+  const url = new URL(`${DOCUMENTED_ALIEXPRESS_OAUTH_PATHS.restBaseUrl}${apiPath}`);
+  for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v);
+  url.searchParams.set("sign", sign);
+
+  const res = await fetch(url.toString(), { method: "POST" });
+  const json = (await res.json()) as AliExpressTokenResponse;
+  if (!res.ok || !json.access_token) {
+    throw new AppError(
+      "ALIEXPRESS_REFRESH_FAILED",
+      json.message ?? `AliExpress token refresh failed (HTTP ${res.status}).`,
+      502
+    );
+  }
+  return json;
+}
 
 /**
  * Computes sorted-parameter HMAC signature per AliExpress Open Platform gateway format.

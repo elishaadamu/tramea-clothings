@@ -22,7 +22,7 @@ import {
   encryptCredentialPayload,
 } from "@tramea/supplier-core";
 import { MOCK_CATALOG_BLUEPRINTS, MockSupplierProvider } from "@tramea/supplier-mock";
-import { AliExpressProvider, signAliExpressParams } from "@tramea/supplier-aliexpress";
+import { AliExpressProvider, buildAliExpressAuthorizeUrl, signAliExpressParams } from "@tramea/supplier-aliexpress";
 import { DemoSandboxPaymentProvider, PaystackSandboxProvider } from "@tramea/payments";
 
 describe("Decimal-safe money math", () => {
@@ -208,6 +208,18 @@ describe("AliExpressPlaceholder & Payment Webhook Security", () => {
     const sig1 = signAliExpressParams({ b: "2", a: "1" }, "secret", "sha256");
     const sig2 = signAliExpressParams({ a: "1", b: "2" }, "secret", "sha256");
     expect(sig1).toBe(sig2);
+
+    const authUrl = new URL(
+      buildAliExpressAuthorizeUrl({
+        appKey: "568180",
+        redirectUri: "https://web-azure-rho-uzmi5gzhz3.vercel.app/api/integrations/aliexpress/callback",
+        state: "csrf-state-123",
+      })
+    );
+    expect(authUrl.origin + authUrl.pathname).toBe("https://api-sg.aliexpress.com/oauth/authorize");
+    expect(authUrl.searchParams.get("response_type")).toBe("code");
+    expect(authUrl.searchParams.get("client_id")).toBe("568180");
+    expect(authUrl.searchParams.get("state")).toBe("csrf-state-123");
   });
 
   it("verifies signed payment webhooks and blocks live Paystack keys", () => {

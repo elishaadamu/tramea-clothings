@@ -97,6 +97,14 @@ export default function AdminIntegrationsPage() {
             >
               <TestTube className="h-3.5 w-3.5" /> Test Connection
             </button>
+            {r.providerKey === "aliexpress" && (
+              <a
+                href="/api/integrations/aliexpress/start"
+                className="inline-flex w-full items-center justify-center bg-[#a83823] py-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-[#8c2d1b]"
+              >
+                Authorize via AliExpress OAuth
+              </a>
+            )}
           </div>
         ))}
       </div>
