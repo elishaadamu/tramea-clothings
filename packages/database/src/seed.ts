@@ -334,7 +334,10 @@ export async function runSeed(connectionString?: string) {
       imageUrl: string;
     }> = [];
 
+    let seededProdIdx = 0;
     for (const bp of MOCK_CATALOG_BLUEPRINTS) {
+      seededProdIdx++;
+      console.log(`[${seededProdIdx}/${MOCK_CATALOG_BLUEPRINTS.length}] Seeding ${bp.slug} (${bp.variants.length} variants)...`);
       const categoryId = categoryMap.get(bp.categoryHint)!;
       const product = await prisma.product.upsert({
         where: { slug: bp.slug },
@@ -413,146 +416,148 @@ export async function runSeed(connectionString?: string) {
         },
       });
 
-      // Variants + Inventory + SupplierVariant + Mapping
-      for (let vi = 0; vi < bp.variants.length; vi++) {
-        const sv = bp.variants[vi]!;
-        const sizeLabel = sv.attributes.length ?? sv.attributes.size ?? "One Size";
-        const colorLabel = sv.attributes.color ?? "Default";
-        const storeVarSku = `${bp.storeSku}-${colorLabel.replace(/[^A-Z0-9]/gi, "").slice(0, 3).toUpperCase()}-${sizeLabel.replace(/[^A-Z0-9]/gi, "").toUpperCase()}`;
-        const priceDelta = sv.attributes.length ? vi * 22 : 0;
-        const variantPrice = addMoney(bp.retailPrice, priceDelta.toFixed(2));
-        const availability =
-          sv.stockQuantity === 0 ? "OUT_OF_STOCK" : sv.stockQuantity <= 4 ? "LOW_STOCK" : "IN_STOCK";
+      // Variants + Inventory + SupplierVariant + Mapping (parallelized across variants for fast remote seeding)
+      await Promise.all(
+        bp.variants.map(async (sv, vi) => {
+          const sizeLabel = sv.attributes.length ?? sv.attributes.size ?? "One Size";
+          const colorLabel = sv.attributes.color ?? "Default";
+          const storeVarSku = `${bp.storeSku}-${colorLabel.replace(/[^A-Z0-9]/gi, "").slice(0, 3).toUpperCase()}-${sizeLabel.replace(/[^A-Z0-9]/gi, "").toUpperCase()}`;
+          const priceDelta = sv.attributes.length ? vi * 22 : 0;
+          const variantPrice = addMoney(bp.retailPrice, priceDelta.toFixed(2));
+          const availability =
+            sv.stockQuantity === 0 ? "OUT_OF_STOCK" : sv.stockQuantity <= 4 ? "LOW_STOCK" : "IN_STOCK";
 
-        const variant = await prisma.productVariant.upsert({
-          where: { sku: storeVarSku },
-          update: {
-            price: variantPrice,
-            availabilityStatus: availability,
-            isActive: true,
-          },
-          create: {
-            productId: product.id,
-            sku: storeVarSku,
-            title: `${colorLabel} / ${sizeLabel}`,
-            size: sv.attributes.size ?? null,
-            color: colorLabel,
-            colorHex: sv.attributes.colorHex ?? null,
-            length: sv.attributes.length ?? null,
-            price: variantPrice,
-            compareAtPrice: bp.compareAtPrice ? addMoney(bp.compareAtPrice, priceDelta.toFixed(2)) : null,
-            currency: "USD",
-            isActive: true,
-            availabilityStatus: availability,
-          },
-        });
-
-        await prisma.skuRecord.upsert({
-          where: { code: storeVarSku },
-          update: {},
-          create: {
-            storeId: store.id,
-            code: storeVarSku,
-            entityType: "VARIANT",
-            productVariantId: variant.id,
-          },
-        });
-
-        await prisma.inventory.upsert({
-          where: { variantId: variant.id },
-          update: { supplierStock: sv.stockQuantity, localStock: sv.stockQuantity, lastSyncedAt: new Date() },
-          create: {
-            variantId: variant.id,
-            localStock: sv.stockQuantity,
-            supplierStock: sv.stockQuantity,
-            reservedStock: 0,
-            lowStockThreshold: 5,
-            trackInventory: true,
-            lastSyncedAt: new Date(),
-          },
-        });
-
-        const supVariant = await prisma.supplierVariant.upsert({
-          where: {
-            supplierProductId_externalVariantId: {
-              supplierProductId: supProduct.id,
-              externalVariantId: sv.externalVariantId,
-            },
-          },
-          update: {
-            stockQuantity: sv.stockQuantity,
-            isAvailable: sv.isAvailable,
-            costPrice: sv.costPrice,
-            shippingCost: sv.shippingCost,
-            lastSyncedAt: new Date(),
-          },
-          create: {
-            supplierProductId: supProduct.id,
-            externalVariantId: sv.externalVariantId,
-            sku: sv.sku,
-            attributes: sv.attributes,
-            costPrice: sv.costPrice,
-            shippingCost: sv.shippingCost,
-            currency: "USD",
-            stockQuantity: sv.stockQuantity,
-            isAvailable: sv.isAvailable,
-            lastSyncedAt: new Date(),
-          },
-        });
-
-        await prisma.productMapping.upsert({
-          where: {
-            storeVariantId_supplierVariantId: {
-              storeVariantId: variant.id,
-              supplierVariantId: supVariant.id,
-            },
-          },
-          update: { isPrimary: true, mappingStatus: "MAPPED" },
-          create: {
-            storeVariantId: variant.id,
-            supplierVariantId: supVariant.id,
-            supplierId: demoSupplier.id,
-            isPrimary: true,
-            priority: 1,
-            mappingStatus: "MAPPED",
-            attributeNotes: `Mapped ${colorLabel}/${sizeLabel} ↔ ${sv.sku}`,
-            verifiedBy: adminId,
-            verifiedAt: new Date(),
-          },
-        });
-
-        if (vi === 0) {
-          const histCount = await prisma.priceHistory.count({ where: { variantId: variant.id } });
-          if (histCount === 0) {
-            await prisma.priceHistory.create({
-              data: {
-                variantId: variant.id,
-                supplierVariantId: supVariant.id,
-                oldPrice: sv.costPrice,
-                newPrice: variantPrice,
-                supplierCost: sv.costPrice,
+          const [variant, supVariant] = await Promise.all([
+            prisma.productVariant.upsert({
+              where: { sku: storeVarSku },
+              update: {
+                price: variantPrice,
+                availabilityStatus: availability,
+                isActive: true,
+              },
+              create: {
+                productId: product.id,
+                sku: storeVarSku,
+                title: `${colorLabel} / ${sizeLabel}`,
+                size: sv.attributes.size ?? null,
+                color: colorLabel,
+                colorHex: sv.attributes.colorHex ?? null,
+                length: sv.attributes.length ?? null,
+                price: variantPrice,
+                compareAtPrice: bp.compareAtPrice ? addMoney(bp.compareAtPrice, priceDelta.toFixed(2)) : null,
+                currency: "USD",
+                isActive: true,
+                availabilityStatus: availability,
+              },
+            }),
+            prisma.supplierVariant.upsert({
+              where: {
+                supplierProductId_externalVariantId: {
+                  supplierProductId: supProduct.id,
+                  externalVariantId: sv.externalVariantId,
+                },
+              },
+              update: {
+                stockQuantity: sv.stockQuantity,
+                isAvailable: sv.isAvailable,
+                costPrice: sv.costPrice,
+                shippingCost: sv.shippingCost,
+                lastSyncedAt: new Date(),
+              },
+              create: {
+                supplierProductId: supProduct.id,
+                externalVariantId: sv.externalVariantId,
+                sku: sv.sku,
+                attributes: sv.attributes,
+                costPrice: sv.costPrice,
                 shippingCost: sv.shippingCost,
                 currency: "USD",
-                reason: "Initial catalog seed pricing",
-                pricingRuleId: globalRuleId,
-                changedBy: "seed",
+                stockQuantity: sv.stockQuantity,
+                isAvailable: sv.isAvailable,
+                lastSyncedAt: new Date(),
               },
+            }),
+          ]);
+
+          await Promise.all([
+            prisma.skuRecord.upsert({
+              where: { code: storeVarSku },
+              update: {},
+              create: {
+                storeId: store.id,
+                code: storeVarSku,
+                entityType: "VARIANT",
+                productVariantId: variant.id,
+              },
+            }),
+            prisma.inventory.upsert({
+              where: { variantId: variant.id },
+              update: { supplierStock: sv.stockQuantity, localStock: sv.stockQuantity, lastSyncedAt: new Date() },
+              create: {
+                variantId: variant.id,
+                localStock: sv.stockQuantity,
+                supplierStock: sv.stockQuantity,
+                reservedStock: 0,
+                lowStockThreshold: 5,
+                trackInventory: true,
+                lastSyncedAt: new Date(),
+              },
+            }),
+            prisma.productMapping.upsert({
+              where: {
+                storeVariantId_supplierVariantId: {
+                  storeVariantId: variant.id,
+                  supplierVariantId: supVariant.id,
+                },
+              },
+              update: { isPrimary: true, mappingStatus: "MAPPED" },
+              create: {
+                storeVariantId: variant.id,
+                supplierVariantId: supVariant.id,
+                supplierId: demoSupplier.id,
+                isPrimary: true,
+                priority: 1,
+                mappingStatus: "MAPPED",
+                attributeNotes: `Mapped ${colorLabel}/${sizeLabel} ↔ ${sv.sku}`,
+                verifiedBy: adminId,
+                verifiedAt: new Date(),
+              },
+            }),
+          ]);
+
+          if (vi === 0) {
+            const histCount = await prisma.priceHistory.count({ where: { variantId: variant.id } });
+            if (histCount === 0) {
+              await prisma.priceHistory.create({
+                data: {
+                  variantId: variant.id,
+                  supplierVariantId: supVariant.id,
+                  oldPrice: sv.costPrice,
+                  newPrice: variantPrice,
+                  supplierCost: sv.costPrice,
+                  shippingCost: sv.shippingCost,
+                  currency: "USD",
+                  reason: "Initial catalog seed pricing",
+                  pricingRuleId: globalRuleId,
+                  changedBy: "seed",
+                },
+              });
+            }
+            seededVariants.push({
+              id: variant.id,
+              sku: storeVarSku,
+              productId: product.id,
+              productTitle: bp.title,
+              variantLabel: `${colorLabel} / ${sizeLabel}`,
+              price: variantPrice,
+              cost: sv.costPrice,
+              ship: sv.shippingCost,
+              supplierVariantId: supVariant.id,
+              imageUrl: bp.images[0]!,
             });
           }
-          seededVariants.push({
-            id: variant.id,
-            sku: storeVarSku,
-            productId: product.id,
-            productTitle: bp.title,
-            variantLabel: `${colorLabel} / ${sizeLabel}`,
-            price: variantPrice,
-            cost: sv.costPrice,
-            ship: sv.shippingCost,
-            supplierVariantId: supVariant.id,
-            imageUrl: bp.images[0]!,
-          });
-        }
-      }
+        })
+      );
     }
 
     // 8. Coupons
