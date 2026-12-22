@@ -2,10 +2,37 @@ import { NextResponse } from "next/server";
 import { db } from "@tramea/database";
 import { importProductUrlSchema } from "@tramea/validation";
 import { AppError, slugify } from "@tramea/shared";
-import { calculateSellingPrice, supplierRegistry } from "@tramea/supplier-core";
+import { calculateSellingPrice, decryptCredentialPayload, supplierRegistry, type SupplierProvider } from "@tramea/supplier-core";
+import { AliExpressProvider } from "@tramea/supplier-aliexpress";
 import { requireAdminApi } from "@/lib/auth";
 import { getDefaultStore, logAuditEvent } from "@/lib/audit";
 import { ensureSuppliersRegistered } from "@/lib/suppliers";
+
+async function resolveProviderForSupplier(
+  storeId: string,
+  adapterKey: string
+): Promise<SupplierProvider> {
+  if (adapterKey === "aliexpress") {
+    const rec = await db.integrationCredential.findUnique({
+      where: {
+        storeId_providerKey_environment: {
+          storeId,
+          providerKey: "aliexpress",
+          environment: "SANDBOX",
+        },
+      },
+    });
+    const decrypted = rec
+      ? decryptCredentialPayload({
+          encryptedPayload: rec.encryptedPayload,
+          iv: rec.iv,
+          authTag: rec.authTag,
+        })
+      : {};
+    return new AliExpressProvider(decrypted);
+  }
+  return supplierRegistry.get(adapterKey);
+}
 
 export async function POST(req: Request) {
   try {
@@ -26,11 +53,15 @@ export async function POST(req: Request) {
 
     const store = await getDefaultStore();
 
-    // Search mock supplier catalogue
+    // Search selected supplier catalogue (Mock OR live AliExpress)
     if (body.mode === "search") {
-      const provider = supplierRegistry.get("mock");
+      const selectedSupplier = body.supplierId
+        ? await db.supplier.findUnique({ where: { id: body.supplierId } })
+        : await db.supplier.findFirst({ where: { adapterKey: "mock" } });
+      const adapterKey = selectedSupplier?.adapterKey ?? "mock";
+      const provider = await resolveProviderForSupplier(store.id, adapterKey);
       const results = await provider.searchProducts(body.query ?? "", { limit: 16 });
-      return NextResponse.json({ results, isDemo: true });
+      return NextResponse.json({ results, isDemo: provider.isDemo, adapterKey });
     }
 
     // Publish or Draft-Create a staged SupplierProduct into the storefront catalog
@@ -159,7 +190,7 @@ export async function POST(req: Request) {
     const supplier = await db.supplier.findUnique({ where: { id: parsed.data.supplierId } });
     if (!supplier) return NextResponse.json({ error: "Supplier not found" }, { status: 404 });
 
-    const provider = supplierRegistry.get(supplier.adapterKey);
+    const provider = await resolveProviderForSupplier(store.id, supplier.adapterKey);
     const catalogItem = await provider.getProduct(parsed.data.sourceUrl);
 
     if (body.mode === "preview") {

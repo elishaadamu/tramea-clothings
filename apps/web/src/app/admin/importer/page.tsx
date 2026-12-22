@@ -130,21 +130,28 @@ export default function AdminImporterPage() {
     const res = await fetch("/api/admin/importer", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mode: "search", query: searchQuery }),
+      body: JSON.stringify({ mode: "search", supplierId, query: searchQuery }),
     });
-    const data = (await res.json()) as { results?: PreviewProduct[] };
+    const data = (await res.json()) as { results?: PreviewProduct[]; error?: string };
+    if (!res.ok) {
+      setMsg({ kind: "err", text: data.error ?? "Search failed" });
+      return;
+    }
     setSearchResults(data.results ?? []);
+    if ((data.results ?? []).length === 0) {
+      setMsg({ kind: "err", text: "No products matched that search term." });
+    }
   }
 
   return (
     <div className="space-y-8">
       <div>
-        <span className="bg-[#f5ebdc] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#7c4f0b]">
-          MOCK PROVIDER ONLY — NO LIVE ALIEXPRESS SCRAPING
+        <span className="bg-[#e5ece7] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#2f5d46]">
+          READ-ONLY LIVE ALIEXPRESS-DROPSHIP &amp; DEMO MOCK SUPPORTED
         </span>
         <h1 className="mt-2 text-2xl font-bold tracking-tight">Miterline Product Importer</h1>
         <p className="text-xs text-[#635a52]">
-          Paste any URL for simulated preview or search the demo supplier catalog, stage variants, set margins, and publish to TRAMÉA.
+          Select <strong>AliExpress Open Platform</strong> to search live AliExpress products or paste any AliExpress product URL/ID (after completing OAuth), then preview, set Miterline margins, and publish straight to TRAMÉA.
         </p>
       </div>
 
@@ -277,7 +284,7 @@ export default function AdminImporterPage() {
       {/* Mock Catalog Search */}
       <div className="border border-[#d6cec2] bg-white p-6 space-y-4">
         <h2 className="text-xs font-semibold uppercase tracking-[0.14em]">
-          Search Mock Supplier Catalog (Future AliExpress Search Slot)
+          Search Selected Supplier Catalog (Live AliExpress or Mock)
         </h2>
         <form onSubmit={handleSearch} className="flex gap-2">
           <input
@@ -296,7 +303,7 @@ export default function AdminImporterPage() {
               <div key={item.externalProductId} className="border border-[#d6cec2] p-3 text-xs flex flex-col justify-between">
                 <div>
                   <img src={item.images[0] ?? "/images/cat-clothing.jpg"} alt={item.title} className="aspect-[3/4] w-full object-cover bg-[#ede8df]" />
-                  <p className="mt-2 font-mono text-[10px] text-[#7c4f0b]">MOCK · {item.externalProductId}</p>
+                  <p className="mt-2 font-mono text-[10px] text-[#7c4f0b]">{item.externalProductId}</p>
                   <p className="mt-1 font-medium">{item.title}</p>
                   <p className="mt-1 font-mono text-[#635a52]">Cost ${item.baseCost} + ${item.shippingCost} ship</p>
                 </div>

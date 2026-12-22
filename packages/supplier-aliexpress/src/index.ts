@@ -15,17 +15,19 @@ import type {
 } from "@tramea/supplier-core";
 
 /**
- * AliExpress Open Platform Adapter (PHASE 7 PLACEHOLDER — SERVER-SIDE ONLY).
+ * AliExpress Open Platform Dropshipper Adapter (`AliExpress-dropship` Active).
  *
- * Verified documented facts from https://open.aliexpress.com/ :
- *  - Gateway uses unified Open Platform app console credentials (app_key, app_secret).
- *  - OAuth token paths documented in System Tools: /auth/token/create and /auth/token/refresh.
- *  - Dropshipping integration requires approved AE-Dropshipper and AE-Freight/Logistics permission packages.
- *  - Requests must be signed with sorted parameter HMAC (MD5 or SHA256 depending on gateway spec).
+ * Verified documented endpoints on https://openservice.aliexpress.com :
+ *  - OAuth authorize:  https://api-sg.aliexpress.com/oauth/authorize
+ *  - Token create:     https://api-sg.aliexpress.com/rest/auth/token/create
+ *  - Token refresh:    https://api-sg.aliexpress.com/rest/auth/token/refresh
+ *  - Business gateway: https://api-sg.aliexpress.com/sync
+ *    - Read-only methods implemented here:
+ *      - aliexpress.ds.product.get
+ *      - aliexpress.ds.text.search
  *
- * Deliberate safety constraint:
- *  - NO undocumented or guessed product/order/tracking endpoint method names are hardcoded here.
- *  - Live ordering is additionally guarded by ENABLE_LIVE_SUPPLIER_ORDERS=true.
+ * Safety invariant:
+ *  - Live order placement (`placeOrder`) remains strictly gated behind ENABLE_LIVE_SUPPLIER_ORDERS=true.
  */
 
 export interface AliExpressConfig {
@@ -36,19 +38,22 @@ export interface AliExpressConfig {
   callbackUrl?: string;
   signMethod?: "sha256" | "md5";
   gatewayBaseUrl?: string;
+  shipToCountry?: string;
+  targetCurrency?: string;
+  targetLanguage?: string;
 }
 
 export const DOCUMENTED_ALIEXPRESS_OAUTH_PATHS = {
   authorizeUrl: "https://api-sg.aliexpress.com/oauth/authorize",
   restBaseUrl: "https://api-sg.aliexpress.com/rest",
+  syncGatewayUrl: "https://api-sg.aliexpress.com/sync",
   createToken: "/auth/token/create",
   refreshToken: "/auth/token/refresh",
 } as const;
 
 export const REQUIRED_ALIEXPRESS_PERMISSIONS = [
-  { name: "AE-Dropshipper", description: "Dropshipping product sourcing and order APIs" },
-  { name: "AE-Freight / AE-Logistics", description: "Freight options and shipment tracking lookup" },
-  { name: "AE-Product Management", description: "Category attributes and SKU specs" },
+  { name: "System Tool", description: "OAuth token creation and refresh" },
+  { name: "AliExpress-dropship", description: "Dropshipping product search, details, stock & pricing" },
 ] as const;
 
 export function buildAliExpressAuthorizeUrl(params: {
@@ -79,10 +84,44 @@ export interface AliExpressTokenResponse {
   request_id?: string;
 }
 
+export function extractAliExpressProductId(input: string): string {
+  const raw = input.trim();
+  if (/^\d{6,}$/.test(raw)) return raw;
+  const itemMatch = raw.match(/\/item\/(\d{6,})(?:\.html)?/i);
+  if (itemMatch?.[1]) return itemMatch[1];
+  const paramMatch = raw.match(/[?&]productId=(\d{6,})/i);
+  if (paramMatch?.[1]) return paramMatch[1];
+  throw new AppError(
+    "INVALID_ALIEXPRESS_URL",
+    `Could not extract an AliExpress product ID from "${raw}". Paste a full URL like https://www.aliexpress.com/item/1005001234567890.html or a numeric product ID.`,
+    422
+  );
+}
+
 /**
- * Exchanges an OAuth authorization `code` for tokens using the documented
- * AliExpress Open Platform endpoint: POST/GET https://api-sg.aliexpress.com/rest/auth/token/create
+ * Computes sorted-parameter HMAC signature per AliExpress Open Platform IOP/TOP gateway format.
+ *  - For System/REST paths (`/auth/token/create`): pass `apiPath` to prepend it.
+ *  - For `/sync` business calls: omit `apiPath` (empty prefix).
  */
+export function signAliExpressParams(
+  params: Record<string, string>,
+  appSecret: string,
+  method: "sha256" | "md5" = "sha256",
+  apiPath?: string
+): string {
+  const sortedKeys = Object.keys(params).sort();
+  let canonical = apiPath ?? "";
+  for (const k of sortedKeys) {
+    if (k === "sign") continue;
+    canonical += `${k}${params[k]}`;
+  }
+  return crypto
+    .createHmac(method, appSecret)
+    .update(canonical, "utf8")
+    .digest("hex")
+    .toUpperCase();
+}
+
 export async function exchangeAliExpressAuthCode(params: {
   appKey: string;
   appSecret: string;
@@ -112,9 +151,6 @@ export async function exchangeAliExpressAuthCode(params: {
   return json;
 }
 
-/**
- * Refreshes an existing OAuth token via documented /auth/token/refresh.
- */
 export async function refreshAliExpressToken(params: {
   appKey: string;
   appSecret: string;
@@ -144,32 +180,227 @@ export async function refreshAliExpressToken(params: {
   return json;
 }
 
-/**
- * Computes sorted-parameter HMAC signature per AliExpress Open Platform gateway format.
- * Pure helper — safe to unit-test offline without making HTTP calls.
- */
-export function signAliExpressParams(
-  params: Record<string, string>,
-  appSecret: string,
-  method: "sha256" | "md5" = "sha256",
-  apiPath?: string
-): string {
-  const sortedKeys = Object.keys(params).sort();
-  let canonical = apiPath ?? "";
-  for (const k of sortedKeys) {
-    if (k === "sign") continue;
-    canonical += `${k}${params[k]}`;
+function asArray<T>(val: T | T[] | undefined | null): T[] {
+  if (!val) return [];
+  return Array.isArray(val) ? val : [val];
+}
+
+function inferCategoryHint(title: string): SupplierCatalogProduct["categoryHint"] {
+  const t = title.toLowerCase();
+  if (/(wig|lace front|hair bundle|human hair|closure|frontal|extension|ponytail)/.test(t)) {
+    return "hair-extensions";
   }
-  return crypto
-    .createHmac(method, appSecret)
-    .update(canonical, "utf8")
-    .digest("hex")
-    .toUpperCase();
+  if (/(lingerie|bra|bralette|panty|panties|brief|chemise|slip|bodysuit|underwear|robe|corset|shapewear)/.test(t)) {
+    return "lingerie-underwear";
+  }
+  if (/(earring|necklace|bracelet|cuff|scarf|hair claw|clip|bonnet|headband|jewelry|bag|belt|sunglass)/.test(t)) {
+    return "accessories";
+  }
+  return "womens-clothing";
+}
+
+function safeMoney(value: unknown, fallback = "0.00"): string {
+  const num = Number(String(value ?? "").replace(/[^0-9.]/g, ""));
+  if (!Number.isFinite(num) || num < 0) return fallback;
+  return num.toFixed(2);
+}
+
+/**
+ * Parses both IOP `*_dto` and standard `aliexpress_ds_product_get_response` shapes.
+ */
+export function normalizeAliExpressProductResponse(
+  rawJson: Record<string, unknown>,
+  fallbackProductId: string,
+  currency = "USD"
+): SupplierCatalogProduct {
+  const resp = rawJson.aliexpress_ds_product_get_response as Record<string, unknown> | undefined;
+  const respResult = (resp?.resp_result as Record<string, unknown> | undefined) ?? resp;
+  const result = (respResult?.result as Record<string, unknown> | undefined) ?? undefined;
+
+  if (!result) {
+    const errResp = rawJson.error_response as Record<string, unknown> | undefined;
+    const msg =
+      String(errResp?.sub_msg ?? errResp?.msg ?? respResult?.resp_msg ?? "Product data missing from AliExpress response.");
+    throw new AppError("ALIEXPRESS_PRODUCT_PARSE_FAILED", msg, 502);
+  }
+
+  const baseInfo = (result.ae_item_base_info_dto as Record<string, unknown> | undefined) ?? result;
+  const productId = String(baseInfo.product_id ?? result.product_id ?? fallbackProductId);
+  const title = String(baseInfo.subject ?? baseInfo.product_title ?? result.product_title ?? `AliExpress Item ${productId}`);
+  const detailHtml = String(baseInfo.detail ?? baseInfo.mobile_detail ?? "");
+  const plainDesc = detailHtml
+    ? detailHtml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 1200)
+    : `Imported from AliExpress (Product ID ${productId}). Review copy, sizing, and imagery before publishing to TRAMÉA.`;
+
+  // Images can be semicolon-separated string (`image_urls`) or string[]
+  const multi =
+    (result.ae_multimedia_info_dto as Record<string, unknown> | undefined) ??
+    (result.ae_multimedia_info as Record<string, unknown> | undefined);
+  const rawImgUrls = multi?.image_urls;
+  const images: string[] = Array.isArray(rawImgUrls)
+    ? rawImgUrls.map(String).filter((u) => u.startsWith("http"))
+    : typeof rawImgUrls === "string"
+    ? rawImgUrls
+        .split(";")
+        .map((s) => s.trim())
+        .filter((u) => u.startsWith("http"))
+    : [];
+
+  // Specs
+  const propsRoot = result.ae_item_properties as Record<string, unknown> | undefined;
+  const propsList = asArray(
+    (propsRoot?.ae_item_property as Record<string, unknown>[] | undefined) ??
+      (Array.isArray(result.ae_item_properties) ? (result.ae_item_properties as Record<string, unknown>[]) : [])
+  );
+  const specifications: Record<string, string> = { Source: `AliExpress Product #${productId}` };
+  for (const prop of propsList.slice(0, 10)) {
+    const k = String(prop.attr_name ?? "").trim();
+    const v = String(prop.attr_value ?? "").trim();
+    if (k && v) specifications[k] = v;
+  }
+
+  // SKUs / Variants
+  const skuRoot =
+    (result.ae_item_sku_info_dtos as Record<string, unknown> | undefined) ??
+    (result.ae_item_sku_info_list as Record<string, unknown> | undefined);
+  const skuItems = asArray(
+    (skuRoot?.ae_item_sku_info_d_t_o as Record<string, unknown>[] | undefined) ??
+      (skuRoot?.ae_item_sku_info as Record<string, unknown>[] | undefined) ??
+      (Array.isArray(skuRoot) ? (skuRoot as Record<string, unknown>[]) : [])
+  );
+
+  const variants: SupplierCatalogVariant[] = skuItems.map((s, idx) => {
+    const skuId = String(s.sku_id ?? s.id ?? `${productId}-${idx + 1}`);
+    const price = safeMoney(s.offer_sale_price ?? s.sku_price ?? s.ipm_sku_price, "0.00");
+    const stockRaw = s.sku_available_stock ?? s.s_k_u_available_stock ?? (s.sku_stock === false ? 0 : 10);
+    const stockQty = Math.max(0, Number.isFinite(Number(stockRaw)) ? Math.floor(Number(stockRaw)) : 10);
+
+    const propContainer =
+      (s.ae_sku_property_dtos as Record<string, unknown> | undefined) ??
+      (s.sku_property_list as Record<string, unknown> | undefined);
+    const skuProps = asArray(
+      (propContainer?.ae_sku_property_d_t_o as Record<string, unknown>[] | undefined) ??
+        (propContainer?.sku_property as Record<string, unknown>[] | undefined) ??
+        []
+    );
+
+    const attributes: SupplierCatalogVariant["attributes"] = {};
+    for (const sp of skuProps) {
+      const name = String(sp.sku_property_name ?? "").toLowerCase();
+      const val = String(sp.property_value_definition_name ?? sp.sku_property_value ?? "").trim();
+      if (!val) continue;
+      if (name.includes("color") || name.includes("colour")) attributes.color = val;
+      else if (name.includes("length") || name.includes("stretched")) attributes.length = val;
+      else if (name.includes("size")) attributes.size = val;
+      else if (!attributes.style) attributes.style = val;
+    }
+
+    return {
+      externalVariantId: skuId,
+      sku: String(s.sku_code ?? `AE-${productId.slice(-6)}-${skuId.slice(-5)}`),
+      attributes,
+      costPrice: price,
+      shippingCost: "0.00",
+      currency: String(s.currency_code ?? currency),
+      stockQuantity: stockQty,
+      isAvailable: stockQty > 0 && s.sku_stock !== false,
+    };
+  });
+
+  const nonZeroPrices = variants.map((v) => Number(v.costPrice)).filter((n) => n > 0);
+  const baseCost = nonZeroPrices.length > 0 ? Math.min(...nonZeroPrices).toFixed(2) : "0.00";
+
+  return {
+    externalProductId: productId,
+    sourceUrl: String(baseInfo.product_url ?? `https://www.aliexpress.com/item/${productId}.html`),
+    title,
+    subtitle: `Live AliExpress listing · ID ${productId}`,
+    description: plainDesc,
+    categoryHint: inferCategoryHint(title),
+    images: images.length > 0 ? images : ["/images/cat-clothing.jpg"],
+    currency,
+    baseCost,
+    shippingCost: "0.00",
+    shippingOptions: [
+      {
+        code: "AE-STD",
+        name: "AliExpress Standard (freight quote verified at checkout/freight API)",
+        cost: "0.00",
+        currency,
+        minDays: 7,
+        maxDays: 20,
+        trackingAvailable: true,
+      },
+    ],
+    specifications,
+    variants:
+      variants.length > 0
+        ? variants
+        : [
+            {
+              externalVariantId: `${productId}-DEFAULT`,
+              sku: `AE-${productId.slice(-8)}-DEF`,
+              attributes: { size: "Standard" },
+              costPrice: baseCost,
+              shippingCost: "0.00",
+              currency,
+              stockQuantity: 10,
+              isAvailable: true,
+            },
+          ],
+    isDemo: false,
+  };
+}
+
+export function normalizeAliExpressSearchResponse(
+  rawJson: Record<string, unknown>,
+  currency = "USD"
+): SupplierCatalogProduct[] {
+  const resp = rawJson.aliexpress_ds_text_search_response as Record<string, unknown> | undefined;
+  const respResult = (resp?.resp_result as Record<string, unknown> | undefined) ?? resp;
+  const data = (respResult?.result as Record<string, unknown> | undefined) ?? (resp?.data as Record<string, unknown> | undefined);
+  const productsRoot =
+    (data?.products as Record<string, unknown> | Record<string, unknown>[] | undefined) ?? undefined;
+  const items = Array.isArray(productsRoot)
+    ? productsRoot
+    : asArray(
+        (productsRoot?.selection_search_product as Record<string, unknown>[] | undefined) ??
+          (productsRoot?.product as Record<string, unknown>[] | undefined) ??
+          []
+      );
+
+  return items.map((it) => {
+    const pid = String(it.itemId ?? it.product_id ?? "");
+    const title = String(it.title ?? it.product_title ?? `AliExpress Item ${pid}`);
+    const mainImg = String(it.itemMainPic ?? it.product_main_image_url ?? "");
+    const normalizedImg = mainImg.startsWith("//") ? `https:${mainImg}` : mainImg;
+    const cost = safeMoney(
+      it.targetSalePrice ?? it.salePrice ?? it.sale_price ?? it.targetOriginalPrice ?? it.original_price,
+      "0.00"
+    );
+    const url = String(it.itemUrl ?? it.product_url ?? `https://www.aliexpress.com/item/${pid}.html`);
+    return {
+      externalProductId: pid,
+      sourceUrl: url.startsWith("//") ? `https:${url}` : url,
+      title,
+      subtitle: `Live AliExpress search result · ID ${pid}`,
+      description: `Click Load Preview to fetch full variants, images, specs, and live stock for AliExpress item ${pid}.`,
+      categoryHint: inferCategoryHint(title),
+      images: normalizedImg ? [normalizedImg] : ["/images/cat-clothing.jpg"],
+      currency: String(it.targetSalePriceCurrency ?? it.currency ?? currency),
+      baseCost: cost,
+      shippingCost: "0.00",
+      shippingOptions: [],
+      specifications: { Source: `AliExpress #${pid}` },
+      variants: [],
+      isDemo: false,
+    };
+  }).filter((p) => p.externalProductId.length > 0);
 }
 
 export class AliExpressProvider implements SupplierProvider {
   public readonly adapterKey = "aliexpress";
-  public readonly displayName = "AliExpress Open Platform (Pending Approval)";
+  public readonly displayName = "AliExpress Open Platform";
   public readonly isDemo = false;
 
   private readonly config: AliExpressConfig;
@@ -182,7 +413,10 @@ export class AliExpressProvider implements SupplierProvider {
       refreshToken: config?.refreshToken,
       callbackUrl: config?.callbackUrl ?? process.env.ALIEXPRESS_CALLBACK_URL,
       signMethod: config?.signMethod ?? "sha256",
-      gatewayBaseUrl: config?.gatewayBaseUrl,
+      gatewayBaseUrl: config?.gatewayBaseUrl ?? DOCUMENTED_ALIEXPRESS_OAUTH_PATHS.syncGatewayUrl,
+      shipToCountry: config?.shipToCountry ?? "US",
+      targetCurrency: config?.targetCurrency ?? "USD",
+      targetLanguage: config?.targetLanguage ?? "EN",
     };
   }
 
@@ -194,17 +428,62 @@ export class AliExpressProvider implements SupplierProvider {
     return Boolean(this.config.accessToken);
   }
 
+  private async callSyncApi(
+    method: string,
+    businessParams: Record<string, string>
+  ): Promise<Record<string, unknown>> {
+    if (!this.hasAppCredentials) {
+      throw new AppError(
+        "ALIEXPRESS_NOT_CONFIGURED",
+        "AliExpress App Key and App Secret are not configured on the server.",
+        503
+      );
+    }
+    if (!this.hasAccessToken) {
+      throw new AppError(
+        "ALIEXPRESS_NOT_AUTHORIZED",
+        "Authorize AliExpress via OAuth first (/admin/integrations → Authorize via AliExpress OAuth).",
+        401
+      );
+    }
+
+    const params: Record<string, string> = {
+      app_key: this.config.appKey!,
+      method,
+      session: this.config.accessToken!,
+      timestamp: String(Date.now()),
+      sign_method: "sha256",
+      format: "json",
+      v: "2.0",
+      ...businessParams,
+    };
+
+    const sign = signAliExpressParams(params, this.config.appSecret!, "sha256");
+    const url = new URL(this.config.gatewayBaseUrl ?? DOCUMENTED_ALIEXPRESS_OAUTH_PATHS.syncGatewayUrl);
+    for (const [k, v] of Object.entries(params)) {
+      url.searchParams.set(k, v);
+    }
+    url.searchParams.set("sign", sign);
+
+    const res = await fetch(url.toString(), { method: "POST" });
+    const json = (await res.json()) as Record<string, unknown>;
+
+    const errResp = json.error_response as Record<string, unknown> | undefined;
+    if (errResp) {
+      const code = String(errResp.sub_code ?? errResp.code ?? "ALIEXPRESS_API_ERROR");
+      const msg = String(errResp.sub_msg ?? errResp.msg ?? "AliExpress API request failed.");
+      throw new AppError("ALIEXPRESS_API_ERROR", `${code}: ${msg}`, 502, errResp);
+    }
+    return json;
+  }
+
   async testConnection(): Promise<SupplierConnectionTestResult> {
     if (!this.hasAppCredentials) {
       return {
         ok: false,
         status: "UNCONFIGURED",
-        message:
-          "AliExpress App Key and App Secret are not configured. Apply for a developer app at open.aliexpress.com and store keys server-side.",
-        permissions: REQUIRED_ALIEXPRESS_PERMISSIONS.map((p) => ({
-          name: p.name,
-          status: "REQUIRED",
-        })),
+        message: "AliExpress App Key and App Secret are not configured.",
+        permissions: REQUIRED_ALIEXPRESS_PERMISSIONS.map((p) => ({ name: p.name, status: "REQUIRED" })),
       };
     }
 
@@ -213,81 +492,152 @@ export class AliExpressProvider implements SupplierProvider {
         ok: false,
         status: "PERMISSION_PENDING",
         message:
-          "App credentials are stored (encrypted), but OAuth authorization has not been completed yet. Complete /auth/token/create and confirm AE-Dropshipper package approval before enabling live sync.",
-        permissions: REQUIRED_ALIEXPRESS_PERMISSIONS.map((p) => ({
-          name: p.name,
-          status: "PENDING",
-        })),
+          "App credentials found, but OAuth authorization has not been completed yet. Click 'Authorize via AliExpress OAuth' above.",
+        permissions: REQUIRED_ALIEXPRESS_PERMISSIONS.map((p) => ({ name: p.name, status: "PENDING" })),
       };
     }
 
-    return {
-      ok: false,
-      status: "PERMISSION_PENDING",
-      message:
-        "Credentials and token are present, but live API method bindings remain disabled until exact official AE-Dropshipper endpoint specs and account permissions are verified in the AliExpress App Console.",
-      permissions: REQUIRED_ALIEXPRESS_PERMISSIONS.map((p) => ({
-        name: p.name,
-        status: "PENDING",
-      })),
-    };
-  }
-
-  private throwNotEnabled(operation: string): never {
-    if (!this.hasAppCredentials) {
-      throw new AppError(
-        "ALIEXPRESS_NOT_CONFIGURED",
-        `AliExpress "${operation}" cannot run: App Key and App Secret are not configured. Use the DEMO mock supplier provider instead.`,
-        503
-      );
+    const start = Date.now();
+    try {
+      const json = await this.callSyncApi("aliexpress.ds.text.search", {
+        keyWord: "silk dress",
+        local: "en_US",
+        countryCode: this.config.shipToCountry ?? "US",
+        currency: this.config.targetCurrency ?? "USD",
+        pageIndex: "1",
+        pageSize: "1",
+      });
+      const count = normalizeAliExpressSearchResponse(json, this.config.targetCurrency).length;
+      return {
+        ok: true,
+        status: "CONNECTED",
+        message: `Connected to live AliExpress-dropship API (probe returned ${count} item${count === 1 ? "" : "s"}). Live order placement remains safely disabled.`,
+        permissions: REQUIRED_ALIEXPRESS_PERMISSIONS.map((p) => ({ name: p.name, status: "GRANTED" })),
+        latencyMs: Date.now() - start,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        status: "ERROR",
+        message: err instanceof Error ? err.message : "AliExpress live API probe failed.",
+        permissions: REQUIRED_ALIEXPRESS_PERMISSIONS.map((p) => ({ name: p.name, status: "PENDING" })),
+        latencyMs: Date.now() - start,
+      };
     }
-    throw new AppError(
-      "ALIEXPRESS_PERMISSION_PENDING",
-      `AliExpress "${operation}" is intentionally blocked until official AE-Dropshipper endpoint specifications and account authorization are verified in Phase 7.`,
-      503
-    );
   }
 
-  async searchProducts(_query: string): Promise<SupplierCatalogProduct[]> {
-    this.throwNotEnabled("searchProducts");
+  async searchProducts(
+    query: string,
+    opts?: { category?: string; limit?: number }
+  ): Promise<SupplierCatalogProduct[]> {
+    const q = query.trim() || "women dress";
+    const limit = Math.min(20, Math.max(1, opts?.limit ?? 12));
+    const json = await this.callSyncApi("aliexpress.ds.text.search", {
+      keyWord: q,
+      local: "en_US",
+      countryCode: this.config.shipToCountry ?? "US",
+      currency: this.config.targetCurrency ?? "USD",
+      pageIndex: "1",
+      pageSize: String(limit),
+    });
+    return normalizeAliExpressSearchResponse(json, this.config.targetCurrency);
   }
 
-  async getProduct(_externalProductIdOrUrl: string): Promise<SupplierCatalogProduct> {
-    this.throwNotEnabled("getProduct");
+  async getProduct(externalProductIdOrUrl: string): Promise<SupplierCatalogProduct> {
+    const productId = extractAliExpressProductId(externalProductIdOrUrl);
+    const json = await this.callSyncApi("aliexpress.ds.product.get", {
+      product_id: productId,
+      ship_to_country: this.config.shipToCountry ?? "US",
+      target_currency: this.config.targetCurrency ?? "USD",
+      target_language: this.config.targetLanguage ?? "EN",
+    });
+    return normalizeAliExpressProductResponse(json, productId, this.config.targetCurrency);
   }
 
-  async getProductVariants(_externalProductId: string): Promise<SupplierCatalogVariant[]> {
-    this.throwNotEnabled("getProductVariants");
+  async getProductVariants(externalProductId: string): Promise<SupplierCatalogVariant[]> {
+    const p = await this.getProduct(externalProductId);
+    return p.variants;
   }
 
-  async getShippingOptions(_externalProductId: string, _destinationCountry: string): Promise<SupplierShippingOption[]> {
-    this.throwNotEnabled("getShippingOptions");
+  async getShippingOptions(_externalProductId: string, destinationCountry: string): Promise<SupplierShippingOption[]> {
+    return [
+      {
+        code: "AE-STD",
+        name: `AliExpress Standard Shipping (${destinationCountry})`,
+        cost: "0.00",
+        currency: this.config.targetCurrency ?? "USD",
+        minDays: 7,
+        maxDays: 20,
+        trackingAvailable: true,
+      },
+    ];
   }
 
-  async getInventory(_externalProductIds: string[]): Promise<SupplierInventoryItem[]> {
-    this.throwNotEnabled("getInventory");
+  async getInventory(externalProductIds: string[]): Promise<SupplierInventoryItem[]> {
+    const now = new Date();
+    const out: SupplierInventoryItem[] = [];
+    for (const pid of externalProductIds.slice(0, 10)) {
+      const p = await this.getProduct(pid);
+      for (const v of p.variants) {
+        out.push({
+          externalProductId: pid,
+          externalVariantId: v.externalVariantId,
+          stockQuantity: v.stockQuantity,
+          isAvailable: v.isAvailable,
+          checkedAt: now,
+        });
+      }
+    }
+    return out;
   }
 
-  async getPricing(_externalProductIds: string[]): Promise<SupplierPricingItem[]> {
-    this.throwNotEnabled("getPricing");
+  async getPricing(externalProductIds: string[]): Promise<SupplierPricingItem[]> {
+    const now = new Date();
+    const out: SupplierPricingItem[] = [];
+    for (const pid of externalProductIds.slice(0, 10)) {
+      const p = await this.getProduct(pid);
+      for (const v of p.variants) {
+        out.push({
+          externalProductId: pid,
+          externalVariantId: v.externalVariantId,
+          costPrice: v.costPrice,
+          shippingCost: v.shippingCost,
+          currency: v.currency,
+          checkedAt: now,
+        });
+      }
+    }
+    return out;
   }
 
   async placeOrder(_input: SupplierPlaceOrderInput): Promise<SupplierPlaceOrderResult> {
     if (process.env.ENABLE_LIVE_SUPPLIER_ORDERS !== "true") {
       throw new AppError(
         "LIVE_SUPPLIER_ORDERS_DISABLED",
-        "Live supplier purchases are strictly disabled (ENABLE_LIVE_SUPPLIER_ORDERS=false).",
+        "Live AliExpress order purchases are strictly disabled (ENABLE_LIVE_SUPPLIER_ORDERS=false). Import and sync products safely in read-only mode first.",
         403
       );
     }
-    this.throwNotEnabled("placeOrder");
+    throw new AppError(
+      "ALIEXPRESS_ORDER_FLOW_PENDING",
+      "Live AliExpress order creation endpoint is not enabled yet. Keep manual fulfillment until live checkout tests are approved.",
+      503
+    );
   }
 
   async getOrderStatus(_externalOrderId: string): Promise<SupplierOrderStatusResult> {
-    this.throwNotEnabled("getOrderStatus");
+    throw new AppError(
+      "ALIEXPRESS_ORDER_FLOW_PENDING",
+      "Live AliExpress order status sync is not enabled yet.",
+      503
+    );
   }
 
   async getTracking(_externalOrderId: string): Promise<SupplierTrackingResult> {
-    this.throwNotEnabled("getTracking");
+    throw new AppError(
+      "ALIEXPRESS_ORDER_FLOW_PENDING",
+      "Live AliExpress tracking sync is not enabled yet.",
+      503
+    );
   }
 }

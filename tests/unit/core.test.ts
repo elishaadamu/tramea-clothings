@@ -22,7 +22,14 @@ import {
   encryptCredentialPayload,
 } from "@tramea/supplier-core";
 import { MOCK_CATALOG_BLUEPRINTS, MockSupplierProvider } from "@tramea/supplier-mock";
-import { AliExpressProvider, buildAliExpressAuthorizeUrl, signAliExpressParams } from "@tramea/supplier-aliexpress";
+import {
+  AliExpressProvider,
+  buildAliExpressAuthorizeUrl,
+  extractAliExpressProductId,
+  normalizeAliExpressProductResponse,
+  normalizeAliExpressSearchResponse,
+  signAliExpressParams,
+} from "@tramea/supplier-aliexpress";
 import { DemoSandboxPaymentProvider, PaystackSandboxProvider } from "@tramea/payments";
 
 describe("Decimal-safe money math", () => {
@@ -220,6 +227,71 @@ describe("AliExpressPlaceholder & Payment Webhook Security", () => {
     expect(authUrl.searchParams.get("response_type")).toBe("code");
     expect(authUrl.searchParams.get("client_id")).toBe("568180");
     expect(authUrl.searchParams.get("state")).toBe("csrf-state-123");
+
+    expect(extractAliExpressProductId("https://www.aliexpress.com/item/1005006789012345.html?spm=abc")).toBe(
+      "1005006789012345"
+    );
+    expect(extractAliExpressProductId("1005006789012345")).toBe("1005006789012345");
+    expect(() => extractAliExpressProductId("not-a-product-url")).toThrow(/Could not extract/i);
+
+    const parsedProd = normalizeAliExpressProductResponse(
+      {
+        aliexpress_ds_product_get_response: {
+          result: {
+            ae_item_base_info_dto: {
+              product_id: "1005006789012345",
+              subject: "Women Mulberry Silk Midi Dress",
+            },
+            ae_multimedia_info_dto: {
+              image_urls: "https://ae01.alicdn.com/kf/a.jpg;https://ae01.alicdn.com/kf/b.jpg",
+            },
+            ae_item_sku_info_dtos: {
+              ae_item_sku_info_d_t_o: [
+                {
+                  sku_id: "1200001",
+                  offer_sale_price: "28.50",
+                  sku_available_stock: 14,
+                  currency_code: "USD",
+                  ae_sku_property_dtos: {
+                    ae_sku_property_d_t_o: [
+                      { sku_property_name: "Color", property_value_definition_name: "Cinnabar" },
+                      { sku_property_name: "Size", property_value_definition_name: "M" },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        },
+      },
+      "1005006789012345"
+    );
+    expect(parsedProd.isDemo).toBe(false);
+    expect(parsedProd.title).toBe("Women Mulberry Silk Midi Dress");
+    expect(parsedProd.images.length).toBe(2);
+    expect(parsedProd.variants[0]?.attributes.color).toBe("Cinnabar");
+    expect(parsedProd.variants[0]?.stockQuantity).toBe(14);
+
+    const parsedSearch = normalizeAliExpressSearchResponse({
+      aliexpress_ds_text_search_response: {
+        data: {
+          products: {
+            selection_search_product: [
+              {
+                itemId: "100500999888777",
+                title: "Body Wave Lace Front Human Hair Wig",
+                itemMainPic: "//ae01.alicdn.com/kf/wig.jpg",
+                targetSalePrice: "79.00",
+                targetSalePriceCurrency: "USD",
+              },
+            ],
+          },
+        },
+      },
+    });
+    expect(parsedSearch.length).toBe(1);
+    expect(parsedSearch[0]?.categoryHint).toBe("hair-extensions");
+    expect(parsedSearch[0]?.images[0]).toBe("https://ae01.alicdn.com/kf/wig.jpg");
   });
 
   it("verifies signed payment webhooks and blocks live Paystack keys", () => {
