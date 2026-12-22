@@ -27,6 +27,7 @@ import {
   buildAliExpressAuthorizeUrl,
   extractAliExpressProductId,
   normalizeAliExpressProductResponse,
+  normalizeAliExpressRecommendFeedResponse,
   normalizeAliExpressSearchResponse,
   signAliExpressParams,
 } from "@tramea/supplier-aliexpress";
@@ -254,7 +255,11 @@ describe("AliExpressPlaceholder & Payment Webhook Security", () => {
                   currency_code: "USD",
                   ae_sku_property_dtos: {
                     ae_sku_property_d_t_o: [
-                      { sku_property_name: "Color", property_value_definition_name: "Cinnabar" },
+                      {
+                        sku_property_name: "Color",
+                        property_value_definition_name: "Cinnabar",
+                        sku_image: "//ae01.alicdn.com/kf/cinnabar.jpg",
+                      },
                       { sku_property_name: "Size", property_value_definition_name: "M" },
                     ],
                   },
@@ -270,6 +275,7 @@ describe("AliExpressPlaceholder & Payment Webhook Security", () => {
     expect(parsedProd.title).toBe("Women Mulberry Silk Midi Dress");
     expect(parsedProd.images.length).toBe(2);
     expect(parsedProd.variants[0]?.attributes.color).toBe("Cinnabar");
+    expect(parsedProd.variants[0]?.imageUrl).toBe("https://ae01.alicdn.com/kf/cinnabar.jpg");
     expect(parsedProd.variants[0]?.stockQuantity).toBe(14);
 
     const parsedSearch = normalizeAliExpressSearchResponse({
@@ -292,6 +298,29 @@ describe("AliExpressPlaceholder & Payment Webhook Security", () => {
     expect(parsedSearch.length).toBe(1);
     expect(parsedSearch[0]?.categoryHint).toBe("hair-extensions");
     expect(parsedSearch[0]?.images[0]).toBe("https://ae01.alicdn.com/kf/wig.jpg");
+
+    const parsedFeed = normalizeAliExpressRecommendFeedResponse({
+      aliexpress_ds_recommend_feed_get_response: {
+        result: {
+          products: {
+            traffic_product_d_t_o: [
+              {
+                product_id: "100500111222333",
+                product_title: "Mulberry Silk Lace Bralette Set",
+                product_main_image_url: "http://ae01.alicdn.com/kf/lace.jpg",
+                target_sale_price: "14.20",
+                target_sale_price_currency: "USD",
+                lastest_volume: 420,
+              },
+            ],
+          },
+        },
+      },
+    });
+    expect(parsedFeed.length).toBe(1);
+    expect(parsedFeed[0]?.categoryHint).toBe("lingerie-underwear");
+    expect(parsedFeed[0]?.images[0]).toBe("https://ae01.alicdn.com/kf/lace.jpg");
+    expect(parsedFeed[0]?.subtitle).toContain("420 sold");
   });
 
   it("verifies signed payment webhooks and blocks live Paystack keys", () => {

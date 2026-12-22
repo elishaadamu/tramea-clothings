@@ -7,6 +7,7 @@ import { AliExpressProvider } from "@tramea/supplier-aliexpress";
 import { requireAdminApi } from "@/lib/auth";
 import { getDefaultStore, logAuditEvent } from "@/lib/audit";
 import { ensureSuppliersRegistered } from "@/lib/suppliers";
+import { resolveColorHex } from "@/lib/color-swatches";
 import { safeDecryptCredentials } from "@/lib/integrations";
 
 async function resolveProviderForSupplier(
@@ -34,10 +35,12 @@ export async function POST(req: Request) {
     const session = await requireAdminApi("suppliers:manage");
     ensureSuppliersRegistered();
     const body = (await req.json()) as {
-      mode?: "preview" | "stage" | "publish" | "search";
+      mode?: "preview" | "stage" | "publish" | "search" | "hot";
       supplierId?: string;
       sourceUrl?: string;
       query?: string;
+      feedName?: string;
+      sort?: "volumeDesc" | "priceAsc" | "priceDesc" | "discountDesc";
       supplierProductId?: string;
       title?: string;
       description?: string;
@@ -47,6 +50,30 @@ export async function POST(req: Request) {
     };
 
     const store = await getDefaultStore();
+
+    // Hot Sales / Bestsellers feed (`aliexpress.ds.recommend.feed.get` for AliExpress, mock catalog for Demo)
+    if (body.mode === "hot") {
+      const selectedSupplier = body.supplierId
+        ? await db.supplier.findUnique({ where: { id: body.supplierId } })
+        : await db.supplier.findFirst({ where: { adapterKey: "aliexpress" } });
+      const adapterKey = selectedSupplier?.adapterKey ?? "mock";
+      const provider = await resolveProviderForSupplier(store.id, adapterKey);
+      if (provider instanceof AliExpressProvider) {
+        const results = await provider.getRecommendFeed({
+          feedName: body.feedName ?? "DS bestseller",
+          sort: body.sort ?? "volumeDesc",
+          limit: 16,
+        });
+        return NextResponse.json({
+          results,
+          isDemo: false,
+          adapterKey,
+          feedName: body.feedName ?? "DS bestseller",
+        });
+      }
+      const results = await provider.searchProducts(body.query ?? "", { limit: 16 });
+      return NextResponse.json({ results, isDemo: provider.isDemo, adapterKey, feedName: "DEMO catalog" });
+    }
 
     // Search selected supplier catalogue (Mock OR live AliExpress)
     if (body.mode === "search") {
@@ -111,21 +138,63 @@ export async function POST(req: Request) {
         },
       });
 
-      const imgs = Array.isArray(sp.images) ? (sp.images as string[]) : ["/images/cl-satin-midi.jpg"];
-      await db.productImage.createMany({
-        data: imgs.map((url, idx) => ({
+      const imgs = Array.isArray(sp.images)
+        ? (sp.images as string[]).filter((u) => typeof u === "string" && u.length > 0)
+        : [];
+      const rawPayloadObj = (sp.rawPayload ?? {}) as { colorImages?: Array<{ color: string; url: string }> };
+      const colorImages = Array.isArray(rawPayloadObj.colorImages) ? rawPayloadObj.colorImages : [];
+      const seenUrls = new Set<string>();
+      const imageRows: Array<{
+        productId: string;
+        url: string;
+        altText: string;
+        sortOrder: number;
+        isPrimary: boolean;
+        variantColor: string | null;
+      }> = [];
+
+      const colorByUrl = new Map<string, string>();
+      for (const ci of colorImages) {
+        if (ci?.url && ci?.color && !colorByUrl.has(ci.url)) {
+          colorByUrl.set(ci.url, ci.color);
+        }
+      }
+
+      for (const url of imgs) {
+        if (seenUrls.has(url)) continue;
+        seenUrls.add(url);
+        imageRows.push({
           productId: product.id,
           url,
-          altText: `${title} image ${idx + 1}`,
-          sortOrder: idx,
-          isPrimary: idx === 0,
-        })),
-      });
+          altText: `${title} image ${imageRows.length + 1}`,
+          sortOrder: imageRows.length,
+          isPrimary: imageRows.length === 0,
+          variantColor: colorByUrl.get(url) ?? null,
+        });
+      }
+
+      for (const ci of colorImages) {
+        if (!ci?.url || !ci?.color || seenUrls.has(ci.url)) continue;
+        seenUrls.add(ci.url);
+        imageRows.push({
+          productId: product.id,
+          url: ci.url,
+          altText: `${title} — ${ci.color}`,
+          sortOrder: imageRows.length,
+          isPrimary: imageRows.length === 0,
+          variantColor: ci.color,
+        });
+      }
+
+      if (imageRows.length > 0) {
+        await db.productImage.createMany({ data: imageRows });
+      }
 
       for (const sv of sp.variants) {
         const attrs = sv.attributes as { size?: string; color?: string; colorHex?: string; length?: string };
         const label = `${attrs.color ?? "Default"} / ${attrs.length ?? attrs.size ?? "Standard"}`;
         const varSku = `${storeSku}-${sv.sku.slice(-6)}`;
+        const resolvedHex = attrs.color ? resolveColorHex(attrs.color, attrs.colorHex) : null;
         const variant = await db.productVariant.create({
           data: {
             productId: product.id,
@@ -133,7 +202,7 @@ export async function POST(req: Request) {
             title: label,
             size: attrs.size ?? null,
             color: attrs.color ?? null,
-            colorHex: attrs.colorHex ?? null,
+            colorHex: resolvedHex,
             length: attrs.length ?? null,
             price: finalPrice,
             currency: "USD",
@@ -192,6 +261,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ preview: catalogItem, isDemo: provider.isDemo });
     }
 
+    // Collect unique per-color variant images so imported AliExpress items swap photos on color click
+    const colorImageMap = new Map<string, string>();
+    for (const v of catalogItem.variants) {
+      if (v.attributes.color && v.imageUrl && !colorImageMap.has(v.attributes.color)) {
+        colorImageMap.set(v.attributes.color, v.imageUrl);
+      }
+    }
+    const colorImages = Array.from(colorImageMap.entries()).map(([color, url]) => ({ color, url }));
+
     // Stage into SupplierProduct
     const staged = await db.supplierProduct.upsert({
       where: {
@@ -203,6 +281,8 @@ export async function POST(req: Request) {
       update: {
         title: catalogItem.title,
         description: catalogItem.description,
+        images: catalogItem.images,
+        rawPayload: { adapter: supplier.adapterKey, isDemo: provider.isDemo, colorImages },
         baseCost: catalogItem.baseCost,
         shippingCost: catalogItem.shippingCost,
         lastSyncedAt: new Date(),
@@ -217,7 +297,7 @@ export async function POST(req: Request) {
         categoryHint: catalogItem.categoryHint,
         images: catalogItem.images,
         specifications: catalogItem.specifications,
-        rawPayload: { adapter: supplier.adapterKey, isDemo: provider.isDemo },
+        rawPayload: { adapter: supplier.adapterKey, isDemo: provider.isDemo, colorImages },
         currency: catalogItem.currency,
         baseCost: catalogItem.baseCost,
         shippingCost: catalogItem.shippingCost,

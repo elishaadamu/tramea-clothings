@@ -199,6 +199,15 @@ function inferCategoryHint(title: string): SupplierCatalogProduct["categoryHint"
   return "womens-clothing";
 }
 
+function normalizeImageUrl(raw: unknown): string | null {
+  const s = String(raw ?? "").trim();
+  if (!s) return null;
+  if (s.startsWith("//")) return `https:${s}`;
+  if (s.startsWith("http://")) return `https://${s.slice(7)}`;
+  if (s.startsWith("https://")) return s;
+  return null;
+}
+
 function safeMoney(value: unknown, fallback = "0.00"): string {
   const num = Number(String(value ?? "").replace(/[^0-9.]/g, ""));
   if (!Number.isFinite(num) || num < 0) return fallback;
@@ -257,14 +266,15 @@ export function normalizeAliExpressProductResponse(
     (result.ae_multimedia_info_dto as Record<string, unknown> | undefined) ??
     (result.ae_multimedia_info as Record<string, unknown> | undefined);
   const rawImgUrls = multi?.image_urls;
-  const images: string[] = Array.isArray(rawImgUrls)
-    ? rawImgUrls.map(String).filter((u) => u.startsWith("http"))
-    : typeof rawImgUrls === "string"
-    ? rawImgUrls
-        .split(";")
-        .map((s) => s.trim())
-        .filter((u) => u.startsWith("http"))
-    : [];
+  const images: string[] = (
+    Array.isArray(rawImgUrls)
+      ? rawImgUrls
+      : typeof rawImgUrls === "string"
+      ? rawImgUrls.split(";")
+      : []
+  )
+    .map((u) => normalizeImageUrl(u))
+    .filter((u): u is string => Boolean(u));
 
   // Specs
   const propsRoot = result.ae_item_properties as Record<string, unknown> | undefined;
@@ -305,9 +315,12 @@ export function normalizeAliExpressProductResponse(
     );
 
     const attributes: SupplierCatalogVariant["attributes"] = {};
+    let variantImageUrl: string | undefined;
     for (const sp of skuProps) {
       const name = String(sp.sku_property_name ?? "").toLowerCase();
       const val = String(sp.property_value_definition_name ?? sp.sku_property_value ?? "").trim();
+      const maybeImg = normalizeImageUrl(sp.sku_image);
+      if (maybeImg && !variantImageUrl) variantImageUrl = maybeImg;
       if (!val) continue;
       if (name.includes("color") || name.includes("colour")) attributes.color = val;
       else if (name.includes("length") || name.includes("stretched")) attributes.length = val;
@@ -319,6 +332,7 @@ export function normalizeAliExpressProductResponse(
       externalVariantId: skuId,
       sku: String(s.sku_code ?? `AE-${productId.slice(-6)}-${skuId.slice(-5)}`),
       attributes,
+      ...(variantImageUrl ? { imageUrl: variantImageUrl } : {}),
       costPrice: price,
       shippingCost: "0.00",
       currency: String(s.currency_code ?? currency),
@@ -337,7 +351,7 @@ export function normalizeAliExpressProductResponse(
     subtitle: `Live AliExpress listing · ID ${productId}`,
     description: plainDesc,
     categoryHint: inferCategoryHint(title),
-    images: images.length > 0 ? images : ["/images/cat-clothing.jpg"],
+    images,
     currency,
     baseCost,
     shippingCost: "0.00",
@@ -392,8 +406,7 @@ export function normalizeAliExpressSearchResponse(
   return items.map((it) => {
     const pid = String(it.itemId ?? it.product_id ?? "");
     const title = String(it.title ?? it.product_title ?? `AliExpress Item ${pid}`);
-    const mainImg = String(it.itemMainPic ?? it.product_main_image_url ?? "");
-    const normalizedImg = mainImg.startsWith("//") ? `https:${mainImg}` : mainImg;
+    const normalizedImg = normalizeImageUrl(it.itemMainPic ?? it.product_main_image_url);
     const cost = safeMoney(
       it.targetSalePrice ?? it.salePrice ?? it.sale_price ?? it.targetOriginalPrice ?? it.original_price,
       "0.00"
@@ -404,9 +417,9 @@ export function normalizeAliExpressSearchResponse(
       sourceUrl: url.startsWith("//") ? `https:${url}` : url,
       title,
       subtitle: `Live AliExpress search result · ID ${pid}`,
-      description: `Click Load Preview to fetch full variants, images, specs, and live stock for AliExpress item ${pid}.`,
+      description: `Click Preview & Publish to fetch full variants, images, specs, and live stock for AliExpress item ${pid}.`,
       categoryHint: inferCategoryHint(title),
-      images: normalizedImg ? [normalizedImg] : ["/images/cat-clothing.jpg"],
+      images: normalizedImg ? [normalizedImg] : [],
       currency: String(it.targetSalePriceCurrency ?? it.currency ?? currency),
       baseCost: cost,
       shippingCost: "0.00",
@@ -416,6 +429,65 @@ export function normalizeAliExpressSearchResponse(
       isDemo: false,
     };
   }).filter((p) => p.externalProductId.length > 0);
+}
+
+/**
+ * Parses `aliexpress.ds.recommend.feed.get` (AliExpress-dropship Hot / Bestseller feeds).
+ */
+export function normalizeAliExpressRecommendFeedResponse(
+  rawJson: Record<string, unknown>,
+  currency = "USD"
+): SupplierCatalogProduct[] {
+  const resp =
+    (rawJson.aliexpress_ds_recommend_feed_get_response as Record<string, unknown> | undefined) ?? rawJson;
+  const result = (resp.result as Record<string, unknown> | undefined) ?? resp;
+  const productsRoot = result.products as Record<string, unknown> | Record<string, unknown>[] | undefined;
+  const items = Array.isArray(productsRoot)
+    ? productsRoot
+    : asArray(
+        (productsRoot?.traffic_product_d_t_o as Record<string, unknown>[] | undefined) ??
+          (productsRoot?.ds_recommend_product_dto as Record<string, unknown>[] | undefined) ??
+          (productsRoot?.product as Record<string, unknown>[] | undefined) ??
+          []
+      );
+
+  return items
+    .map((it) => {
+      const pid = String(it.product_id ?? it.itemId ?? "");
+      const title = String(it.product_title ?? it.subject ?? it.title ?? `AliExpress Item ${pid}`);
+      const img = normalizeImageUrl(it.product_main_image_url ?? it.itemMainPic);
+      const cost = safeMoney(
+        it.target_sale_price ?? it.sale_price ?? it.target_original_price ?? it.original_price,
+        "0.00"
+      );
+      const url = String(it.product_detail_url ?? it.product_url ?? `https://www.aliexpress.com/item/${pid}.html`);
+      const volume = it.lastest_volume ?? it.volume;
+      const evalRate = it.evaluate_rate;
+      const specs: Record<string, string> = { Source: `AliExpress Feed #${pid}` };
+      if (volume !== undefined && volume !== null && String(volume) !== "") {
+        specs["Recent Sales"] = String(volume);
+      }
+      if (evalRate !== undefined && evalRate !== null && String(evalRate) !== "") {
+        specs["Rating"] = String(evalRate);
+      }
+      return {
+        externalProductId: pid,
+        sourceUrl: url.startsWith("//") ? `https:${url}` : url,
+        title,
+        subtitle: volume ? `DS Bestseller · ${String(volume)} sold` : `DS Hot Feed · ID ${pid}`,
+        description: `Click Preview & Publish to fetch full variants, images, specs, and live stock for AliExpress item ${pid}.`,
+        categoryHint: inferCategoryHint(title),
+        images: img ? [img] : [],
+        currency: String(it.target_sale_price_currency ?? it.currency ?? currency),
+        baseCost: cost,
+        shippingCost: "0.00",
+        shippingOptions: [],
+        specifications: specs,
+        variants: [],
+        isDemo: false,
+      };
+    })
+    .filter((p) => p.externalProductId.length > 0);
 }
 
 export class AliExpressProvider implements SupplierProvider {
@@ -562,6 +634,30 @@ export class AliExpressProvider implements SupplierProvider {
       pageSize: String(limit),
     });
     return normalizeAliExpressSearchResponse(json, this.config.targetCurrency);
+  }
+
+  /**
+   * Fetches AliExpress Dropshipper hot / bestseller feed via documented `aliexpress.ds.recommend.feed.get`.
+   * Note: Uses `AliExpress-dropship` permission (NOT `AE-Affiliate`).
+   */
+  async getRecommendFeed(opts?: {
+    feedName?: string;
+    categoryId?: string;
+    sort?: "volumeDesc" | "priceAsc" | "priceDesc" | "discountDesc";
+    limit?: number;
+  }): Promise<SupplierCatalogProduct[]> {
+    const params: Record<string, string> = {
+      feed_name: opts?.feedName?.trim() || "DS bestseller",
+      country: this.config.shipToCountry ?? "US",
+      target_currency: this.config.targetCurrency ?? "USD",
+      target_language: this.config.targetLanguage ?? "EN",
+      page_no: "1",
+      page_size: String(Math.min(50, Math.max(1, opts?.limit ?? 16))),
+      sort: opts?.sort ?? "volumeDesc",
+    };
+    if (opts?.categoryId?.trim()) params.category_id = opts.categoryId.trim();
+    const json = await this.callSyncApi("aliexpress.ds.recommend.feed.get", params);
+    return normalizeAliExpressRecommendFeedResponse(json, this.config.targetCurrency);
   }
 
   async getProduct(externalProductIdOrUrl: string): Promise<SupplierCatalogProduct> {

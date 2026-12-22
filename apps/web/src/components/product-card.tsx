@@ -67,6 +67,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
           src={previewImage}
           alt={product.title}
           loading="lazy"
+          referrerPolicy="no-referrer"
           className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
         />
         {!previewColor && product.secondaryImage !== product.primaryImage && (
@@ -75,6 +76,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             alt=""
             aria-hidden="true"
             loading="lazy"
+            referrerPolicy="no-referrer"
             className="absolute inset-0 h-full w-full object-cover opacity-0 transition duration-500 group-hover:opacity-100"
           />
         )}

@@ -2,11 +2,43 @@ import { db } from "@tramea/database";
 import { resolveColorHex } from "./color-swatches";
 
 export async function getStorefrontCategories() {
-  return db.category.findMany({
+  const categories = await db.category.findMany({
     where: { isActive: true },
     orderBy: { sortOrder: "asc" },
     include: {
       _count: { select: { products: { where: { status: "ACTIVE" } } } },
+      products: {
+        where: { status: "ACTIVE" },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: {
+          images: { orderBy: { sortOrder: "asc" }, take: 1, select: { url: true } },
+        },
+      },
+    },
+  });
+
+  return categories.map(({ products, ...cat }) => {
+    const liveProductImg = products[0]?.images[0]?.url ?? null;
+    const isMockLocalAsset = Boolean(cat.imageUrl && cat.imageUrl.startsWith("/images/cat-"));
+    return {
+      ...cat,
+      // Prefer real active product photography over seeded `/images/cat-*.jpg` mockup assets
+      displayImageUrl: liveProductImg ?? (isMockLocalAsset ? null : cat.imageUrl),
+    };
+  });
+}
+
+export async function getApprovedStorefrontReviews(limit = 3) {
+  return db.review.findMany({
+    where: {
+      status: "APPROVED",
+      product: { status: "ACTIVE" },
+    },
+    orderBy: { createdAt: "desc" },
+    take: limit,
+    include: {
+      product: { select: { title: true, slug: true } },
     },
   });
 }

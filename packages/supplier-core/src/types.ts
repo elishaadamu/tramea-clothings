@@ -20,6 +20,7 @@ export interface SupplierCatalogVariant {
     length?: string;
     style?: string;
   };
+  imageUrl?: string;
   costPrice: string;
   shippingCost: string;
   currency: string;

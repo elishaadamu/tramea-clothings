@@ -320,6 +320,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
             <img
               src={activeImage.url}
               alt={activeImage.altText}
+              referrerPolicy="no-referrer"
               className="h-full w-full object-cover"
             />
             {activeColorMeta && !hasColorTaggedImages && colors.length > 1 && (
@@ -351,7 +352,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
                     i === activeImageIdx ? "border-[#a83823] ring-1 ring-[#a83823]" : "border-[#d6cec2] opacity-80 hover:opacity-100"
                   }`}
                 >
-                  <img src={img.url} alt={img.altText} className="h-full w-full object-cover" />
+                  <img src={img.url} alt={img.altText} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
                 </button>
               ))}
             </div>
@@ -690,6 +691,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
           <img
             src={activeImage.url}
             alt={activeImage.altText}
+            referrerPolicy="no-referrer"
             className="max-h-[90vh] max-w-full border border-[#8e6e3f] object-contain"
           />
         </div>
