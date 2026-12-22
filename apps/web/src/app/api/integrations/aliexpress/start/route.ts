@@ -7,7 +7,7 @@ import { AppError } from "@tramea/shared";
 import { requireAdminApi } from "@/lib/auth";
 import { getDefaultStore } from "@/lib/audit";
 
-export const OAUTH_STATE_COOKIE = "tramea_ae_oauth_state";
+const OAUTH_STATE_COOKIE = "tramea_ae_oauth_state";
 
 export async function GET() {
   try {
