@@ -3,10 +3,11 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@tramea/database";
 import { maskSecret } from "@tramea/shared";
-import { decryptCredentialPayload, encryptCredentialPayload } from "@tramea/supplier-core";
+import { encryptCredentialPayload } from "@tramea/supplier-core";
 import { exchangeAliExpressAuthCode } from "@tramea/supplier-aliexpress";
 import { requireAdminApi } from "@/lib/auth";
 import { getDefaultStore, logAuditEvent } from "@/lib/audit";
+import { safeDecryptCredentials } from "@/lib/integrations";
 
 const OAUTH_STATE_COOKIE = "tramea_ae_oauth_state";
 
@@ -66,13 +67,7 @@ export async function GET(req: Request) {
         },
       },
     });
-    const existing = rec
-      ? decryptCredentialPayload({
-          encryptedPayload: rec.encryptedPayload,
-          iv: rec.iv,
-          authTag: rec.authTag,
-        })
-      : {};
+    const existing = safeDecryptCredentials(rec);
 
     const appKey = existing.appKey ?? process.env.ALIEXPRESS_APP_KEY;
     const appSecret = existing.appSecret ?? process.env.ALIEXPRESS_APP_SECRET;

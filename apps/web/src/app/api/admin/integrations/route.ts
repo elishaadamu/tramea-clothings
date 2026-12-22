@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { db } from "@tramea/database";
 import { integrationCredentialSchema } from "@tramea/validation";
 import { AppError, maskSecret } from "@tramea/shared";
-import { decryptCredentialPayload, encryptCredentialPayload, supplierRegistry } from "@tramea/supplier-core";
+import { encryptCredentialPayload, supplierRegistry } from "@tramea/supplier-core";
 import { AliExpressProvider } from "@tramea/supplier-aliexpress";
 import { requireAdminApi } from "@/lib/auth";
 import { getDefaultStore, logAuditEvent } from "@/lib/audit";
 import { ensureSuppliersRegistered } from "@/lib/suppliers";
+import { safeDecryptCredentials } from "@/lib/integrations";
 
 export async function GET() {
   try {
@@ -47,9 +48,7 @@ export async function POST(req: Request) {
       });
       let testRes;
       if (providerKey === "aliexpress") {
-        const decrypted = rec
-          ? decryptCredentialPayload({ encryptedPayload: rec.encryptedPayload, iv: rec.iv, authTag: rec.authTag })
-          : {};
+        const decrypted = safeDecryptCredentials(rec);
         const ali = new AliExpressProvider(decrypted);
         testRes = await ali.testConnection();
       } else if (providerKey === "mock") {

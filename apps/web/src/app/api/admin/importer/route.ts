@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { db } from "@tramea/database";
 import { importProductUrlSchema } from "@tramea/validation";
 import { AppError, slugify } from "@tramea/shared";
-import { calculateSellingPrice, decryptCredentialPayload, supplierRegistry, type SupplierProvider } from "@tramea/supplier-core";
+import { calculateSellingPrice, supplierRegistry, type SupplierProvider } from "@tramea/supplier-core";
 import { AliExpressProvider } from "@tramea/supplier-aliexpress";
 import { requireAdminApi } from "@/lib/auth";
 import { getDefaultStore, logAuditEvent } from "@/lib/audit";
 import { ensureSuppliersRegistered } from "@/lib/suppliers";
+import { safeDecryptCredentials } from "@/lib/integrations";
 
 async function resolveProviderForSupplier(
   storeId: string,
@@ -22,13 +23,7 @@ async function resolveProviderForSupplier(
         },
       },
     });
-    const decrypted = rec
-      ? decryptCredentialPayload({
-          encryptedPayload: rec.encryptedPayload,
-          iv: rec.iv,
-          authTag: rec.authTag,
-        })
-      : {};
+    const decrypted = safeDecryptCredentials(rec);
     return new AliExpressProvider(decrypted);
   }
   return supplierRegistry.get(adapterKey);
