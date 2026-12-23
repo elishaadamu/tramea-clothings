@@ -38,6 +38,21 @@ export default async function HomePage() {
 
   const heroProduct =
     featured.items[0] ?? newArrivals.items[0] ?? recentLookbook.items[0] ?? null;
+  const heroPool = [
+    ...featured.items,
+    ...newArrivals.items,
+    ...recentLookbook.items,
+  ];
+  const heroShowcase: typeof recentLookbook.items = [];
+  const seenHeroIds = new Set<string>();
+  for (const item of heroPool) {
+    if (seenHeroIds.has(item.id)) continue;
+    seenHeroIds.add(item.id);
+    heroShowcase.push(item);
+    if (heroShowcase.length >= 3) break;
+  }
+  const heroPrimary = heroShowcase[0] ?? null;
+  const heroSecondary = heroShowcase.slice(1, 3);
   const featuredHeroProduct =
     featured.items[0] ?? newArrivals.items[0] ?? bestsellers.items[0] ?? recentLookbook.items[0] ?? null;
   const hairSpotlightOne = hairCollection.items[0] ?? null;
@@ -48,70 +63,166 @@ export default async function HomePage() {
 
   return (
     <div>
-      {/* 3. PREMIUM EDITORIAL HERO SECTION */}
-      <section className="relative overflow-hidden bg-[#161311]">
-        <div className="relative min-h-[580px] w-full lg:min-h-[700px]">
-          {heroProduct ? (
-            <img
-              src={heroProduct.primaryImage}
-              alt={heroProduct.title}
-              referrerPolicy="no-referrer"
-              className="absolute inset-0 h-full w-full object-cover object-[70%_20%]"
-            />
-          ) : (
-            <EditorialFacetBackdrop className="pointer-events-none absolute inset-0 h-full w-full" />
-          )}
+      {/* 3. PREMIUM EDITORIAL SPLIT HERO (zero stretched product cutouts, zero gradients) */}
+      <section className="relative overflow-hidden border-b border-[#d6cec2] bg-[#ede8df]">
+        <div className="mx-auto grid max-w-[1400px] items-stretch gap-8 px-6 py-12 lg:grid-cols-12 lg:gap-10 lg:px-10 lg:py-16">
+          {/* Left Editorial Masthead Panel */}
+          <div className="relative flex flex-col justify-center border border-[#d6cec2] bg-[#f7f4ef] p-8 clip-corner-tr sm:p-11 lg:col-span-6 lg:p-14">
+            <svg viewBox="0 0 60 60" className="absolute right-0 top-0 h-14 w-14" aria-hidden="true">
+              <polygon points="0,0 60,0 60,60" fill="#a83823" />
+              <polygon points="0,0 16,0 60,44 60,60" fill="#8e6e3f" opacity="0.6" />
+            </svg>
 
-          {/* Solid editorial scrim panel (zero gradients!) for guaranteed AAA legibility */}
-          <div className="relative z-10 mx-auto flex min-h-[580px] max-w-[1400px] items-center px-6 py-16 lg:min-h-[700px] lg:px-10">
-            <div className="relative max-w-xl border border-[#d6cec2] bg-[#f7f4ef]/95 p-8 clip-corner-tr sm:p-11">
-              <svg viewBox="0 0 60 60" className="absolute right-0 top-0 h-14 w-14" aria-hidden="true">
-                <polygon points="0,0 60,0 60,60" fill="#a83823" />
-                <polygon points="0,0 16,0 60,44 60,60" fill="#8e6e3f" opacity="0.6" />
-              </svg>
-
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#a83823]">
-                Edition 04 · Architectural Poise
-              </p>
-              <h1 className="mt-4 font-serif text-4xl font-medium leading-[1.06] tracking-[-0.01em] text-[#161311] sm:text-6xl">
-                Composed in silk, tailored in <em className="italic text-[#a83823]">stone.</em>
-              </h1>
-              <p className="mt-5 max-w-md text-sm leading-relaxed text-[#3f3833] sm:text-base">
-                Women&apos;s ready-to-wear, Chantilly silk intimates, unprocessed virgin human hair, and mitered brass accessories crafted for enduring movement.
-              </p>
-              <div className="mt-8 flex flex-wrap items-center gap-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#a83823]">
+              Edition 04 · Architectural Poise
+            </p>
+            <h1 className="mt-4 font-serif text-4xl font-medium leading-[1.06] tracking-[-0.01em] text-[#161311] sm:text-6xl">
+              Composed in silk, tailored in <em className="italic text-[#a83823]">stone.</em>
+            </h1>
+            <p className="mt-5 max-w-md text-sm leading-relaxed text-[#3f3833] sm:text-base">
+              Women&apos;s ready-to-wear, Chantilly silk intimates, unprocessed virgin human hair, and mitered brass accessories crafted for enduring movement.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-4">
+              <Link
+                href="/shop"
+                className="inline-flex items-center gap-2.5 bg-[#161311] px-7 py-3.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#f7f4ef] transition hover:bg-[#a83823]"
+              >
+                Shop Collection
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              {heroProduct ? (
                 <Link
-                  href="/shop"
-                  className="inline-flex items-center gap-2.5 bg-[#161311] px-7 py-3.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#f7f4ef] transition hover:bg-[#a83823]"
+                  href={`/product/${heroProduct.slug}`}
+                  className="inline-flex items-center gap-2 border border-[#161311] px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#161311] transition hover:bg-[#161311] hover:text-[#f7f4ef]"
                 >
-                  Shop Collection
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  View Featured Piece
                 </Link>
-                {heroProduct ? (
-                  <Link
-                    href={`/product/${heroProduct.slug}`}
-                    className="inline-flex items-center gap-2 border border-[#161311] px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#161311] transition hover:bg-[#161311] hover:text-[#f7f4ef]"
-                  >
-                    View Featured Piece
-                  </Link>
-                ) : (
-                  <Link
-                    href="/category/hair-extensions"
-                    className="inline-flex items-center gap-2 border border-[#161311] px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#161311] transition hover:bg-[#161311] hover:text-[#f7f4ef]"
-                  >
-                    Virgin Hair Salon
-                  </Link>
-                )}
-              </div>
-              <div className="mt-8 flex flex-wrap gap-6 border-t border-[#d6cec2] pt-5 text-[11px] uppercase tracking-[0.12em] text-[#635a52]">
-                <span className="inline-flex items-center gap-1.5">
-                  <Truck className="h-3.5 w-3.5 text-[#8e6e3f]" /> Tracked Worldwide
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#8e6e3f]" /> 14-Day Returns
-                </span>
-              </div>
+              ) : (
+                <Link
+                  href="/category/hair-extensions"
+                  className="inline-flex items-center gap-2 border border-[#161311] px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#161311] transition hover:bg-[#161311] hover:text-[#f7f4ef]"
+                >
+                  Virgin Hair Salon
+                </Link>
+              )}
             </div>
+            <div className="mt-8 flex flex-wrap gap-6 border-t border-[#d6cec2] pt-5 text-[11px] uppercase tracking-[0.12em] text-[#635a52]">
+              <span className="inline-flex items-center gap-1.5">
+                <Truck className="h-3.5 w-3.5 text-[#8e6e3f]" /> Tracked Worldwide
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#8e6e3f]" /> 14-Day Returns
+              </span>
+            </div>
+          </div>
+
+          {/* Right Architectural Gallery Stage — keeps product images crisply framed with object-contain */}
+          <div className="relative overflow-hidden border border-[#161311] bg-[#161311] p-5 sm:p-7 lg:col-span-6">
+            <EditorialFacetBackdrop className="pointer-events-none absolute inset-0 h-full w-full" />
+
+            {!heroPrimary ? (
+              <div className="relative z-10 flex h-full min-h-[380px] flex-col items-center justify-center border border-[#2e2925] bg-[#161311]/70 px-8 text-center text-[#f7f4ef]">
+                <p className="font-mono text-[10px] uppercase tracking-[0.26em] text-[#8e6e3f]">
+                  TRAMÉA Atelier
+                </p>
+                <p className="mt-3 font-serif text-3xl font-medium">
+                  New Season Curation
+                </p>
+                <p className="mt-2 max-w-xs text-xs text-[#b7afa6]">
+                  Mark any published piece as Featured in Admin to spotlight it here.
+                </p>
+              </div>
+            ) : heroSecondary.length === 0 ? (
+              <Link
+                href={`/product/${heroPrimary.slug}`}
+                className="group relative z-10 flex h-full flex-col justify-between border border-[#2e2925] bg-[#211d1a] p-4 transition hover:border-[#8e6e3f]"
+              >
+                <div className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-white p-4 sm:aspect-square sm:max-h-[400px]">
+                  <img
+                    src={heroPrimary.primaryImage}
+                    alt={heroPrimary.title}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-contain transition duration-500 group-hover:scale-[1.03]"
+                  />
+                </div>
+                <div className="mt-4 flex items-end justify-between gap-4 text-[#f7f4ef]">
+                  <div className="min-w-0">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#8e6e3f]">
+                      Featured · {heroPrimary.categoryName}
+                    </p>
+                    <p className="mt-1 line-clamp-1 font-serif text-xl font-medium">
+                      {heroPrimary.title}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="font-mono text-sm font-semibold tabular-nums">
+                      ${heroPrimary.basePrice}
+                    </p>
+                    <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.14em] text-[#d6cec2] group-hover:text-[#a83823]">
+                      View <ArrowRight className="h-3 w-3" />
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            ) : (
+              <div className="relative z-10 grid h-full gap-4 sm:grid-cols-12">
+                {/* Primary Featured Card */}
+                <Link
+                  href={`/product/${heroPrimary.slug}`}
+                  className="group flex flex-col justify-between border border-[#2e2925] bg-[#211d1a] p-3.5 transition hover:border-[#8e6e3f] sm:col-span-7"
+                >
+                  <div className="flex aspect-square w-full flex-1 items-center justify-center overflow-hidden bg-white p-3">
+                    <img
+                      src={heroPrimary.primaryImage}
+                      alt={heroPrimary.title}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-contain transition duration-500 group-hover:scale-[1.03]"
+                    />
+                  </div>
+                  <div className="mt-3 text-[#f7f4ef]">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#8e6e3f]">
+                        Featured Edit
+                      </p>
+                      <span className="font-mono text-xs font-semibold tabular-nums">
+                        ${heroPrimary.basePrice}
+                      </span>
+                    </div>
+                    <p className="mt-1 line-clamp-2 font-serif text-lg leading-snug font-medium group-hover:text-[#ded0bc]">
+                      {heroPrimary.title}
+                    </p>
+                  </div>
+                </Link>
+
+                {/* Stacked Secondary Highlights */}
+                <div className="grid grid-cols-2 gap-4 sm:col-span-5 sm:grid-cols-1">
+                  {heroSecondary.map((item) => (
+                    <Link
+                      key={item.id}
+                      href={`/product/${item.slug}`}
+                      className="group flex flex-col justify-between border border-[#2e2925] bg-[#211d1a] p-2.5 transition hover:border-[#8e6e3f]"
+                    >
+                      <div className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-white p-2">
+                        <img
+                          src={item.primaryImage}
+                          alt={item.title}
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-contain transition duration-500 group-hover:scale-[1.04]"
+                        />
+                      </div>
+                      <div className="mt-2 flex items-center justify-between gap-2 text-[#f7f4ef]">
+                        <p className="line-clamp-1 text-xs font-medium group-hover:text-[#ded0bc]">
+                          {item.title}
+                        </p>
+                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#8e6e3f]">
+                          ${item.basePrice}
+                        </span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -224,13 +335,15 @@ export default async function HomePage() {
       {featuredHeroProduct && (
         <section className="mx-auto max-w-[1400px] px-6 pb-20 lg:px-10">
           <div className="grid border border-[#d6cec2] bg-white lg:grid-cols-12">
-            <div className="relative min-h-[420px] lg:col-span-7">
-              <img
-                src={featuredHeroProduct.primaryImage}
-                alt={featuredHeroProduct.title}
-                referrerPolicy="no-referrer"
-                className="h-full w-full object-cover object-top"
-              />
+            <div className="flex min-h-[380px] items-center justify-center bg-[#ede8df] p-6 lg:col-span-7 lg:p-10">
+              <div className="flex aspect-square max-h-[460px] w-full items-center justify-center border border-[#d6cec2] bg-white p-4">
+                <img
+                  src={featuredHeroProduct.primaryImage}
+                  alt={featuredHeroProduct.title}
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-contain"
+                />
+              </div>
             </div>
             <div className="flex flex-col justify-center p-8 sm:p-12 lg:col-span-5">
               <span className="inline-flex w-fit items-center gap-2 bg-[#ede8df] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6e542e] clip-facet-badge">
