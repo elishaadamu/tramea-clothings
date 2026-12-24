@@ -151,6 +151,11 @@ export default async function HomePage() {
     ? heroConfig.productTitle ?? heroEyebrow
     : heroPrimary?.title ?? "TRAMÉA Editorial";
   const centerVisualIsCutout = Boolean(customHeroImgUrl && !heroIsCover);
+  // Transparency-only alpha mask (requested by user) so the cutout's bottom edge melts softly into any hero bgColor
+  const heroBottomFadeMask: React.CSSProperties = {
+    WebkitMaskImage: "linear-gradient(to bottom, #000 0%, #000 66%, transparent 100%)",
+    maskImage: "linear-gradient(to bottom, #000 0%, #000 66%, transparent 100%)",
+  };
 
   return (
     <div>
@@ -301,18 +306,23 @@ export default async function HomePage() {
             <div className="relative z-10 flex items-end justify-center self-end lg:col-span-4">
               {centerVisualSrc ? (
                 centerVisualIsCutout ? (
-                  <img
-                    src={centerVisualSrc}
-                    alt={centerVisualAlt}
-                    referrerPolicy="no-referrer"
-                    className="block h-[560px] w-auto max-w-[140%] object-contain object-bottom xl:h-[630px]"
-                    style={{
-                      transform: `translate(${heroConfig.imageOffsetX}%, ${heroConfig.imageOffsetY}%) scale(${heroConfig.imageScale})`,
-                      transformOrigin: "center bottom",
-                    }}
-                  />
+                  <div className="flex items-end justify-center" style={heroBottomFadeMask}>
+                    <img
+                      src={centerVisualSrc}
+                      alt={centerVisualAlt}
+                      referrerPolicy="no-referrer"
+                      className="block h-[560px] w-auto max-w-[140%] object-contain object-bottom xl:h-[630px]"
+                      style={{
+                        transform: `translate(${heroConfig.imageOffsetX}%, ${heroConfig.imageOffsetY}%) scale(${heroConfig.imageScale})`,
+                        transformOrigin: "center bottom",
+                      }}
+                    />
+                  </div>
                 ) : (
-                  <div className="h-[510px] w-full max-w-[380px] overflow-hidden rounded-t-full border border-[#3b332c] bg-[#fbf9f6] xl:h-[560px]">
+                  <div
+                    className="h-[510px] w-full max-w-[380px] overflow-hidden rounded-t-full border border-[#3b332c] bg-[#fbf9f6] xl:h-[560px]"
+                    style={heroBottomFadeMask}
+                  >
                     <img
                       src={centerVisualSrc}
                       alt={centerVisualAlt}
@@ -465,7 +475,7 @@ export default async function HomePage() {
             )}
 
             {centerVisualSrc && (
-              <div className="relative z-10 -mt-3 flex w-full justify-center">
+              <div className="relative z-10 -mt-3 flex w-full justify-center" style={heroBottomFadeMask}>
                 {centerVisualIsCutout ? (
                   <img
                     src={centerVisualSrc}

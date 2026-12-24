@@ -605,6 +605,10 @@ export default function AdminHeroPage() {
   );
   const previewSampleProduct = selectedProduct ?? products[0] ?? null;
   const previewSampleThumb = previewSampleProduct?.images[0]?.url ?? null;
+  const previewBottomFadeMask: React.CSSProperties = {
+    WebkitMaskImage: "linear-gradient(to bottom, #000 0%, #000 66%, transparent 100%)",
+    maskImage: "linear-gradient(to bottom, #000 0%, #000 66%, transparent 100%)",
+  };
 
   return (
     <div className="space-y-6">
@@ -711,7 +715,7 @@ export default function AdminHeroPage() {
                   {previewHeadline.leftWord}
                 </p>
                 {effectivePreviewImage && (
-                  <div className="relative z-10 -mt-2 flex justify-center">
+                  <div className="relative z-10 -mt-2 flex justify-center" style={previewBottomFadeMask}>
                     {isHeroCover ? (
                       <div className="mt-3 aspect-[3/4] w-[220px] overflow-hidden rounded-t-full border border-[#3b332c] bg-[#fbf9f6]">
                         <img src={effectivePreviewImage} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover object-top" />
@@ -775,7 +779,10 @@ export default function AdminHeroPage() {
                 <div className="relative z-10 col-span-4 flex items-end justify-center self-end">
                   {effectivePreviewImage ? (
                     isHeroCover ? (
-                      <div className="h-[380px] w-full max-w-[280px] overflow-hidden rounded-t-full border border-[#3b332c] bg-[#fbf9f6]">
+                      <div
+                        className="h-[380px] w-full max-w-[280px] overflow-hidden rounded-t-full border border-[#3b332c] bg-[#fbf9f6]"
+                        style={previewBottomFadeMask}
+                      >
                         <img
                           src={effectivePreviewImage}
                           alt=""
@@ -788,16 +795,18 @@ export default function AdminHeroPage() {
                         />
                       </div>
                     ) : (
-                      <img
-                        src={effectivePreviewImage}
-                        alt=""
-                        referrerPolicy="no-referrer"
-                        className="block h-[410px] w-auto max-w-[140%] object-contain object-bottom"
-                        style={{
-                          transform: `translate(${config.imageOffsetX}%, ${config.imageOffsetY}%) scale(${config.imageScale})`,
-                          transformOrigin: "center bottom",
-                        }}
-                      />
+                      <div className="flex items-end justify-center" style={previewBottomFadeMask}>
+                        <img
+                          src={effectivePreviewImage}
+                          alt=""
+                          referrerPolicy="no-referrer"
+                          className="block h-[410px] w-auto max-w-[140%] object-contain object-bottom"
+                          style={{
+                            transform: `translate(${config.imageOffsetX}%, ${config.imageOffsetY}%) scale(${config.imageScale})`,
+                            transformOrigin: "center bottom",
+                          }}
+                        />
+                      </div>
                     )
                   ) : (
                     <div className="flex h-[340px] w-full max-w-[240px] items-center justify-center rounded-t-full border border-[#3b332c] bg-[#241f1c] text-[10px] uppercase tracking-[0.14em] text-[#d6c4a4]">
