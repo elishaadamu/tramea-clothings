@@ -57,6 +57,7 @@ import {
   detectCountryFromHeaders,
   resolveCurrencyForCountry,
 } from "../../apps/web/src/lib/geo-currency";
+import { interleaveProductsByCategory } from "../../apps/web/src/lib/catalog-mix";
 
 describe("Decimal-safe money math", () => {
   it("avoids IEEE-754 floating-point drift (0.10 + 0.20 = 0.30)", () => {
@@ -611,5 +612,36 @@ describe("Geo-Currency Country Detection", () => {
     expect(detectCountryFromHeaders(new Headers({ "x-vercel-ip-country": "XX", "cf-ipcountry": "DE" }))).toBe("DE");
     expect(detectCountryFromHeaders(new Headers({ "x-vercel-ip-country": "T1" }))).toBeNull();
     expect(detectCountryFromHeaders(new Headers({}))).toBeNull();
+  });
+});
+
+describe("Balanced Category Interleaving", () => {
+  it("spreads every category into the first 20 products even when one category was imported last", () => {
+    const products = [
+      ...Array.from({ length: 22 }, (_, i) => ({ id: `j-${i}`, categorySlug: "jewelry" })),
+      ...Array.from({ length: 8 }, (_, i) => ({ id: `c-${i}`, categorySlug: "womens-clothing" })),
+      ...Array.from({ length: 6 }, (_, i) => ({ id: `h-${i}`, categorySlug: "hair-extensions" })),
+      ...Array.from({ length: 5 }, (_, i) => ({ id: `l-${i}`, categorySlug: "lingerie-underwear" })),
+      ...Array.from({ length: 2 }, (_, i) => ({ id: `a-${i}`, categorySlug: "accessories" })),
+    ];
+
+    const mixed = interleaveProductsByCategory(products, [
+      "womens-clothing",
+      "lingerie-underwear",
+      "hair-extensions",
+      "jewelry",
+      "accessories",
+    ]);
+
+    expect(mixed).toHaveLength(products.length);
+    const first20 = mixed.slice(0, 20);
+    const catsInFirst20 = new Set(first20.map((p) => p.categorySlug));
+    expect(catsInFirst20).toEqual(
+      new Set(["womens-clothing", "lingerie-underwear", "hair-extensions", "jewelry", "accessories"])
+    );
+    // First 5 slots show the top item from each distinct category in order
+    expect(mixed.slice(0, 5).map((p) => p.id)).toEqual(["c-0", "l-0", "h-0", "j-0", "a-0"]);
+    // No duplicates
+    expect(new Set(mixed.map((p) => p.id)).size).toBe(products.length);
   });
 });

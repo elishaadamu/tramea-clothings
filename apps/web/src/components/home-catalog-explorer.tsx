@@ -5,6 +5,7 @@ import { RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import { ProductCard, type ProductCardData } from "./product-card";
 import { DESKTOP_PAGE_SIZE, DesktopPagination } from "./desktop-pagination";
 import { useAffinity } from "./affinity-provider";
+import { interleaveProductsByCategory } from "@/lib/catalog-mix";
 
 export interface HomeCategoryOption {
   id: string;
@@ -23,7 +24,7 @@ export function HomeCatalogExplorer({
   products: ProductCardData[];
   categories: HomeCategoryOption[];
 }) {
-  const { hydrated, hasSignals, rank, clear } = useAffinity();
+  const { hydrated, hasSignals, rank, getTopProductIds, clear } = useAffinity();
   const sectionRef = useRef<HTMLElement | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [collection, setCollection] = useState<CollectionFilter>("ALL");
@@ -77,13 +78,33 @@ export function HomeCatalogExplorer({
     });
 
     const sorted = [...list];
+    const categoryOrder = categories.map((c) => c.slug);
     switch (sort) {
-      case "recommended":
-        return hydrated && hasSignals
-          ? rank(sorted, {
-              boostCategory: selectedCategory !== "ALL" ? selectedCategory : undefined,
-            })
-          : sorted;
+      case "recommended": {
+        if (selectedCategory !== "ALL") {
+          return hydrated && hasSignals
+            ? rank(sorted, { boostCategory: selectedCategory })
+            : sorted;
+        }
+        if (hydrated && hasSignals) {
+          // Keep up to 4 top directly-interacted pieces right at the top, then round-robin all categories
+          const topIds = getTopProductIds(4);
+          const byId = new Map(sorted.map((p) => [p.id, p]));
+          const pinned: ProductCardData[] = [];
+          const pinnedSet = new Set<string>();
+          for (const id of topIds) {
+            const match = byId.get(id);
+            if (match && !pinnedSet.has(match.id)) {
+              pinned.push(match);
+              pinnedSet.add(match.id);
+            }
+          }
+          const rest = sorted.filter((p) => !pinnedSet.has(p.id));
+          const mixedRest = interleaveProductsByCategory(rank(rest), categoryOrder);
+          return [...pinned, ...mixedRest];
+        }
+        return interleaveProductsByCategory(sorted, categoryOrder);
+      }
       case "price-asc":
         sorted.sort((a, b) => Number(a.basePrice) - Number(b.basePrice));
         break;
@@ -102,6 +123,7 @@ export function HomeCatalogExplorer({
     return sorted;
   }, [
     products,
+    categories,
     selectedCategory,
     collection,
     query,
@@ -112,6 +134,7 @@ export function HomeCatalogExplorer({
     hydrated,
     hasSignals,
     rank,
+    getTopProductIds,
   ]);
 
   // Reset to page 1 whenever filters, search, or sort change

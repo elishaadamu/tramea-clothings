@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ProductCard, type ProductCardData } from "./product-card";
 import { DESKTOP_PAGE_SIZE, DesktopPagination } from "./desktop-pagination";
 import { useAffinity } from "./affinity-provider";
+import { interleaveProductsByCategory } from "@/lib/catalog-mix";
 
 export function CatalogGridClient({
   products,
@@ -16,7 +17,7 @@ export function CatalogGridClient({
   categorySlug?: string;
   initialPage?: number;
 }) {
-  const { hydrated, hasSignals, rank } = useAffinity();
+  const { hydrated, hasSignals, rank, getTopProductIds } = useAffinity();
   const gridTopRef = useRef<HTMLDivElement | null>(null);
   const totalPages = Math.max(1, Math.ceil(products.length / DESKTOP_PAGE_SIZE));
   const [currentPage, setCurrentPage] = useState(() =>
@@ -36,11 +37,32 @@ export function CatalogGridClient({
       activeSort === "bestseller" ||
       activeSort === "newest";
 
-    if (isExplicitSort || !hydrated || !hasSignals) {
-      return products;
+    if (isExplicitSort) return products;
+
+    if (categorySlug) {
+      return hydrated && hasSignals
+        ? rank(products, { boostCategory: categorySlug })
+        : products;
     }
-    return rank(products, { boostCategory: categorySlug });
-  }, [products, activeSort, hydrated, hasSignals, rank, categorySlug]);
+
+    if (hydrated && hasSignals) {
+      const topIds = getTopProductIds(4);
+      const byId = new Map(products.map((p) => [p.id, p]));
+      const pinned: ProductCardData[] = [];
+      const pinnedSet = new Set<string>();
+      for (const id of topIds) {
+        const match = byId.get(id);
+        if (match && !pinnedSet.has(match.id)) {
+          pinned.push(match);
+          pinnedSet.add(match.id);
+        }
+      }
+      const rest = products.filter((p) => !pinnedSet.has(p.id));
+      return [...pinned, ...interleaveProductsByCategory(rank(rest))];
+    }
+
+    return interleaveProductsByCategory(products);
+  }, [products, activeSort, hydrated, hasSignals, rank, getTopProductIds, categorySlug]);
 
   const safePage = Math.min(Math.max(1, currentPage), totalPages);
   const startIdx = (safePage - 1) * DESKTOP_PAGE_SIZE;
