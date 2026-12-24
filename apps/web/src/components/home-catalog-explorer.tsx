@@ -5,7 +5,14 @@ import { RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import { ProductCard, type ProductCardData } from "./product-card";
 import { DESKTOP_PAGE_SIZE, DesktopPagination } from "./desktop-pagination";
 import { useAffinity } from "./affinity-provider";
+import { useCurrency } from "./currency-provider";
 import { interleaveProductsByCategory } from "@/lib/catalog-mix";
+import {
+  COLOR_FAMILY_DEFS,
+  matchesPriceRange,
+  PRICE_BRACKETS_USD,
+  sortSizeTokens,
+} from "@/lib/filter-utils";
 
 export interface HomeCategoryOption {
   id: string;
@@ -14,7 +21,7 @@ export interface HomeCategoryOption {
   count: number;
 }
 
-type CollectionFilter = "ALL" | "NEW" | "BESTSELLER" | "FEATURED";
+type CollectionFilter = "ALL" | "NEW" | "BESTSELLER" | "FEATURED" | "SALE";
 type SortOption = "recommended" | "newest" | "bestseller" | "price-asc" | "price-desc" | "title-asc";
 
 export function HomeCatalogExplorer({
@@ -25,22 +32,65 @@ export function HomeCatalogExplorer({
   categories: HomeCategoryOption[];
 }) {
   const { hydrated, hasSignals, rank, getTopProductIds, clear } = useAffinity();
+  const { currency, rates, format } = useCurrency();
   const sectionRef = useRef<HTMLElement | null>(null);
+
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [collection, setCollection] = useState<CollectionFilter>("ALL");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortOption>("recommended");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
+  const [activeBracket, setActiveBracket] = useState<string | null>(null);
+  const [selectedColors, setSelectedColors] = useState<string[]>([]);
+  const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
   const [inStockOnly, setInStockOnly] = useState(false);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
 
-  const counts = useMemo(() => {
+  // Convert active-currency user inputs back to USD so filtering stays accurate in any currency
+  const fxRate = useMemo(() => {
+    if (currency === "USD") return 1;
+    const raw = rates?.[currency];
+    const num = raw ? Number(raw) : NaN;
+    return Number.isFinite(num) && num > 0 ? num : 1;
+  }, [currency, rates]);
+
+  const catalogMaxUsd = useMemo(() => {
+    let maxVal = 0;
+    for (const p of products) {
+      const n = Number(p.basePrice);
+      if (Number.isFinite(n) && n > maxVal) maxVal = n;
+    }
+    return Math.max(50, Math.ceil(maxVal / 10) * 10);
+  }, [products]);
+
+  const formatBracketLabel = (minUsd: number | null, maxUsd: number | null) => {
+    if (minUsd === null && maxUsd !== null) {
+      const maxStr = format(maxUsd, "USD") ?? `$${maxUsd}`;
+      return `Under ${maxStr}`;
+    }
+    if (minUsd !== null && maxUsd === null) {
+      const minStr = format(minUsd, "USD") ?? `$${minUsd}`;
+      return `${minStr}+`;
+    }
+    if (minUsd !== null && maxUsd !== null) {
+      const minStr = format(minUsd, "USD") ?? `$${minUsd}`;
+      const maxStr = format(maxUsd, "USD") ?? `$${maxUsd}`;
+      return `${minStr} – ${maxStr}`;
+    }
+    return "All Prices";
+  };
+
+  const facets = useMemo(() => {
     const byCat = new Map<string, number>();
+    const byColor = new Map<string, number>();
+    const bySize = new Map<string, number>();
+    const byBracket = new Map<string, number>();
     let newCount = 0;
     let bestCount = 0;
     let featuredCount = 0;
+    let saleCount = 0;
     let inStockCount = 0;
 
     for (const p of products) {
@@ -48,27 +98,102 @@ export function HomeCatalogExplorer({
       if (p.isNewArrival) newCount++;
       if (p.isBestseller) bestCount++;
       if (p.isFeatured) featuredCount++;
+      if (p.compareAtPrice) saleCount++;
       if (p.inStock) inStockCount++;
+
+      const priceNum = Number(p.basePrice);
+      for (const br of PRICE_BRACKETS_USD) {
+        if (matchesPriceRange(priceNum, br.minUsd, br.maxUsd)) {
+          byBracket.set(br.id, (byBracket.get(br.id) ?? 0) + 1);
+        }
+      }
+
+      if (p.colorFamilies) {
+        for (const fam of p.colorFamilies) {
+          byColor.set(fam, (byColor.get(fam) ?? 0) + 1);
+        }
+      }
+      if (p.sizes) {
+        for (const sz of p.sizes) {
+          bySize.set(sz, (bySize.get(sz) ?? 0) + 1);
+        }
+      }
     }
 
-    return { byCat, newCount, bestCount, featuredCount, inStockCount };
+    const availableColors = COLOR_FAMILY_DEFS.filter((def) => (byColor.get(def.id) ?? 0) > 0).map(
+      (def) => ({ ...def, count: byColor.get(def.id) ?? 0 })
+    );
+    const availableSizes = sortSizeTokens(Array.from(bySize.keys())).map((sz) => ({
+      size: sz,
+      count: bySize.get(sz) ?? 0,
+    }));
+
+    return {
+      byCat,
+      byBracket,
+      availableColors,
+      availableSizes,
+      newCount,
+      bestCount,
+      featuredCount,
+      saleCount,
+      inStockCount,
+    };
   }, [products]);
+
+  const parsedPriceFilterUsd = useMemo(() => {
+    if (activeBracket) {
+      const br = PRICE_BRACKETS_USD.find((b) => b.id === activeBracket);
+      return { minUsd: br?.minUsd ?? null, maxUsd: br?.maxUsd ?? null };
+    }
+    const rawMin = minPrice.trim() ? Number(minPrice) : null;
+    const rawMax = maxPrice.trim() ? Number(maxPrice) : null;
+    return {
+      minUsd: rawMin !== null && Number.isFinite(rawMin) ? rawMin / fxRate : null,
+      maxUsd: rawMax !== null && Number.isFinite(rawMax) ? rawMax / fxRate : null,
+    };
+  }, [activeBracket, minPrice, maxPrice, fxRate]);
+
+  const sliderMaxDisplay = Math.ceil(catalogMaxUsd * fxRate);
+  const sliderCurrentDisplay = maxPrice.trim()
+    ? Math.min(sliderMaxDisplay, Math.max(0, Number(maxPrice) || 0))
+    : activeBracket
+    ? (() => {
+        const br = PRICE_BRACKETS_USD.find((b) => b.id === activeBracket);
+        return br?.maxUsd ? Math.round(br.maxUsd * fxRate) : sliderMaxDisplay;
+      })()
+    : sliderMaxDisplay;
 
   const filteredProducts = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const min = minPrice.trim() ? Number(minPrice) : null;
-    const max = maxPrice.trim() ? Number(maxPrice) : null;
 
     const list = products.filter((p) => {
       if (selectedCategory !== "ALL" && p.categorySlug !== selectedCategory) return false;
       if (collection === "NEW" && !p.isNewArrival) return false;
       if (collection === "BESTSELLER" && !p.isBestseller) return false;
       if (collection === "FEATURED" && !p.isFeatured) return false;
+      if (collection === "SALE" && !p.compareAtPrice) return false;
       if (inStockOnly && !p.inStock) return false;
 
-      const pVal = Number(p.basePrice);
-      if (min !== null && Number.isFinite(min) && pVal < min) return false;
-      if (max !== null && Number.isFinite(max) && pVal > max) return false;
+      if (
+        !matchesPriceRange(
+          Number(p.basePrice),
+          parsedPriceFilterUsd.minUsd,
+          parsedPriceFilterUsd.maxUsd
+        )
+      ) {
+        return false;
+      }
+
+      if (selectedColors.length > 0) {
+        const productColors = p.colorFamilies ?? [];
+        if (!selectedColors.some((c) => productColors.includes(c))) return false;
+      }
+
+      if (selectedSizes.length > 0) {
+        const productSizes = p.sizes ?? [];
+        if (!selectedSizes.some((s) => productSizes.includes(s))) return false;
+      }
 
       if (q) {
         const hay = `${p.title} ${p.subtitle ?? ""} ${p.categoryName} ${p.sku}`.toLowerCase();
@@ -87,7 +212,6 @@ export function HomeCatalogExplorer({
             : sorted;
         }
         if (hydrated && hasSignals) {
-          // Keep up to 4 top directly-interacted pieces right at the top, then round-robin all categories
           const topIds = getTopProductIds(4);
           const byId = new Map(sorted.map((p) => [p.id, p]));
           const pinned: ProductCardData[] = [];
@@ -100,8 +224,7 @@ export function HomeCatalogExplorer({
             }
           }
           const rest = sorted.filter((p) => !pinnedSet.has(p.id));
-          const mixedRest = interleaveProductsByCategory(rank(rest), categoryOrder);
-          return [...pinned, ...mixedRest];
+          return [...pinned, ...interleaveProductsByCategory(rank(rest), categoryOrder)];
         }
         return interleaveProductsByCategory(sorted, categoryOrder);
       }
@@ -128,8 +251,9 @@ export function HomeCatalogExplorer({
     collection,
     query,
     sort,
-    minPrice,
-    maxPrice,
+    parsedPriceFilterUsd,
+    selectedColors,
+    selectedSizes,
     inStockOnly,
     hydrated,
     hasSignals,
@@ -137,10 +261,20 @@ export function HomeCatalogExplorer({
     getTopProductIds,
   ]);
 
-  // Reset to page 1 whenever filters, search, or sort change
   useEffect(() => {
     setCurrentPage(1);
-  }, [selectedCategory, collection, query, sort, minPrice, maxPrice, inStockOnly]);
+  }, [
+    selectedCategory,
+    collection,
+    query,
+    sort,
+    activeBracket,
+    minPrice,
+    maxPrice,
+    selectedColors,
+    selectedSizes,
+    inStockOnly,
+  ]);
 
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / DESKTOP_PAGE_SIZE));
   const safePage = Math.min(Math.max(1, currentPage), totalPages);
@@ -152,33 +286,123 @@ export function HomeCatalogExplorer({
     sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  const activeFilterCount =
-    (selectedCategory !== "ALL" ? 1 : 0) +
-    (collection !== "ALL" ? 1 : 0) +
-    (query.trim() ? 1 : 0) +
-    (minPrice.trim() ? 1 : 0) +
-    (maxPrice.trim() ? 1 : 0) +
-    (inStockOnly ? 1 : 0);
+  function toggleColor(id: string) {
+    setSelectedColors((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  }
+
+  function toggleSize(size: string) {
+    setSelectedSizes((prev) =>
+      prev.includes(size) ? prev.filter((x) => x !== size) : [...prev, size]
+    );
+  }
+
+  function selectBracket(id: string) {
+    setMinPrice("");
+    setMaxPrice("");
+    setActiveBracket((prev) => (prev === id ? null : id));
+  }
 
   function resetAll() {
     setSelectedCategory("ALL");
     setCollection("ALL");
     setQuery("");
     setSort("recommended");
+    setActiveBracket(null);
     setMinPrice("");
     setMaxPrice("");
+    setSelectedColors([]);
+    setSelectedSizes([]);
     setInStockOnly(false);
     setCurrentPage(1);
   }
 
+  const activeChips: Array<{ key: string; label: string; onRemove: () => void }> = [];
+  if (selectedCategory !== "ALL") {
+    const label = categories.find((c) => c.slug === selectedCategory)?.name ?? selectedCategory;
+    activeChips.push({
+      key: "cat",
+      label,
+      onRemove: () => setSelectedCategory("ALL"),
+    });
+  }
+  if (collection !== "ALL") {
+    const colLabel: Record<CollectionFilter, string> = {
+      ALL: "",
+      NEW: "New Arrivals",
+      BESTSELLER: "Bestsellers",
+      FEATURED: "Featured Edit",
+      SALE: "Special Offers",
+    };
+    activeChips.push({
+      key: "col",
+      label: colLabel[collection],
+      onRemove: () => setCollection("ALL"),
+    });
+  }
+  if (activeBracket) {
+    const br = PRICE_BRACKETS_USD.find((b) => b.id === activeBracket);
+    if (br) {
+      activeChips.push({
+        key: "price-br",
+        label: formatBracketLabel(br.minUsd, br.maxUsd),
+        onRemove: () => setActiveBracket(null),
+      });
+    }
+  } else if (minPrice.trim() || maxPrice.trim()) {
+    const parts: string[] = [];
+    if (minPrice.trim()) parts.push(`Min ${currency} ${minPrice.trim()}`);
+    if (maxPrice.trim()) parts.push(`Max ${currency} ${maxPrice.trim()}`);
+    activeChips.push({
+      key: "price-custom",
+      label: parts.join(" · "),
+      onRemove: () => {
+        setMinPrice("");
+        setMaxPrice("");
+      },
+    });
+  }
+  for (const colId of selectedColors) {
+    const label = COLOR_FAMILY_DEFS.find((d) => d.id === colId)?.label ?? colId;
+    activeChips.push({
+      key: `color-${colId}`,
+      label: `Colour: ${label}`,
+      onRemove: () => toggleColor(colId),
+    });
+  }
+  for (const sz of selectedSizes) {
+    activeChips.push({
+      key: `size-${sz}`,
+      label: `Size: ${sz}`,
+      onRemove: () => toggleSize(sz),
+    });
+  }
+  if (inStockOnly) {
+    activeChips.push({
+      key: "stock",
+      label: "In stock only",
+      onRemove: () => setInStockOnly(false),
+    });
+  }
+  if (query.trim()) {
+    activeChips.push({
+      key: "q",
+      label: `"${query.trim()}"`,
+      onRemove: () => setQuery(""),
+    });
+  }
+
+  const activeFilterCount = activeChips.length;
+
   const sidebarContent = (
-    <div className="space-y-7 text-xs">
-      {/* Categories with exact live product counts */}
+    <div className="space-y-6 text-xs">
+      {/* Categories */}
       <div>
-        <h3 className="mb-3 text-[10px] font-medium uppercase tracking-[0.22em] text-[#8e6e3f]">
+        <h3 className="mb-2.5 text-[10px] font-medium uppercase tracking-[0.22em] text-[#8e6e3f]">
           Categories
         </h3>
-        <ul className="space-y-1">
+        <ul className="space-y-0.5">
           <li>
             <button
               type="button"
@@ -197,7 +421,7 @@ export function HomeCatalogExplorer({
             </button>
           </li>
           {categories.map((cat) => {
-            const count = counts.byCat.get(cat.slug) ?? cat.count;
+            const count = facets.byCat.get(cat.slug) ?? cat.count;
             const active = selectedCategory === cat.slug;
             return (
               <li key={cat.id}>
@@ -222,18 +446,108 @@ export function HomeCatalogExplorer({
         </ul>
       </div>
 
-      {/* Optional User-Controlled Section Filter */}
-      <div className="border-t border-[#e5ded3] pt-6">
-        <h3 className="mb-3 text-[10px] font-medium uppercase tracking-[0.22em] text-[#8e6e3f]">
+      {/* Price Range (currency-aware brackets + slider + min/max inputs) */}
+      <div className="border-t border-[#e5ded3] pt-5">
+        <div className="mb-2.5 flex items-center justify-between">
+          <h3 className="text-[10px] font-medium uppercase tracking-[0.22em] text-[#8e6e3f]">
+            Price ({currency})
+          </h3>
+          {(activeBracket || minPrice || maxPrice) && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveBracket(null);
+                setMinPrice("");
+                setMaxPrice("");
+              }}
+              className="text-[10px] uppercase tracking-[0.12em] text-[#a83823] hover:underline"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+
+        <div className="space-y-1">
+          {PRICE_BRACKETS_USD.map((br) => {
+            const count = facets.byBracket.get(br.id) ?? 0;
+            if (count === 0) return null;
+            const active = activeBracket === br.id;
+            return (
+              <button
+                key={br.id}
+                type="button"
+                onClick={() => selectBracket(br.id)}
+                className={`flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left transition ${
+                  active
+                    ? "bg-[#161311] text-[#fbf9f6]"
+                    : "text-[#4f4740] hover:bg-[#faf7f2] hover:text-[#161311]"
+                }`}
+              >
+                <span className="tabular-nums">{formatBracketLabel(br.minUsd, br.maxUsd)}</span>
+                <span className={`tabular-nums text-[10px] ${active ? "text-[#d6cec2]" : "text-[#786f66]"}`}>
+                  ({count})
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-3 space-y-2">
+          <input
+            type="range"
+            min={0}
+            max={sliderMaxDisplay}
+            step={Math.max(1, Math.round(sliderMaxDisplay / 40))}
+            value={sliderCurrentDisplay}
+            onChange={(e) => {
+              setActiveBracket(null);
+              setMaxPrice(e.target.value);
+            }}
+            aria-label="Maximum price slider"
+            className="w-full accent-[#a83823]"
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="number"
+              min={0}
+              value={minPrice}
+              onChange={(e) => {
+                setActiveBracket(null);
+                setMinPrice(e.target.value);
+              }}
+              placeholder={`Min (${currency})`}
+              aria-label="Minimum price"
+              className="w-full border border-[#d6cec2] bg-white px-2.5 py-1.5 text-xs focus:border-[#161311] focus:outline-none"
+            />
+            <input
+              type="number"
+              min={0}
+              value={maxPrice}
+              onChange={(e) => {
+                setActiveBracket(null);
+                setMaxPrice(e.target.value);
+              }}
+              placeholder={`Max (${currency})`}
+              aria-label="Maximum price"
+              className="w-full border border-[#d6cec2] bg-white px-2.5 py-1.5 text-xs focus:border-[#161311] focus:outline-none"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Curated View & Sale */}
+      <div className="border-t border-[#e5ded3] pt-5">
+        <h3 className="mb-2.5 text-[10px] font-medium uppercase tracking-[0.22em] text-[#8e6e3f]">
           Curated View
         </h3>
         <ul className="space-y-1">
           {(
             [
               { id: "ALL", label: "Everything", count: products.length },
-              { id: "NEW", label: "New Arrivals", count: counts.newCount },
-              { id: "BESTSELLER", label: "Bestsellers", count: counts.bestCount },
-              { id: "FEATURED", label: "Featured Edit", count: counts.featuredCount },
+              { id: "NEW", label: "New Arrivals", count: facets.newCount },
+              { id: "BESTSELLER", label: "Bestsellers", count: facets.bestCount },
+              { id: "FEATURED", label: "Featured Edit", count: facets.featuredCount },
+              { id: "SALE", label: "Special Offers", count: facets.saleCount },
             ] as const
           ).map((opt) => (
             <li key={opt.id}>
@@ -243,7 +557,7 @@ export function HomeCatalogExplorer({
                   setCollection(opt.id);
                   setMobileFilterOpen(false);
                 }}
-                className={`flex w-full items-center justify-between px-3 py-2 text-left transition ${
+                className={`flex w-full items-center justify-between px-3 py-1.5 text-left transition ${
                   collection === opt.id
                     ? "bg-[#161311] text-[#fbf9f6]"
                     : "text-[#4f4740] hover:bg-[#faf7f2] hover:text-[#161311]"
@@ -263,36 +577,72 @@ export function HomeCatalogExplorer({
         </ul>
       </div>
 
-      {/* Price Range */}
-      <div className="border-t border-[#e5ded3] pt-6">
-        <h3 className="mb-3 text-[10px] font-medium uppercase tracking-[0.22em] text-[#8e6e3f]">
-          Price Range (USD)
-        </h3>
-        <div className="grid grid-cols-2 gap-2.5">
-          <input
-            type="number"
-            min={0}
-            value={minPrice}
-            onChange={(e) => setMinPrice(e.target.value)}
-            placeholder="Min $"
-            aria-label="Minimum price"
-            className="w-full border border-[#d6cec2] bg-white px-2.5 py-2 text-xs focus:border-[#161311] focus:outline-none"
-          />
-          <input
-            type="number"
-            min={0}
-            value={maxPrice}
-            onChange={(e) => setMaxPrice(e.target.value)}
-            placeholder="Max $"
-            aria-label="Maximum price"
-            className="w-full border border-[#d6cec2] bg-white px-2.5 py-2 text-xs focus:border-[#161311] focus:outline-none"
-          />
+      {/* Colour Family Swatches */}
+      {facets.availableColors.length > 0 && (
+        <div className="border-t border-[#e5ded3] pt-5">
+          <h3 className="mb-2.5 text-[10px] font-medium uppercase tracking-[0.22em] text-[#8e6e3f]">
+            Colour
+          </h3>
+          <div className="flex flex-wrap gap-1.5">
+            {facets.availableColors.map((col) => {
+              const active = selectedColors.includes(col.id);
+              return (
+                <button
+                  key={col.id}
+                  type="button"
+                  onClick={() => toggleColor(col.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition ${
+                    active
+                      ? "border-[#161311] bg-[#161311] text-[#fbf9f6]"
+                      : "border-[#d6cec2] bg-white text-[#3f3833] hover:border-[#161311]"
+                  }`}
+                >
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-full border border-[#b5aa9a]"
+                    style={{ backgroundColor: col.hex }}
+                  />
+                  <span>{col.label}</span>
+                  <span className={`tabular-nums text-[9px] ${active ? "text-[#d6cec2]" : "text-[#786f66]"}`}>
+                    {col.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* Size & Length Chips */}
+      {facets.availableSizes.length > 0 && (
+        <div className="border-t border-[#e5ded3] pt-5">
+          <h3 className="mb-2.5 text-[10px] font-medium uppercase tracking-[0.22em] text-[#8e6e3f]">
+            Size &amp; Length
+          </h3>
+          <div className="flex flex-wrap gap-1.5">
+            {facets.availableSizes.slice(0, 18).map((item) => {
+              const active = selectedSizes.includes(item.size);
+              return (
+                <button
+                  key={item.size}
+                  type="button"
+                  onClick={() => toggleSize(item.size)}
+                  className={`min-w-[38px] rounded border px-2 py-1 text-[11px] transition ${
+                    active
+                      ? "border-[#161311] bg-[#161311] text-[#fbf9f6]"
+                      : "border-[#d6cec2] bg-white text-[#3f3833] hover:border-[#161311]"
+                  }`}
+                >
+                  {item.size}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Availability */}
-      <div className="border-t border-[#e5ded3] pt-6">
-        <h3 className="mb-3 text-[10px] font-medium uppercase tracking-[0.22em] text-[#8e6e3f]">
+      <div className="border-t border-[#e5ded3] pt-5">
+        <h3 className="mb-2.5 text-[10px] font-medium uppercase tracking-[0.22em] text-[#8e6e3f]">
           Availability
         </h3>
         <label className="flex cursor-pointer items-center justify-between text-[#3f3833]">
@@ -305,7 +655,7 @@ export function HomeCatalogExplorer({
             />
             In stock only
           </span>
-          <span className="tabular-nums text-[11px] text-[#786f66]">({counts.inStockCount})</span>
+          <span className="tabular-nums text-[11px] text-[#786f66]">({facets.inStockCount})</span>
         </label>
       </div>
 
@@ -344,7 +694,7 @@ export function HomeCatalogExplorer({
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-light text-[#635a52]">
             <span className="lg:hidden">
               Showing {filteredProducts.length} of {products.length}{" "}
-              {products.length === 1 ? "piece" : "pieces"} — filter by category, collection, or price.
+              {products.length === 1 ? "piece" : "pieces"} — filter by category, price, colour, or size.
             </span>
             <span className="hidden lg:inline">
               {filteredProducts.length === 0
@@ -352,7 +702,7 @@ export function HomeCatalogExplorer({
                 : `Showing ${startIdx + 1}–${Math.min(endIdx, filteredProducts.length)} of ${filteredProducts.length} ${filteredProducts.length === 1 ? "piece" : "pieces"}`}
               {hydrated && hasSignals && sort === "recommended"
                 ? " · tailored to your browsing."
-                : " — filter by category, collection, or price."}
+                : " — filter by category, price, colour, or size."}
             </span>
             {hydrated && hasSignals && sort === "recommended" && (
               <button
@@ -418,7 +768,7 @@ export function HomeCatalogExplorer({
         </div>
       </div>
 
-      {/* Quick Category Pills on Mobile (with counts) */}
+      {/* Quick Category Pills on Mobile */}
       <div className="mt-4 flex gap-2 overflow-x-auto pb-2 lg:hidden">
         <button
           type="button"
@@ -432,7 +782,7 @@ export function HomeCatalogExplorer({
           All ({products.length})
         </button>
         {categories.map((cat) => {
-          const count = counts.byCat.get(cat.slug) ?? cat.count;
+          const count = facets.byCat.get(cat.slug) ?? cat.count;
           const active = selectedCategory === cat.slug;
           return (
             <button
@@ -452,23 +802,46 @@ export function HomeCatalogExplorer({
       </div>
 
       {/* Main Side-Filter + Full Product Grid Layout */}
-      <div className="mt-8 grid gap-8 lg:grid-cols-[250px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)]">
+      <div className="mt-8 grid gap-8 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[270px_minmax(0,1fr)]">
         {/* Desktop Sticky Sidebar */}
         <aside className="hidden lg:block">
-          <div className="sticky top-24 border border-[#e5ded3] bg-[#fbf9f6] p-5">
+          <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto border border-[#e5ded3] bg-[#fbf9f6] p-5">
             {sidebarContent}
           </div>
         </aside>
 
-        {/* Product Grid */}
+        {/* Active Chips + Product Grid */}
         <div className="min-w-0">
+          {activeChips.length > 0 && (
+            <div className="mb-5 flex flex-wrap items-center gap-2">
+              {activeChips.map((chip) => (
+                <button
+                  key={chip.key}
+                  type="button"
+                  onClick={chip.onRemove}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#d6cec2] bg-white px-3 py-1 text-[11px] text-[#161311] transition hover:border-[#a83823] hover:text-[#a83823]"
+                >
+                  <span>{chip.label}</span>
+                  <X className="h-3 w-3" strokeWidth={1.6} />
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={resetAll}
+                className="ml-1 text-[10px] font-medium uppercase tracking-[0.16em] text-[#a83823] underline underline-offset-2 hover:text-[#161311]"
+              >
+                Clear all
+              </button>
+            </div>
+          )}
+
           {filteredProducts.length === 0 ? (
             <div className="border border-[#e5ded3] bg-[#fbf9f6] px-6 py-20 text-center">
               <p className="font-serif text-3xl font-normal text-[#161311]">
                 No pieces matched your filters
               </p>
               <p className="mt-2 text-xs font-light text-[#635a52]">
-                Try removing a filter, widening your price range, or searching a different keyword.
+                Try removing a filter, widening your price range, or choosing another colour or size.
               </p>
               <button
                 type="button"
@@ -491,7 +864,6 @@ export function HomeCatalogExplorer({
                 })}
               </div>
 
-              {/* Desktop-only pagination: 20 products per page; mobile & tablet show all items */}
               <DesktopPagination
                 currentPage={safePage}
                 totalItems={filteredProducts.length}

@@ -28,6 +28,8 @@ export interface ProductCardData {
   secondaryImage: string;
   colorImages?: Record<string, string>;
   colors: Array<{ name: string; hex: string }>;
+  colorFamilies?: string[];
+  sizes?: string[];
   inStock: boolean;
 }
 

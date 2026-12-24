@@ -6,6 +6,7 @@ import {
   sanitizeCustomerSpecs,
   sanitizeCustomerSubtitle,
 } from "./customer-copy";
+import { classifyColorFamily, normalizeSizeToken, sortSizeTokens } from "./filter-utils";
 
 export async function getStorefrontCategories() {
   await ensureCoreCategories();
@@ -112,6 +113,8 @@ type ProductCardSource = {
     price: { toString(): string };
     color: string | null;
     colorHex: string | null;
+    size?: string | null;
+    length?: string | null;
     availabilityStatus: string;
   }>;
   reviews: Array<{ rating: number }>;
@@ -157,6 +160,22 @@ export function mapProductToCard(p: ProductCardSource) {
           .map((v) => [v.color!, { name: v.color!, hex: resolveColorHex(v.color, v.colorHex) }])
       ).values()
     ).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })),
+    colorFamilies: Array.from(
+      new Set(
+        p.variants
+          .map((v) => classifyColorFamily(v.color))
+          .filter((fam): fam is string => Boolean(fam))
+      )
+    ),
+    sizes: sortSizeTokens(
+      Array.from(
+        new Set(
+          p.variants
+            .flatMap((v) => [normalizeSizeToken(v.size), normalizeSizeToken(v.length)])
+            .filter((tok): tok is string => Boolean(tok))
+        )
+      )
+    ),
     inStock: p.variants.some((v) => v.availabilityStatus !== "OUT_OF_STOCK"),
     reviewCount: p.reviews.length,
     avgRating: Number(avgRating.toFixed(1)),

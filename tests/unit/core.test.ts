@@ -59,6 +59,12 @@ import {
 } from "../../apps/web/src/lib/geo-currency";
 import { interleaveProductsByCategory } from "../../apps/web/src/lib/catalog-mix";
 import { parseConsent } from "../../apps/web/src/lib/consent-store";
+import {
+  classifyColorFamily,
+  matchesPriceRange,
+  normalizeSizeToken,
+  sortSizeTokens,
+} from "../../apps/web/src/lib/filter-utils";
 
 describe("Decimal-safe money math", () => {
   it("avoids IEEE-754 floating-point drift (0.10 + 0.20 = 0.30)", () => {
@@ -667,5 +673,37 @@ describe("Cookie & Privacy Consent Parser", () => {
       personalization: false,
       updatedAt: "2026-12-25T00:00:00.000Z",
     });
+  });
+});
+
+describe("Catalog Multi-Facet Filter Utilities", () => {
+  it("classifies noisy supplier colour names into clean fashion families", () => {
+    expect(classifyColorFamily("TZ13-red")).toBe("red");
+    expect(classifyColorFamily("18K Gold Plated")).toBe("gold");
+    expect(classifyColorFamily("Natural Black 1B")).toBe("black");
+    expect(classifyColorFamily("Honey Blonde 613")).toBe("blonde");
+    expect(classifyColorFamily("Mystery Code 99")).toBeNull();
+  });
+
+  it("normalizes and sorts garment sizes and hair lengths cleanly", () => {
+    expect(normalizeSizeToken("xxl")).toBe("2XL");
+    expect(normalizeSizeToken("Free Size")).toBe("One Size");
+    expect(normalizeSizeToken("20 inches")).toBe('20"');
+    expect(sortSizeTokens(['24"', "L", '16"', "XS", "2XL", "S"])).toEqual([
+      "XS",
+      "S",
+      "L",
+      "2XL",
+      '16"',
+      '24"',
+    ]);
+  });
+
+  it("matches USD price ranges with open lower and upper bounds", () => {
+    expect(matchesPriceRange(19.99, null, 25)).toBe(true);
+    expect(matchesPriceRange(25.01, null, 25)).toBe(false);
+    expect(matchesPriceRange(75, 50, 100)).toBe(true);
+    expect(matchesPriceRange(140, 100, null)).toBe(true);
+    expect(matchesPriceRange(99, 100, null)).toBe(false);
   });
 });
