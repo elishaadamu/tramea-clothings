@@ -59,7 +59,7 @@ function ResetPasswordForm() {
 
         {done ? (
           <div className="mt-5 space-y-4">
-            <div className="bg-[#e5ece7] p-4 text-xs leading-relaxed text-[#2f5d46]">
+            <div className="bg-[#efeae1] p-4 text-xs leading-relaxed text-[#2b241d]">
               Your password has been updated. You can now sign in with your new password.
             </div>
             <Link

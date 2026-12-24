@@ -109,7 +109,7 @@ function VerifyEmailForm() {
 
         {verified ? (
           <div className="mt-6 space-y-4 text-center">
-            <CheckCircle2 className="mx-auto h-10 w-10 text-[#2f5d46]" />
+            <CheckCircle2 className="mx-auto h-10 w-10 text-[#2b241d]" />
             <h1 className="font-serif text-3xl font-medium">Email verified</h1>
             <p className="text-xs text-[#635a52]">
               Your account is confirmed. Redirecting to your dashboard...
@@ -138,7 +138,7 @@ function VerifyEmailForm() {
               <div
                 className={`mt-4 border px-3.5 py-2.5 text-xs ${
                   msg.kind === "ok"
-                    ? "border-[#2f5d46] bg-[#e5ece7] text-[#2f5d46]"
+                    ? "border-[#2b241d] bg-[#efeae1] text-[#2b241d]"
                     : "border-[#8b1e24] bg-[#f3e3e4] text-[#8b1e24]"
                 }`}
               >

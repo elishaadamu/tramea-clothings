@@ -103,7 +103,7 @@ export default function AdminPricingPage() {
       {tiers.length > 0 && (
         <div className="border border-[#161311] bg-white p-6 space-y-3">
           <div>
-            <span className="bg-[#e5ece7] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#2f5d46]">
+            <span className="bg-[#efeae1] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#2b241d]">
               ACTIVE IN IMPORTER
             </span>
             <h2 className="mt-2 text-xs font-semibold uppercase tracking-[0.14em]">
@@ -199,7 +199,7 @@ export default function AdminPricingPage() {
               <div className="flex justify-between border-t border-[#b5aa9a] pt-2 text-sm font-bold">
                 <span>Selling Price</span><span className="font-mono">{formatMoney(sim.roundedSellingPrice, "USD")}</span>
               </div>
-              <div className="flex justify-between text-sm font-bold text-[#2f5d46]">
+              <div className="flex justify-between text-sm font-bold text-[#2b241d]">
                 <span>Est. Gross Profit ({sim.marginPercent}%)</span><span className="font-mono">{formatMoney(sim.estimatedGrossProfit, "USD")}</span>
               </div>
               {sim.tierLabel && <p className="text-[10px] font-mono text-[#6e542e]">Band: {sim.tierLabel}</p>}

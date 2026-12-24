@@ -59,7 +59,7 @@ export function NewsletterForm({ dark = false }: { dark?: boolean }) {
         </button>
       </div>
       {status.kind === "ok" && (
-        <p className={`mt-2 text-xs ${dark ? "text-[#b6d4c4]" : "text-[#2f5d46]"}`}>{status.msg}</p>
+        <p className={`mt-2 text-xs ${dark ? "text-[#d6c4a4]" : "text-[#2b241d]"}`}>{status.msg}</p>
       )}
       {status.kind === "err" && (
         <p className={`mt-2 text-xs ${dark ? "text-[#e9a3a6]" : "text-[#8b1e24]"}`}>{status.msg}</p>

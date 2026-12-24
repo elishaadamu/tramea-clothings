@@ -503,7 +503,7 @@ export default function CheckoutPage() {
                 <>
                   <div className="flex justify-between"><span className="font-light text-[#635a52]">Subtotal</span>{renderAmt(cart.subtotal)}</div>
                   {Number(discountAmt) > 0 && (
-                    <div className="flex justify-between text-[#2f5d46]"><span>Discount ({appliedCoupon?.code})</span>{renderAmt(discountAmt, "-")}</div>
+                    <div className="flex justify-between text-[#2b241d]"><span>Discount ({appliedCoupon?.code})</span>{renderAmt(discountAmt, "-")}</div>
                   )}
                   <div className="flex justify-between"><span className="font-light text-[#635a52]">Shipping</span>{renderAmt(shippingAmt)}</div>
                   <div className="flex justify-between">

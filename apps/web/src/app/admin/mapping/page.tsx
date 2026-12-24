@@ -51,7 +51,7 @@ export default async function AdminMappingPage() {
                 <td className="px-4 py-3 font-mono text-[11px]">{m.supplierVariant.sku}</td>
                 <td className="px-4 py-3 font-mono">${m.supplierVariant.costPrice.toString()} + ${m.supplierVariant.shippingCost.toString()}</td>
                 <td className="px-4 py-3">
-                  <span className="bg-[#e5ece7] px-2 py-0.5 text-[10px] font-semibold text-[#2f5d46]">
+                  <span className="bg-[#efeae1] px-2 py-0.5 text-[10px] font-semibold text-[#2b241d]">
                     {m.mappingStatus} {m.isPrimary ? "· PRIMARY" : ""}
                   </span>
                 </td>

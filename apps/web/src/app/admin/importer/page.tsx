@@ -696,7 +696,7 @@ export default function AdminImporterPage() {
   return (
     <div className="space-y-8">
       <div>
-        <span className="bg-[#e5ece7] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#2f5d46]">
+        <span className="bg-[#efeae1] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#2b241d]">
           READ-ONLY LIVE ALIEXPRESS-DROPSHIP &amp; DEMO MOCK SUPPORTED
         </span>
         <h1 className="mt-2 text-2xl font-bold tracking-tight">Miterline Product Importer</h1>
@@ -717,7 +717,7 @@ export default function AdminImporterPage() {
         <div
           className={`flex flex-wrap items-center justify-between gap-3 border px-4 py-3 text-xs ${
             msg.kind === "ok"
-              ? "border-[#2f5d46] bg-[#e5ece7] text-[#2f5d46]"
+              ? "border-[#2b241d] bg-[#efeae1] text-[#2b241d]"
               : "border-[#8b1e24] bg-[#f3e3e4] text-[#8b1e24]"
           }`}
         >
@@ -948,7 +948,7 @@ export default function AdminImporterPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#d6cec2] pb-2">
               <p className="font-semibold uppercase tracking-[0.1em]">
                 Batch Import Progress ·{" "}
-                <span className="font-mono text-[#2f5d46]">
+                <span className="font-mono text-[#2b241d]">
                   {bulkItems.filter((i) => i.status === "IMPORTED").length} imported
                 </span>
                 {bulkItems.some((i) => i.status === "SKIPPED") && (
@@ -967,7 +967,7 @@ export default function AdminImporterPage() {
                   </span>
                 )}
                 {bulkItems.some((i) => i.aiStatus === "DONE") && (
-                  <span className="ml-2 font-mono text-[#2f5d46]">
+                  <span className="ml-2 font-mono text-[#2b241d]">
                     {bulkItems.filter((i) => i.aiStatus === "DONE").length} AI descriptions ready
                   </span>
                 )}
@@ -990,7 +990,7 @@ export default function AdminImporterPage() {
                     <span
                       className={`px-1.5 py-0.5 uppercase ${
                         row.status === "IMPORTED"
-                          ? "bg-[#e5ece7] text-[#2f5d46]"
+                          ? "bg-[#efeae1] text-[#2b241d]"
                           : row.status === "IMPORTING"
                           ? "bg-[#161311] text-white"
                           : row.status === "SKIPPED"
@@ -1008,7 +1008,7 @@ export default function AdminImporterPage() {
                       </span>
                     )}
                     {row.aiStatus === "DONE" && (
-                      <span className="bg-[#e5ece7] px-1.5 py-0.5 uppercase text-[#2f5d46]">
+                      <span className="bg-[#efeae1] px-1.5 py-0.5 uppercase text-[#2b241d]">
                         AI Copy Ready
                       </span>
                     )}
@@ -1179,7 +1179,7 @@ export default function AdminImporterPage() {
                 <div
                   className={`mb-5 flex flex-wrap items-center justify-between gap-2 border px-4 py-3 text-xs ${
                     modalMsg.kind === "ok"
-                      ? "border-[#2f5d46] bg-[#e5ece7] text-[#2f5d46]"
+                      ? "border-[#2b241d] bg-[#efeae1] text-[#2b241d]"
                       : "border-[#8b1e24] bg-[#f3e3e4] text-[#8b1e24]"
                   }`}
                 >
@@ -1447,7 +1447,7 @@ export default function AdminImporterPage() {
                                     className="w-24 border border-[#b5aa9a] bg-[#f7f4ef] px-2 py-1 font-mono text-xs font-semibold"
                                   />
                                 </td>
-                                <td className="p-2 text-[#2f5d46] whitespace-nowrap">
+                                <td className="p-2 text-[#2b241d] whitespace-nowrap">
                                   ${Number.isFinite(estProfit) ? estProfit.toFixed(2) : "0.00"} ({margin}%)
                                 </td>
                               </tr>

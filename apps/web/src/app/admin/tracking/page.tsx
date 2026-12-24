@@ -90,7 +90,7 @@ export default function AdminTrackingPage() {
           className={`border px-4 py-2.5 text-xs ${
             msg.kind === "err"
               ? "border-[#8b1e24] bg-[#f3e3e4] text-[#8b1e24]"
-              : "border-[#2f5d46] bg-[#e5ece7] text-[#2f5d46]"
+              : "border-[#2b241d] bg-[#efeae1] text-[#2b241d]"
           }`}
         >
           {msg.text}
@@ -162,7 +162,7 @@ export default function AdminTrackingPage() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <span className="bg-[#ede8df] px-2 py-0.5 font-mono text-[10px]">ORD: {s.order.orderNumber}</span>
-                  <span className="bg-[#e5ece7] px-2 py-0.5 text-[10px] font-semibold text-[#2f5d46]">{s.status}</span>
+                  <span className="bg-[#efeae1] px-2 py-0.5 text-[10px] font-semibold text-[#2b241d]">{s.status}</span>
                   <button
                     type="button"
                     onClick={() => {

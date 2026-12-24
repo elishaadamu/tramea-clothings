@@ -107,7 +107,7 @@ export default async function AdminOverviewPage() {
                 : k.tone === "warn"
                 ? "border-[#7c4f0b] bg-[#f5ebdc] text-[#7c4f0b]"
                 : k.tone === "moss"
-                ? "border-[#2f5d46] bg-[#e5ece7] text-[#2f5d46]"
+                ? "border-[#2b241d] bg-[#efeae1] text-[#2b241d]"
                 : "border-[#d6cec2] bg-white text-[#161311]"
             }`}
           >
@@ -184,7 +184,7 @@ export default async function AdminOverviewPage() {
           <div className="border border-[#d6cec2] bg-white p-5">
             <div className="flex items-center justify-between border-b border-[#d6cec2] pb-3">
               <h2 className="text-xs font-semibold uppercase tracking-[0.14em]">Sync Health</h2>
-              <span className={`font-mono text-[10px] font-semibold ${failedJobs > 0 ? "text-[#8b1e24]" : "text-[#2f5d46]"}`}>
+              <span className={`font-mono text-[10px] font-semibold ${failedJobs > 0 ? "text-[#8b1e24]" : "text-[#2b241d]"}`}>
                 {failedJobs} FAILED
               </span>
             </div>
@@ -192,7 +192,7 @@ export default async function AdminOverviewPage() {
               {recentJobs.map((j) => (
                 <li key={j.id} className="flex items-center justify-between font-mono">
                   <span className="text-[#3f3833]">{j.queueName}</span>
-                  <span className={`px-2 py-0.5 text-[10px] font-semibold ${j.status === "FAILED" ? "bg-[#f3e3e4] text-[#8b1e24]" : "bg-[#e5ece7] text-[#2f5d46]"}`}>
+                  <span className={`px-2 py-0.5 text-[10px] font-semibold ${j.status === "FAILED" ? "bg-[#f3e3e4] text-[#8b1e24]" : "bg-[#efeae1] text-[#2b241d]"}`}>
                     {j.status}
                   </span>
                 </li>

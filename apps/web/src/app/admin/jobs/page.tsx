@@ -40,7 +40,7 @@ export default async function AdminJobsPage() {
                 <td className="px-4 py-3 font-mono font-semibold">{j.queueName}</td>
                 <td className="px-4 py-3 font-mono text-[10px]">{j.executionMode}</td>
                 <td className="px-4 py-3">
-                  <span className={`px-2 py-0.5 text-[10px] font-semibold ${j.status === "FAILED" ? "bg-[#f3e3e4] text-[#8b1e24]" : j.status === "COMPLETED" ? "bg-[#e5ece7] text-[#2f5d46]" : "bg-[#f5ebdc] text-[#7c4f0b]"}`}>
+                  <span className={`px-2 py-0.5 text-[10px] font-semibold ${j.status === "FAILED" ? "bg-[#f3e3e4] text-[#8b1e24]" : j.status === "COMPLETED" ? "bg-[#efeae1] text-[#2b241d]" : "bg-[#f5ebdc] text-[#7c4f0b]"}`}>
                     {j.status}
                   </span>
                 </td>

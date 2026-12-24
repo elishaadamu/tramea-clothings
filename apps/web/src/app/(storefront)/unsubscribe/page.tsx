@@ -89,7 +89,7 @@ export default function UnsubscribePage() {
           <p
             className={`mt-4 border px-3.5 py-2.5 text-xs ${
               msg.kind === "ok"
-                ? "border-[#2f5d46] bg-[#e5ece7] text-[#2f5d46]"
+                ? "border-[#2b241d] bg-[#efeae1] text-[#2b241d]"
                 : "border-[#8b1e24] bg-[#f3e3e4] text-[#8b1e24]"
             }`}
           >

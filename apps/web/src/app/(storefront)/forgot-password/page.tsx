@@ -43,7 +43,7 @@ export default function ForgotPasswordPage() {
         <h1 className="mt-5 font-serif text-3xl font-medium">Reset password</h1>
 
         {sent ? (
-          <div className="mt-5 space-y-3 bg-[#e5ece7] p-4 text-xs leading-relaxed text-[#2f5d46]">
+          <div className="mt-5 space-y-3 bg-[#efeae1] p-4 text-xs leading-relaxed text-[#2b241d]">
             <p>
               If <span className="font-mono font-semibold">{email}</span> matches a TRAMÉA account, we have issued a password reset link expiring in 60 minutes.
             </p>

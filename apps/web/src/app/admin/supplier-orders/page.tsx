@@ -68,7 +68,7 @@ export default function AdminSupplierOrdersPage() {
       </div>
 
       {msg && (
-        <div className={`border px-4 py-3 text-xs ${msg.kind === "ok" ? "border-[#2f5d46] bg-[#e5ece7] text-[#2f5d46]" : "border-[#8b1e24] bg-[#f3e3e4] text-[#8b1e24]"}`}>
+        <div className={`border px-4 py-3 text-xs ${msg.kind === "ok" ? "border-[#2b241d] bg-[#efeae1] text-[#2b241d]" : "border-[#8b1e24] bg-[#f3e3e4] text-[#8b1e24]"}`}>
           {msg.text}
         </div>
       )}
@@ -100,7 +100,7 @@ export default function AdminSupplierOrdersPage() {
                 </td>
                 <td className="px-4 py-3 font-mono text-[11px]">{so.externalOrderId ?? "—"}</td>
                 <td className="px-4 py-3">
-                  <span className={`px-2 py-0.5 text-[10px] font-semibold uppercase ${so.status === "FAILED" ? "bg-[#f3e3e4] text-[#8b1e24]" : so.status === "DELIVERED" || so.status === "SUBMITTED" || so.status === "SHIPPED" ? "bg-[#e5ece7] text-[#2f5d46]" : "bg-[#f5ebdc] text-[#7c4f0b]"}`}>
+                  <span className={`px-2 py-0.5 text-[10px] font-semibold uppercase ${so.status === "FAILED" ? "bg-[#f3e3e4] text-[#8b1e24]" : so.status === "DELIVERED" || so.status === "SUBMITTED" || so.status === "SHIPPED" ? "bg-[#efeae1] text-[#2b241d]" : "bg-[#f5ebdc] text-[#7c4f0b]"}`}>
                     {so.status}
                   </span>
                 </td>
@@ -124,7 +124,7 @@ export default function AdminSupplierOrdersPage() {
                           type="button"
                           disabled={busyId === so.id}
                           onClick={() => void act(so.id, "SUBMIT", false)}
-                          className="bg-[#2f5d46] px-2.5 py-1 text-[10px] font-semibold uppercase text-white"
+                          className="bg-[#2b241d] px-2.5 py-1 text-[10px] font-semibold uppercase text-white"
                         >
                           Submit (Mock)
                         </button>

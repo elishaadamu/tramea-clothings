@@ -485,7 +485,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
                   Low stock — {activeVariant.stock} remaining
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 bg-[#e5ece7] px-3 py-1 font-medium text-[#2f5d46]">
+                <span className="inline-flex items-center gap-1.5 bg-[#efeae1] px-3 py-1 font-medium text-[#2b241d]">
                   <Check className="h-3.5 w-3.5" /> In Stock &amp; Ready to Prepare
                 </span>
               )
@@ -606,7 +606,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
                         ))}
                       </div>
                       {r.verifiedPurchase && (
-                        <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#2f5d46]">
+                        <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#2b241d]">
                           Verified Purchase
                         </span>
                       )}
@@ -622,7 +622,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
 
           {eligibility === "ELIGIBLE" ? (
             <form onSubmit={submitReview} className="h-fit border border-[#d6cec2] bg-[#ede8df] p-7 lg:col-span-5">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#2f5d46]">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#2b241d]">
                 Verified Buyer
               </p>
               <h3 className="mt-1 font-serif text-2xl font-medium">Rate &amp; Review This Piece</h3>

@@ -10,6 +10,8 @@ import { ProductCard } from "@/components/product-card";
 import { NewsletterForm } from "@/components/newsletter-form";
 import { Price } from "@/components/currency-provider";
 import { EditorialMarquee } from "@/components/editorial-marquee";
+import { PromoBannerCodes, type PublicPromoCode } from "@/components/promo-banner-codes";
+import { db } from "@tramea/database";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +54,7 @@ function CategoryFallback({ label }: { label: string }) {
 }
 
 export default async function HomePage() {
-  const [categories, newArrivals, bestsellers, hairCollection, featured, recentLookbook, reviews] =
+  const [categories, newArrivals, bestsellers, hairCollection, featured, recentLookbook, reviews, rawCoupons] =
     await Promise.all([
       getStorefrontCategories(),
       queryStorefrontProducts({ isNewArrival: true, pageSize: 4 }),
@@ -61,7 +63,28 @@ export default async function HomePage() {
       queryStorefrontProducts({ isFeatured: true, pageSize: 3 }),
       queryStorefrontProducts({ sort: "newest", pageSize: 6 }),
       getApprovedStorefrontReviews(3),
+      db.coupon.findMany({
+        where: {
+          isActive: true,
+          OR: [{ startsAt: null }, { startsAt: { lte: new Date() } }],
+          AND: [{ OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }],
+        },
+        orderBy: { updatedAt: "desc" },
+        take: 4,
+      }),
     ]);
+
+  const activePromos: PublicPromoCode[] = rawCoupons
+    .filter((c) => c.usageLimit === null || c.usedCount < c.usageLimit)
+    .slice(0, 3)
+    .map((c) => ({
+      code: c.code,
+      description: c.description,
+      discountType: c.discountType,
+      discountValue: c.discountValue.toString(),
+      minOrderAmount: c.minOrderAmount.toString(),
+      expiresAt: c.expiresAt ? c.expiresAt.toISOString() : null,
+    }));
 
   const heroProduct =
     featured.items[0] ?? newArrivals.items[0] ?? recentLookbook.items[0] ?? null;
@@ -445,30 +468,39 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* 6. PRIVATE PRIVILEGE BANNER */}
+      {/* 6. PRIVATE PRIVILEGE BANNER (driven by live admin discount codes) */}
       <section className="bg-[#181412] text-[#f7f4ef]">
         <div className="mx-auto flex max-w-[1400px] flex-col items-start justify-between gap-8 px-6 py-20 lg:flex-row lg:items-center lg:px-10">
           <div className="max-w-xl">
             <p className="text-[10px] font-normal uppercase tracking-[0.26em] text-[#b89a6a]">
-              Private Privilege
+              {activePromos.length > 0 ? "Private Privilege" : "New Season Atelier"}
             </p>
             <h2 className="mt-3 font-serif text-4xl font-normal sm:text-5xl">
-              Ten percent off your first order.
+              {activePromos.length > 0
+                ? activePromos[0]!.discountType === "PERCENTAGE"
+                  ? `${Number(activePromos[0]!.discountValue)}% off your next order.`
+                  : `$${Number(activePromos[0]!.discountValue).toFixed(0)} off your next order.`
+                : "Effortless pieces curated for every room."}
             </h2>
-            <p className="mt-4 text-sm font-light leading-relaxed text-[#d6cec2]">
-              Apply code{" "}
-              <span className="border border-[#8e6e3f] px-2.5 py-0.5 font-mono text-xs text-[#f7f4ef]">
-                ATELIER10
-              </span>{" "}
-              on orders above $100 at checkout, or{" "}
-              <span className="font-mono text-xs text-[#f7f4ef]">HAIR15</span> on virgin hair extensions above $180.
-            </p>
+            {activePromos.length > 0 ? (
+              <>
+                <p className="mt-4 text-sm font-light leading-relaxed text-[#d6cec2]">
+                  {activePromos[0]!.description ||
+                    "Click any code below to copy and apply it at checkout."}
+                </p>
+                <PromoBannerCodes promos={activePromos} />
+              </>
+            ) : (
+              <p className="mt-4 text-sm font-light leading-relaxed text-[#d6cec2]">
+                Explore ready-to-wear silhouettes, silk intimates, virgin human hair, fine jewelry, and finishing accessories with tracked worldwide dispatch.
+              </p>
+            )}
           </div>
           <Link
             href="/shop"
             className="border border-[#a83823] bg-[#a83823] px-9 py-4 text-[11px] font-normal uppercase tracking-[0.22em] text-[#fbf9f6] transition hover:bg-[#8c2d1b]"
           >
-            Redeem at Checkout
+            {activePromos.length > 0 ? "Redeem at Checkout" : "Explore Collection"}
           </Link>
         </div>
       </section>

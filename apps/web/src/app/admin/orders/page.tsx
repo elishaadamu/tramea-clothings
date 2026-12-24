@@ -51,7 +51,7 @@ export default async function AdminOrdersPage() {
                     <p className="font-mono text-[10px] text-[#635a52]">{o.customerEmail}</p>
                   </td>
                   <td className="px-4 py-3">
-                    <span className={`px-2 py-0.5 text-[10px] font-semibold ${o.paymentStatus === "SUCCESS" ? "bg-[#e5ece7] text-[#2f5d46]" : "bg-[#f5ebdc] text-[#7c4f0b]"}`}>
+                    <span className={`px-2 py-0.5 text-[10px] font-semibold ${o.paymentStatus === "SUCCESS" ? "bg-[#efeae1] text-[#2b241d]" : "bg-[#f5ebdc] text-[#7c4f0b]"}`}>
                       {o.paymentStatus}
                     </span>
                   </td>
@@ -60,7 +60,7 @@ export default async function AdminOrdersPage() {
                     {sup ? `${sup.supplierOrderNumber} (${sup.status})` : "Not created"}
                   </td>
                   <td className="px-4 py-3 text-right font-mono font-semibold">{formatMoney(o.totalAmount.toString(), o.currency)}</td>
-                  <td className="px-4 py-3 text-right font-mono text-[#2f5d46]">{formatMoney(o.estimatedGrossProfit.toString(), o.currency)}</td>
+                  <td className="px-4 py-3 text-right font-mono text-[#2b241d]">{formatMoney(o.estimatedGrossProfit.toString(), o.currency)}</td>
                 </tr>
               );
             })}

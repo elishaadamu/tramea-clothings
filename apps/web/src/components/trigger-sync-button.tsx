@@ -41,7 +41,7 @@ export function TriggerSyncButton({
         <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
         {busy ? "Running..." : label}
       </button>
-      {msg && <span className="text-xs text-[#2f5d46]">{msg}</span>}
+      {msg && <span className="text-xs text-[#2b241d]">{msg}</span>}
     </div>
   );
 }

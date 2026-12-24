@@ -626,7 +626,7 @@ export default function AdminProductsPage() {
           className={`border px-4 py-2.5 text-xs ${
             msg.kind === "err"
               ? "border-[#8b1e24] bg-[#f3e3e4] text-[#8b1e24]"
-              : "border-[#2f5d46] bg-[#e5ece7] text-[#2f5d46]"
+              : "border-[#2b241d] bg-[#efeae1] text-[#2b241d]"
           }`}
         >
           {msg.text}
@@ -821,7 +821,7 @@ export default function AdminProductsPage() {
                       <span
                         className={`px-2 py-0.5 text-[10px] font-semibold uppercase ${
                           p.status === "ACTIVE"
-                            ? "bg-[#e5ece7] text-[#2f5d46]"
+                            ? "bg-[#efeae1] text-[#2b241d]"
                             : p.status === "DRAFT"
                             ? "bg-[#f5ebdc] text-[#7c4f0b]"
                             : "bg-[#ede8df] text-[#635a52]"
@@ -839,7 +839,7 @@ export default function AdminProductsPage() {
                         <Pencil className="h-3 w-3" /> Edit
                       </button>
                       {p.status !== "ACTIVE" && (
-                        <button type="button" onClick={() => void toggleStatus(p, "ACTIVE")} className="font-semibold text-[#2f5d46] hover:underline">
+                        <button type="button" onClick={() => void toggleStatus(p, "ACTIVE")} className="font-semibold text-[#2b241d] hover:underline">
                           Publish
                         </button>
                       )}
@@ -1103,7 +1103,7 @@ export default function AdminProductsPage() {
                       />
                       <div className="flex items-center justify-between gap-1">
                         {img.isPrimary ? (
-                          <span className="bg-[#e5ece7] px-1.5 py-0.5 font-semibold text-[#2f5d46]">PRIMARY</span>
+                          <span className="bg-[#efeae1] px-1.5 py-0.5 font-semibold text-[#2b241d]">PRIMARY</span>
                         ) : (
                           <button
                             type="button"
@@ -1297,7 +1297,7 @@ export default function AdminProductsPage() {
               )}
 
               {selectedLockedProducts.length > 0 && selectedDeletableProducts.length > 0 && (
-                <div className="border border-[#2f5d46] bg-[#e5ece7] p-3 text-[#2f5d46]">
+                <div className="border border-[#2b241d] bg-[#efeae1] p-3 text-[#2b241d]">
                   <strong>Protected:</strong> {selectedLockedProducts.length} product
                   {selectedLockedProducts.length === 1 ? "" : "s"} linked to live customer orders will be skipped safely.
                 </div>
@@ -1348,7 +1348,7 @@ export default function AdminProductsPage() {
                 {demoProducts.length === 1 ? "" : "s"}
                 {demoLinkedOrderEstimate > 0 ? " along with any demo-only order items referencing them." : "."}
               </p>
-              <div className="border border-[#2f5d46] bg-[#e5ece7] p-3 text-[#2f5d46]">
+              <div className="border border-[#2b241d] bg-[#efeae1] p-3 text-[#2b241d]">
                 <strong>Protected:</strong> All <strong>{liveProducts.length}</strong> custom / AliExpress-imported product
                 {liveProducts.length === 1 ? "" : "s"}, live orders, categories, users, and AliExpress OAuth credentials remain untouched.
               </div>

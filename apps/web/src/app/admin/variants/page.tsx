@@ -34,7 +34,7 @@ export default async function AdminVariantsPage() {
                 <td className="px-4 py-2.5 font-mono">{formatMoney(v.price.toString(), v.currency)}</td>
                 <td className="px-4 py-2.5 font-mono">{v.inventory?.localStock ?? 0}</td>
                 <td className="px-4 py-2.5">
-                  <span className={`px-2 py-0.5 text-[10px] font-semibold ${v.availabilityStatus === "OUT_OF_STOCK" ? "bg-[#f3e3e4] text-[#8b1e24]" : v.availabilityStatus === "LOW_STOCK" ? "bg-[#f5ebdc] text-[#7c4f0b]" : "bg-[#e5ece7] text-[#2f5d46]"}`}>
+                  <span className={`px-2 py-0.5 text-[10px] font-semibold ${v.availabilityStatus === "OUT_OF_STOCK" ? "bg-[#f3e3e4] text-[#8b1e24]" : v.availabilityStatus === "LOW_STOCK" ? "bg-[#f5ebdc] text-[#7c4f0b]" : "bg-[#efeae1] text-[#2b241d]"}`}>
                     {v.availabilityStatus}
                   </span>
                 </td>

@@ -42,7 +42,7 @@ export default async function AdminOrderDetailPage({
           <span className="bg-[#161311] px-3 py-1 text-[11px] font-semibold uppercase text-[#f7f4ef]">
             {ORDER_STATUS_LABELS[order.status]}
           </span>
-          <span className="bg-[#e5ece7] px-3 py-1 text-[11px] font-semibold text-[#2f5d46]">
+          <span className="bg-[#efeae1] px-3 py-1 text-[11px] font-semibold text-[#2b241d]">
             PAYMENT: {order.paymentStatus}
           </span>
         </div>
@@ -64,7 +64,7 @@ export default async function AdminOrderDetailPage({
           <div className="flex justify-between"><span>Shipping</span><span className="font-mono">{formatMoney(order.shippingAmount.toString(), order.currency)}</span></div>
           <div className="flex justify-between"><span>Tax</span><span className="font-mono">{formatMoney(order.taxAmount.toString(), order.currency)}</span></div>
           <div className="flex justify-between border-t border-[#d6cec2] pt-2 font-bold"><span>Total Paid</span><span className="font-mono">{formatMoney(order.totalAmount.toString(), order.currency)}</span></div>
-          <div className="flex justify-between text-[#2f5d46] font-semibold"><span>Est. Gross Profit</span><span className="font-mono">{formatMoney(order.estimatedGrossProfit.toString(), order.currency)}</span></div>
+          <div className="flex justify-between text-[#2b241d] font-semibold"><span>Est. Gross Profit</span><span className="font-mono">{formatMoney(order.estimatedGrossProfit.toString(), order.currency)}</span></div>
         </div>
         <div className="border border-[#d6cec2] bg-white p-5 text-xs space-y-2">
           <h2 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6e542e]">Linked Supplier Orders</h2>
@@ -76,7 +76,7 @@ export default async function AdminOrderDetailPage({
                 <p className="font-mono font-semibold">{so.supplierOrderNumber} · {so.status}</p>
                 <p className="text-[#635a52]">{so.supplier.name}</p>
                 <p className="font-mono mt-1">Ext: {so.externalOrderId ?? "—"}</p>
-                {so.shipment && <p className="font-mono text-[#2f5d46]">TRK: {so.shipment.trackingNumber}</p>}
+                {so.shipment && <p className="font-mono text-[#2b241d]">TRK: {so.shipment.trackingNumber}</p>}
               </div>
             ))
           )}

@@ -36,7 +36,7 @@ export default async function AdminPaymentsPage() {
                 <td className="px-4 py-3 font-mono">{p.order.orderNumber}</td>
                 <td className="px-4 py-3 font-mono text-[10px]">{p.provider}</td>
                 <td className="px-4 py-3">
-                  <span className="bg-[#e5ece7] px-2 py-0.5 text-[10px] font-semibold text-[#2f5d46]">{p.status}</span>
+                  <span className="bg-[#efeae1] px-2 py-0.5 text-[10px] font-semibold text-[#2b241d]">{p.status}</span>
                 </td>
                 <td className="px-4 py-3 font-mono text-[10px]">{p.webhookVerified ? "VERIFIED" : "SYNC"}</td>
                 <td className="px-4 py-3 text-right font-mono font-semibold">{formatMoney(p.amount.toString(), p.currency)}</td>

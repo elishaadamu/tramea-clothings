@@ -239,7 +239,7 @@ export default function AccountProfilePage() {
         {msg && (
           <p
             className={`px-3.5 py-2.5 text-xs ${
-              msg.kind === "ok" ? "bg-[#e5ece7] text-[#2f5d46]" : "bg-[#f3e3e4] text-[#8b1e24]"
+              msg.kind === "ok" ? "bg-[#efeae1] text-[#2b241d]" : "bg-[#f3e3e4] text-[#8b1e24]"
             }`}
           >
             {msg.text}
@@ -423,7 +423,7 @@ export default function AccountProfilePage() {
         {pwdMsg && (
           <p
             className={`px-3.5 py-2.5 text-xs ${
-              pwdMsg.kind === "ok" ? "bg-[#e5ece7] text-[#2f5d46]" : "bg-[#f3e3e4] text-[#8b1e24]"
+              pwdMsg.kind === "ok" ? "bg-[#efeae1] text-[#2b241d]" : "bg-[#f3e3e4] text-[#8b1e24]"
             }`}
           >
             {pwdMsg.text}

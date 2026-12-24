@@ -79,7 +79,7 @@ export default function AdminIntegrationsPage() {
           <div key={r.id} className="border border-[#d6cec2] bg-white p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="font-mono text-sm font-bold uppercase">{r.providerKey}</h2>
-              <span className={`px-2 py-0.5 text-[10px] font-semibold ${r.connectionStatus === "CONNECTED" ? "bg-[#e5ece7] text-[#2f5d46]" : "bg-[#f5ebdc] text-[#7c4f0b]"}`}>
+              <span className={`px-2 py-0.5 text-[10px] font-semibold ${r.connectionStatus === "CONNECTED" ? "bg-[#efeae1] text-[#2b241d]" : "bg-[#f5ebdc] text-[#7c4f0b]"}`}>
                 {r.connectionStatus}
               </span>
             </div>

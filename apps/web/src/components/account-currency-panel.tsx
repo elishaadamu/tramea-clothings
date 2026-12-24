@@ -109,7 +109,7 @@ export function AccountCurrencyPanel() {
                 <span
                   className={`px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.08em] ${
                     rateInfo.isLive
-                      ? "bg-[#e5ece7] text-[#2f5d46]"
+                      ? "bg-[#efeae1] text-[#2b241d]"
                       : "bg-[#f5ebdc] text-[#7c4f0b]"
                   }`}
                 >

@@ -46,7 +46,7 @@ export default function ContactPage() {
           </div>
         </div>
         <form onSubmit={onSubmit} className="space-y-4 border border-[#d6cec2] bg-white p-8 lg:col-span-7">
-          {status.kind === "ok" && <div className="bg-[#e5ece7] px-4 py-3 text-xs text-[#2f5d46]">{status.text}</div>}
+          {status.kind === "ok" && <div className="bg-[#efeae1] px-4 py-3 text-xs text-[#2b241d]">{status.text}</div>}
           {status.kind === "err" && <div className="bg-[#f3e3e4] px-4 py-3 text-xs text-[#8b1e24]">{status.text}</div>}
           <div className="grid gap-4 sm:grid-cols-2">
             <div>

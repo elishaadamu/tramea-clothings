@@ -17,7 +17,7 @@ function getPasswordStrength(pw: string): { label: string; score: number; color:
   if (score <= 1) return { label: "Weak", score: 1, color: "#8b1e24" };
   if (score === 2) return { label: "Fair", score: 2, color: "#7c4f0b" };
   if (score === 3) return { label: "Good", score: 3, color: "#6e542e" };
-  return { label: "Strong", score: 4, color: "#2f5d46" };
+  return { label: "Strong", score: 4, color: "#2b241d" };
 }
 
 export default function RegisterPage() {

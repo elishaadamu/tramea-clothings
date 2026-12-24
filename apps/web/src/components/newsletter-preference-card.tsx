@@ -124,7 +124,7 @@ export function NewsletterPreferenceCard() {
         <p
           className={`mt-4 px-3.5 py-2 text-xs ${
             msg.kind === "ok"
-              ? "bg-[#e5ece7] text-[#2f5d46]"
+              ? "bg-[#efeae1] text-[#2b241d]"
               : "bg-[#f3e3e4] text-[#8b1e24]"
           }`}
         >

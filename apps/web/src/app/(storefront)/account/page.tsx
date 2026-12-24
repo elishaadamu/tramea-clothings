@@ -76,7 +76,7 @@ export default async function AccountDashboardPage() {
             <p className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-xs text-[#635a52]">
               <span>{userRecord?.email ?? session.email}</span>
               {userRecord?.emailVerified ? (
-                <span className="bg-[#e5ece7] px-1.5 py-0.5 text-[9px] font-semibold uppercase text-[#2f5d46]">
+                <span className="bg-[#efeae1] px-1.5 py-0.5 text-[9px] font-semibold uppercase text-[#2b241d]">
                   Verified
                 </span>
               ) : (

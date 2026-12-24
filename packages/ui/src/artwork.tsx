@@ -114,7 +114,7 @@ export function EmptyWishlistArtwork({ className = "h-36 w-36" }: { className?: 
 export function OrderConfirmedArtwork({ className = "h-28 w-28" }: { className?: string }) {
   return (
     <svg viewBox="0 0 140 140" className={className} aria-hidden="true">
-      <polygon points="70,8 132,44 132,96 70,132 8,96 8,44" fill="#E5ECE7" stroke="#2F5D46" strokeWidth="1.5" />
+      <polygon points="70,8 132,44 132,96 70,132 8,96 8,44" fill="#EFEAE1" stroke="#2B241D" strokeWidth="1.5" />
       <polygon points="70,24 114,50 114,90 70,116 26,90 26,50" fill="#161311" />
       <polygon points="70,24 114,50 70,70 26,50" fill="#2A2521" />
       <polygon points="70,70 114,50 114,90 70,116" fill="#A83823" />
