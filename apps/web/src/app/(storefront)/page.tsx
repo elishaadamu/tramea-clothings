@@ -471,7 +471,7 @@ export default async function HomePage() {
       {/* 6. SEASONAL OFFER BANNER (driven by live admin discount codes) */}
       <section className="bg-[#181412] text-[#f7f4ef]">
         <div className="mx-auto flex max-w-[1400px] flex-col items-start justify-between gap-8 px-6 py-20 lg:flex-row lg:items-center lg:px-10">
-          <div className="max-w-xl">
+          <div className="w-full max-w-xl">
             <p className="text-[10px] font-normal uppercase tracking-[0.26em] text-[#b89a6a]">
               {activePromos.length > 0 ? "Seasonal Offer" : "New Season Atelier"}
             </p>
@@ -498,7 +498,7 @@ export default async function HomePage() {
           </div>
           <Link
             href="/shop"
-            className="border border-[#a83823] bg-[#a83823] px-9 py-4 text-[11px] font-normal uppercase tracking-[0.22em] text-[#fbf9f6] transition hover:bg-[#8c2d1b]"
+            className="w-full border border-[#a83823] bg-[#a83823] px-9 py-4 text-center text-[11px] font-normal uppercase tracking-[0.22em] text-[#fbf9f6] transition hover:bg-[#8c2d1b] sm:w-auto"
           >
             {activePromos.length > 0 ? "Redeem at Checkout" : "Explore Collection"}
           </Link>
