@@ -65,6 +65,11 @@ import {
   normalizeSizeToken,
   sortSizeTokens,
 } from "../../apps/web/src/lib/filter-utils";
+import {
+  formatNewArrivalTimeLeft,
+  isProductNewArrival,
+  NEW_ARRIVAL_WINDOW_MS,
+} from "../../apps/web/src/lib/new-arrival";
 
 describe("Decimal-safe money math", () => {
   it("avoids IEEE-754 floating-point drift (0.10 + 0.20 = 0.30)", () => {
@@ -705,5 +710,22 @@ describe("Catalog Multi-Facet Filter Utilities", () => {
     expect(matchesPriceRange(75, 50, 100)).toBe(true);
     expect(matchesPriceRange(140, 100, null)).toBe(true);
     expect(matchesPriceRange(99, 100, null)).toBe(false);
+  });
+});
+
+describe("48-Hour New Arrival Window", () => {
+  it("marks products as New only within 48 hours of creation and expires them cleanly", () => {
+    const now = 1_700_000_000_000;
+    const twelveHoursAgo = new Date(now - 12 * 60 * 60 * 1000);
+    const exactLimit = new Date(now - NEW_ARRIVAL_WINDOW_MS);
+    const expired = new Date(now - NEW_ARRIVAL_WINDOW_MS - 1000);
+
+    expect(isProductNewArrival(twelveHoursAgo, now)).toBe(true);
+    expect(isProductNewArrival(exactLimit, now)).toBe(true);
+    expect(isProductNewArrival(expired, now)).toBe(false);
+    expect(isProductNewArrival(null, now)).toBe(false);
+
+    expect(formatNewArrivalTimeLeft(twelveHoursAgo, now)).toBe("36h left in New");
+    expect(formatNewArrivalTimeLeft(expired, now)).toBeNull();
   });
 });

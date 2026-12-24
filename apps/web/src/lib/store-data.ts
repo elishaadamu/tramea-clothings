@@ -7,6 +7,7 @@ import {
   sanitizeCustomerSubtitle,
 } from "./customer-copy";
 import { classifyColorFamily, normalizeSizeToken, sortSizeTokens } from "./filter-utils";
+import { getNewArrivalCutoff, isProductNewArrival } from "./new-arrival";
 
 export async function getStorefrontCategories() {
   await ensureCoreCategories();
@@ -107,6 +108,7 @@ type ProductCardSource = {
   isNewArrival: boolean;
   isBestseller: boolean;
   isFeatured: boolean;
+  createdAt: Date;
   category: { name: string; slug: string };
   images: Array<{ url: string; variantColor: string | null }>;
   variants: Array<{
@@ -143,9 +145,10 @@ export function mapProductToCard(p: ProductCardSource) {
     maxPrice: maxPriceVal > minPriceVal ? maxPriceVal.toFixed(2) : null,
     compareAtPrice: p.compareAtPrice?.toString() ?? null,
     currency: p.baseCurrency,
-    isNewArrival: p.isNewArrival,
+    isNewArrival: isProductNewArrival(p.createdAt),
     isBestseller: p.isBestseller,
     isFeatured: p.isFeatured,
+    createdAt: p.createdAt.toISOString(),
     primaryImage: p.images[0]?.url ?? "/images/cat-clothing.jpg",
     secondaryImage: p.images[1]?.url ?? p.images[0]?.url ?? "/images/cat-clothing.jpg",
     colorImages: Object.fromEntries(
@@ -188,7 +191,7 @@ export async function queryStorefrontProducts(params: ProductFilterParams = {}) 
 
   const where: Record<string, unknown> = { status: "ACTIVE" };
   if (params.categorySlug) where.category = { slug: params.categorySlug };
-  if (params.isNewArrival) where.isNewArrival = true;
+  if (params.isNewArrival) where.createdAt = { gte: getNewArrivalCutoff() };
   if (params.isBestseller) where.isBestseller = true;
   if (params.isFeatured) where.isFeatured = true;
   if (params.query?.trim()) {

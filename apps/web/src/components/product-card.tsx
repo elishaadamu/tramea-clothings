@@ -24,6 +24,7 @@ export interface ProductCardData {
   isNewArrival?: boolean;
   isBestseller?: boolean;
   isFeatured?: boolean;
+  createdAt?: string;
   primaryImage: string;
   secondaryImage: string;
   colorImages?: Record<string, string>;

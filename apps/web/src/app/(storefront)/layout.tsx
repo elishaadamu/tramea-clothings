@@ -4,6 +4,7 @@ import { StoreFooter } from "@/components/store-footer";
 import { NewsletterModal } from "@/components/newsletter-modal";
 import { PromoModal } from "@/components/promo-modal";
 import { CookieConsentBanner } from "@/components/cookie-consent-banner";
+import { NewProductModal } from "@/components/new-product-modal";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,7 @@ export default function StorefrontLayout({ children }: { children: React.ReactNo
       <StoreFooter />
       <NewsletterModal />
       <PromoModal />
+      <NewProductModal />
       <CookieConsentBanner />
     </div>
   );
