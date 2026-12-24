@@ -745,42 +745,30 @@ export default function AdminHeroPage() {
                 </span>
               </div>
             ) : (
-              <div className="grid min-h-[440px] grid-cols-12 items-end px-8 pt-6">
-                {/* Left */}
-                <div className="relative z-20 col-span-4 flex h-full flex-col justify-between pb-6">
-                  <div className="pt-1">
-                    {config.eyebrow && (
-                      <p className={`mb-1.5 text-[9px] font-medium uppercase tracking-[0.26em] ${isLightText ? "text-[#d6c4a4]" : "text-[#8e6e3f]"}`}>
-                        {config.eyebrow}
-                      </p>
-                    )}
-                    <p className={`whitespace-nowrap font-serif text-6xl font-normal leading-[0.84] ${isLightText ? "text-[#ede2ce]" : "text-[#161311]"}`}>
-                      {previewHeadline.leftWord}
+              <div className="relative h-[460px] w-full overflow-hidden">
+                {/* Layer 0: Spanning top-left headline */}
+                <div className="pointer-events-none absolute left-7 top-6 z-0 max-w-[68%]">
+                  {config.eyebrow && (
+                    <p className={`mb-1.5 text-[9px] font-medium uppercase tracking-[0.26em] ${isLightText ? "text-[#d6c4a4]" : "text-[#8e6e3f]"}`}>
+                      {config.eyebrow}
                     </p>
-                    {previewHeadline.leftSub && (
-                      <p className={`mt-2 text-[9px] font-light uppercase tracking-[0.2em] ${isLightText ? "text-[#c7b9a4]" : "text-[#635a52]"}`}>
-                        {previewHeadline.leftSub}
-                      </p>
-                    )}
-                  </div>
-                  {previewSampleProduct && (
-                    <div className={`w-full max-w-[205px] rounded-xl border p-2.5 ${isLightText ? "border-[#3a312b] bg-[#241f1c] text-[#fbf9f6]" : "border-[#dfd7cb] bg-[#fbf9f6] text-[#161311]"}`}>
-                      <p className="truncate font-serif text-sm">{previewSampleProduct.title}</p>
-                      <div className="mt-2 flex h-24 items-center justify-center rounded-lg bg-white p-1">
-                        {previewSampleThumb && (
-                          <img src={previewSampleThumb} alt="" referrerPolicy="no-referrer" className="h-full w-full object-contain" />
-                        )}
-                      </div>
-                    </div>
+                  )}
+                  <p className={`whitespace-nowrap font-serif text-7xl font-normal leading-[0.82] ${isLightText ? "text-[#ede2ce]" : "text-[#161311]"}`}>
+                    {previewHeadline.leftWord}
+                  </p>
+                  {previewHeadline.leftSub && (
+                    <p className={`mt-2 text-[9px] font-light uppercase tracking-[0.22em] ${isLightText ? "text-[#c7b9a4]" : "text-[#635a52]"}`}>
+                      {previewHeadline.leftSub}
+                    </p>
                   )}
                 </div>
 
-                {/* Center */}
-                <div className="relative z-10 col-span-4 flex items-end justify-center self-end">
+                {/* Layer 1: Centered bottom-faded model */}
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-end justify-center">
                   {effectivePreviewImage ? (
                     isHeroCover ? (
                       <div
-                        className="h-[380px] w-full max-w-[280px] overflow-hidden rounded-t-full border border-[#3b332c] bg-[#fbf9f6]"
+                        className="h-[400px] w-full max-w-[290px] overflow-hidden rounded-t-full border border-[#3b332c] bg-[#fbf9f6]"
                         style={previewBottomFadeMask}
                       >
                         <img
@@ -800,7 +788,7 @@ export default function AdminHeroPage() {
                           src={effectivePreviewImage}
                           alt=""
                           referrerPolicy="no-referrer"
-                          className="block h-[410px] w-auto max-w-[140%] object-contain object-bottom"
+                          className="block h-[435px] w-auto max-w-none object-contain object-bottom"
                           style={{
                             transform: `translate(${config.imageOffsetX}%, ${config.imageOffsetY}%) scale(${config.imageScale})`,
                             transformOrigin: "center bottom",
@@ -809,38 +797,52 @@ export default function AdminHeroPage() {
                       </div>
                     )
                   ) : (
-                    <div className="flex h-[340px] w-full max-w-[240px] items-center justify-center rounded-t-full border border-[#3b332c] bg-[#241f1c] text-[10px] uppercase tracking-[0.14em] text-[#d6c4a4]">
+                    <div className="flex h-[360px] w-full max-w-[250px] items-center justify-center rounded-t-full border border-[#3b332c] bg-[#241f1c] text-[10px] uppercase tracking-[0.14em] text-[#d6c4a4]">
                       No Image
                     </div>
                   )}
                 </div>
 
-                {/* Right */}
-                <div className="relative z-20 col-span-4 flex h-full flex-col items-end justify-between pb-7 pt-1 text-right">
-                  {previewSampleThumb && (
-                    <div className={`inline-flex items-center gap-2 rounded-xl border p-1.5 pr-3 ${isLightText ? "border-[#3a312b] bg-[#241f1c] text-[#fbf9f6]" : "border-[#dfd7cb] bg-[#fbf9f6] text-[#161311]"}`}>
-                      <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-white p-0.5">
+                {/* Layer 2: Floating left product card */}
+                {previewSampleProduct && (
+                  <div className={`absolute bottom-5 left-7 z-20 w-[195px] rounded-xl border p-2.5 ${isLightText ? "border-[#3a312b] bg-[#241f1c] text-[#fbf9f6]" : "border-[#dfd7cb] bg-[#fbf9f6] text-[#161311]"}`}>
+                    <p className="truncate font-serif text-sm">{previewSampleProduct.title}</p>
+                    <div className="mt-2 flex h-24 items-center justify-center rounded-lg bg-white p-1">
+                      {previewSampleThumb && (
                         <img src={previewSampleThumb} alt="" referrerPolicy="no-referrer" className="h-full w-full object-contain" />
-                      </div>
-                      <span className={`inline-flex items-center gap-0.5 text-[9px] font-medium uppercase tracking-[0.14em] ${isLightText ? "text-[#d6c4a4]" : "text-[#8e6e3f]"}`}>
-                        {config.secondaryCtaLabel || "View Piece"} <ArrowUpRight className="h-2.5 w-2.5" />
-                      </span>
+                      )}
                     </div>
-                  )}
-                  <p className={`-ml-12 font-serif text-4xl italic leading-[0.94] xl:text-5xl ${isLightText ? "text-[#e7a592]" : "text-[#a83823]"}`}>
-                    {previewHeadline.rightAccent}{" "}
-                    <span className={`not-italic ${isLightText ? "text-[#ede2ce]" : "text-[#161311]"}`}>
-                      {previewHeadline.rightAfter}
-                    </span>
-                  </p>
-                  <div className="flex max-w-[240px] items-center gap-3 text-left">
-                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#a83823] text-[#fbf9f6]">
-                      <ArrowRight className="h-4 w-4" />
-                    </span>
-                    <p className={`line-clamp-2 text-[10px] font-light leading-snug ${isLightText ? "text-[#e4ddd2]" : "text-[#4f4740]"}`}>
-                      {config.subheadline}
+                  </div>
+                )}
+
+                {/* Layer 2: Top-right mini preview card */}
+                {previewSampleThumb && (
+                  <div className={`absolute right-7 top-6 z-20 w-[106px] rounded-xl border p-1.5 ${isLightText ? "border-[#3a312b] bg-[#241f1c] text-[#fbf9f6]" : "border-[#dfd7cb] bg-[#fbf9f6] text-[#161311]"}`}>
+                    <div className="flex h-20 items-center justify-center rounded-lg bg-white p-0.5">
+                      <img src={previewSampleThumb} alt="" referrerPolicy="no-referrer" className="h-full w-full object-contain" />
+                    </div>
+                    <p className={`mt-1 inline-flex items-center gap-0.5 text-[8px] font-medium uppercase tracking-[0.12em] ${isLightText ? "text-[#d6c4a4]" : "text-[#8e6e3f]"}`}>
+                      {config.secondaryCtaLabel || "View Piece"} <ArrowUpRight className="h-2 w-2" />
                     </p>
                   </div>
+                )}
+
+                {/* Layer 2: Mid-right crossing italic phrase */}
+                <p className={`pointer-events-none absolute right-7 top-[44%] z-20 max-w-[320px] text-right font-serif text-4xl italic leading-[0.9] xl:text-5xl ${isLightText ? "text-[#e7a592]" : "text-[#a83823]"}`}>
+                  {previewHeadline.rightAccent}{" "}
+                  <span className={`not-italic ${isLightText ? "text-[#ede2ce]" : "text-[#161311]"}`}>
+                    {previewHeadline.rightAfter}
+                  </span>
+                </p>
+
+                {/* Layer 2: Bottom-right circular CTA */}
+                <div className="absolute bottom-6 right-7 z-20 flex max-w-[260px] items-center gap-3 text-left">
+                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#a83823] text-[#fbf9f6]">
+                    <ArrowRight className="h-4 w-4" />
+                  </span>
+                  <p className={`line-clamp-2 text-[10px] font-light leading-snug ${isLightText ? "text-[#e4ddd2]" : "text-[#4f4740]"}`}>
+                    {config.subheadline}
+                  </p>
                 </div>
               </div>
             )}
