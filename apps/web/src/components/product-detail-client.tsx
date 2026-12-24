@@ -325,73 +325,75 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
       <div className="grid gap-12 lg:grid-cols-12">
         {/* Image Gallery */}
         <div className="min-w-0 lg:col-span-7">
-          <div
-            onPointerEnter={(e) => {
-              if (e.pointerType !== "mouse") return;
-              const rect = e.currentTarget.getBoundingClientRect();
-              const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
-              const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
-              setMagnify({ active: true, x, y });
-            }}
-            onPointerMove={(e) => {
-              if (e.pointerType !== "mouse") return;
-              const rect = e.currentTarget.getBoundingClientRect();
-              const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
-              const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
-              setMagnify({ active: true, x, y });
-            }}
-            onPointerLeave={() => {
-              setMagnify((prev) => (prev.active ? { ...prev, active: false } : prev));
-            }}
-            className="relative flex h-[56vh] min-h-[320px] max-h-[520px] w-full items-center justify-center overflow-hidden border border-[#e5ded3] bg-white p-2 sm:h-[66vh] sm:max-h-[620px] sm:p-3 lg:h-[80vh] lg:min-h-[460px] lg:max-h-[780px] lg:cursor-crosshair"
-          >
-            <img
-              src={activeImage.url}
-              alt={activeImage.altText}
-              referrerPolicy="no-referrer"
-              style={{ transformOrigin: `${magnify.x}% ${magnify.y}%` }}
-              className={`h-full w-full object-contain transition-transform duration-150 ease-out will-change-transform ${
-                magnify.active ? "lg:scale-[2.2]" : "scale-100"
-              }`}
-            />
-            {activeColorMeta && !hasColorTaggedImages && colors.length > 1 && (
-              <div className="absolute bottom-4 left-4 inline-flex items-center gap-2 border border-[#d6cec2] bg-[#f7f4ef]/95 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#161311]">
-                <span
-                  className={`h-3 w-3 border ${isLightSwatch(activeColorMeta.hex) ? "border-[#635a52]" : "border-[#b5aa9a]"}`}
-                  style={{ backgroundColor: activeColorMeta.hex }}
-                />
-                {activeColorMeta.name}
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={() => setZoomOpen(true)}
-              aria-label="Zoom product image"
-              className="absolute bottom-4 right-4 inline-flex items-center gap-1.5 border border-[#161311] bg-[#f7f4ef]/95 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] hover:bg-[#161311] hover:text-[#f7f4ef] lg:hidden"
+          <div className="flex justify-center">
+            <div
+              onPointerEnter={(e) => {
+                if (e.pointerType !== "mouse") return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+                const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+                setMagnify({ active: true, x, y });
+              }}
+              onPointerMove={(e) => {
+                if (e.pointerType !== "mouse") return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+                const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+                setMagnify({ active: true, x, y });
+              }}
+              onPointerLeave={() => {
+                setMagnify((prev) => (prev.active ? { ...prev, active: false } : prev));
+              }}
+              className="relative inline-block w-fit max-w-full overflow-hidden border border-[#e5ded3] bg-white lg:cursor-crosshair"
             >
-              <ZoomIn className="h-3.5 w-3.5" /> Zoom
-            </button>
-            <span
-              aria-hidden="true"
-              className={`pointer-events-none absolute bottom-4 right-4 hidden items-center gap-1.5 border border-[#d6cec2] bg-[#f7f4ef]/90 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#161311] transition-opacity duration-150 lg:inline-flex ${
-                magnify.active ? "opacity-0" : "opacity-100"
-              }`}
-            >
-              <ZoomIn className="h-3.5 w-3.5" /> Hover to magnify
-            </span>
+              <img
+                src={activeImage.url}
+                alt={activeImage.altText}
+                referrerPolicy="no-referrer"
+                style={{ transformOrigin: `${magnify.x}% ${magnify.y}%` }}
+                className={`block h-auto max-h-[56vh] w-auto max-w-full object-contain transition-transform duration-150 ease-out will-change-transform sm:max-h-[66vh] lg:max-h-[80vh] ${
+                  magnify.active ? "lg:scale-[2.2]" : "scale-100"
+                }`}
+              />
+              {activeColorMeta && !hasColorTaggedImages && colors.length > 1 && (
+                <div className="absolute bottom-3 left-3 inline-flex items-center gap-2 border border-[#d6cec2] bg-[#f7f4ef]/95 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#161311]">
+                  <span
+                    className={`h-3 w-3 border ${isLightSwatch(activeColorMeta.hex) ? "border-[#635a52]" : "border-[#b5aa9a]"}`}
+                    style={{ backgroundColor: activeColorMeta.hex }}
+                  />
+                  {activeColorMeta.name}
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => setZoomOpen(true)}
+                aria-label="Zoom product image"
+                className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 border border-[#161311] bg-[#f7f4ef]/95 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] hover:bg-[#161311] hover:text-[#f7f4ef] lg:hidden"
+              >
+                <ZoomIn className="h-3.5 w-3.5" /> Zoom
+              </button>
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute bottom-3 right-3 hidden items-center gap-1.5 border border-[#d6cec2] bg-[#f7f4ef]/90 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#161311] transition-opacity duration-150 lg:inline-flex ${
+                  magnify.active ? "opacity-0" : "opacity-100"
+                }`}
+              >
+                <ZoomIn className="h-3.5 w-3.5" /> Hover to magnify
+              </span>
+            </div>
           </div>
           {product.images.length > 1 && (
-            <div className="mt-4 grid grid-cols-4 gap-3 sm:grid-cols-5">
+            <div className="mt-4 flex flex-wrap justify-center gap-2.5">
               {product.images.map((img, i) => (
                 <button
                   key={img.id}
                   type="button"
                   onClick={() => setActiveImageIdx(i)}
-                  className={`flex aspect-[4/5] items-center justify-center overflow-hidden border bg-white p-1 transition ${
+                  className={`flex h-20 w-20 items-center justify-center overflow-hidden border bg-white transition sm:h-24 sm:w-24 ${
                     i === activeImageIdx ? "border-[#a83823] ring-1 ring-[#a83823]" : "border-[#d6cec2] opacity-80 hover:opacity-100"
                   }`}
                 >
-                  <img src={img.url} alt={img.altText} referrerPolicy="no-referrer" className="h-full w-full object-contain" />
+                  <img src={img.url} alt={img.altText} referrerPolicy="no-referrer" className="h-full w-full object-cover object-top" />
                 </button>
               ))}
             </div>
