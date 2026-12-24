@@ -594,13 +594,108 @@ export default function AdminHeroPage() {
   const resolvedTone = resolveHeroTextTone(config.bgColor, config.textTone);
   const isLightText = resolvedTone === "light";
   const scrimAlpha = Math.min(0.85, Math.max(0, config.overlayOpacity) / 100);
-
-  const alignClass =
-    config.imageAlign === "left"
-      ? "justify-start"
-      : config.imageAlign === "center"
-      ? "justify-center"
-      : "justify-end";
+  const isPreviewMobile = previewDevice === "mobile";
+  const isHeroCenter = config.imageAlign === "center";
+  const isHeroLeft = config.imageAlign === "left";
+  const isHeroCover = config.imageFit === "cover";
+  const previewBackdropStyle =
+    scrimAlpha > 0
+      ? {
+          backgroundColor: isLightText
+            ? `rgba(22, 19, 17, ${scrimAlpha})`
+            : `rgba(251, 249, 246, ${scrimAlpha})`,
+        }
+      : undefined;
+  const previewImageEl = effectivePreviewImage ? (
+    <img
+      src={effectivePreviewImage}
+      alt={config.productTitle ?? "Hero preview"}
+      referrerPolicy="no-referrer"
+      className={
+        isHeroCover
+          ? "h-full w-full object-cover object-top"
+          : "h-full w-auto max-w-full object-contain object-center"
+      }
+      style={{
+        transform: `translate(${config.imageOffsetX}%, ${config.imageOffsetY}%) scale(${config.imageScale})`,
+        transformOrigin: "center center",
+      }}
+    />
+  ) : null;
+  const previewCopyEl = (
+    <div
+      className={`w-full ${
+        isPreviewMobile
+          ? isHeroCenter
+            ? "text-center"
+            : "text-left"
+          : isHeroCenter
+          ? "max-w-lg text-center"
+          : "max-w-[420px] text-left"
+      } ${scrimAlpha > 0 ? "p-5" : ""}`}
+      style={previewBackdropStyle}
+    >
+      {config.eyebrow && (
+        <p
+          className={`mb-3 text-[10px] font-medium uppercase tracking-[0.26em] ${
+            isLightText ? "text-[#d6c4a4]" : "text-[#8e6e3f]"
+          }`}
+        >
+          {config.eyebrow}
+        </p>
+      )}
+      <h3
+        className={`font-serif font-normal leading-[1.07] ${
+          isPreviewMobile ? "text-3xl" : "text-4xl xl:text-[2.95rem]"
+        } ${isLightText ? "text-[#fbf9f6]" : "text-[#161311]"}`}
+      >
+        {config.headlineBefore}{" "}
+        {config.headlineAccent && (
+          <em className={`italic ${isLightText ? "text-[#e7a592]" : "text-[#a83823]"}`}>
+            {config.headlineAccent}
+          </em>
+        )}{" "}
+        {config.headlineAfter}
+      </h3>
+      {config.subheadline && (
+        <p
+          className={`mt-3.5 text-xs font-light leading-relaxed sm:text-sm ${
+            isLightText ? "text-[#e8e1d6]" : "text-[#4f4740]"
+          }`}
+        >
+          {config.subheadline}
+        </p>
+      )}
+      <div
+        className={`mt-5 flex flex-wrap gap-2.5 ${
+          isPreviewMobile
+            ? "flex-col items-stretch"
+            : isHeroCenter
+            ? "justify-center"
+            : "justify-start"
+        }`}
+      >
+        <span
+          className={`inline-block px-6 py-3 text-center text-[10px] font-medium uppercase tracking-[0.2em] ${
+            isLightText ? "bg-[#a83823] text-[#fbf9f6]" : "bg-[#161311] text-[#fbf9f6]"
+          }`}
+        >
+          {config.primaryCtaLabel || "Shop Collection"}
+        </span>
+        {config.secondaryCtaLabel && (
+          <span
+            className={`inline-block border px-6 py-3 text-center text-[10px] font-medium uppercase tracking-[0.2em] ${
+              isLightText
+                ? "border-[#f7f4ef]/60 text-[#fbf9f6]"
+                : "border-[#161311]/60 text-[#161311]"
+            }`}
+          >
+            {config.secondaryCtaLabel}
+          </span>
+        )}
+      </div>
+    </div>
+  );
 
   return (
     <div className="space-y-6">
@@ -692,121 +787,101 @@ export default function AdminHeroPage() {
         <div className="flex justify-center bg-[#ede8df] p-3 sm:p-5">
           <div
             className={`relative w-full overflow-hidden border border-[#d6cec2] transition-all ${
-              previewDevice === "mobile" ? "max-w-[390px] min-h-[520px]" : "min-h-[420px] sm:min-h-[480px]"
+              isPreviewMobile ? "max-w-[390px]" : ""
             }`}
             style={{ backgroundColor: config.bgColor }}
           >
-            {effectivePreviewImage && (
-              <div
-                className={`pointer-events-none absolute inset-0 flex ${
-                  previewDevice === "mobile" ? "items-start justify-center pt-4" : `items-end ${alignClass}`
-                }`}
-              >
-                <img
-                  src={effectivePreviewImage}
-                  alt={config.productTitle ?? "Hero preview"}
-                  referrerPolicy="no-referrer"
-                  className={
-                    config.imageFit === "cover"
-                      ? "h-full w-full object-cover object-top"
-                      : previewDevice === "mobile"
-                      ? "h-[60%] w-auto max-w-full object-contain object-top"
-                      : "h-[96%] w-auto max-w-[64%] object-contain object-bottom"
-                  }
-                  style={{
-                    transform: `translate(${config.imageOffsetX}%, ${config.imageOffsetY}%) scale(${config.imageScale})`,
-                    transformOrigin: "center bottom",
-                  }}
-                />
-              </div>
-            )}
-
-            <div
-              className={`relative z-10 flex h-full flex-col ${
-                previewDevice === "mobile"
-                  ? "min-h-[520px] justify-end p-5"
-                  : config.imageAlign === "left"
-                  ? "min-h-[480px] items-end justify-center p-10 text-right lg:p-14"
-                  : config.imageAlign === "center"
-                  ? "min-h-[480px] items-center justify-end p-10 text-center lg:p-14"
-                  : "min-h-[480px] items-start justify-center p-10 text-left lg:p-14"
-              }`}
-            >
-              <div
-                className={`${previewDevice === "mobile" ? "w-full p-5" : "max-w-lg p-6"}`}
-                style={
-                  scrimAlpha > 0
-                    ? {
-                        backgroundColor: isLightText
-                          ? `rgba(22, 19, 17, ${scrimAlpha})`
-                          : `rgba(251, 249, 246, ${scrimAlpha})`,
-                      }
-                    : undefined
-                }
-              >
-                {config.eyebrow && (
-                  <p
-                    className={`mb-3 text-[10px] font-medium uppercase tracking-[0.26em] ${
-                      isLightText ? "text-[#d6c4a4]" : "text-[#8e6e3f]"
+            {isHeroCenter ? (
+              isHeroCover ? (
+                <>
+                  {previewImageEl && (
+                    <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                      {previewImageEl}
+                    </div>
+                  )}
+                  <div
+                    className={`relative z-10 flex flex-col items-center justify-center px-5 py-10 ${
+                      isPreviewMobile ? "min-h-[460px]" : "min-h-[440px]"
                     }`}
                   >
-                    {config.eyebrow}
-                  </p>
-                )}
-                <h3
-                  className={`font-serif font-normal leading-[1.08] ${
-                    previewDevice === "mobile" ? "text-3xl" : "text-4xl lg:text-5xl"
-                  } ${isLightText ? "text-[#fbf9f6]" : "text-[#161311]"}`}
-                >
-                  {config.headlineBefore}{" "}
-                  {config.headlineAccent && (
-                    <em className={`italic ${isLightText ? "text-[#e7a592]" : "text-[#a83823]"}`}>
-                      {config.headlineAccent}
-                    </em>
-                  )}{" "}
-                  {config.headlineAfter}
-                </h3>
-                {config.subheadline && (
-                  <p
-                    className={`mt-4 text-xs font-light leading-relaxed sm:text-sm ${
-                      isLightText ? "text-[#e8e1d6]" : "text-[#4f4740]"
-                    }`}
-                  >
-                    {config.subheadline}
-                  </p>
-                )}
-                <div
-                  className={`mt-6 flex flex-wrap gap-2.5 ${
-                    previewDevice === "mobile"
-                      ? "flex-col items-stretch"
-                      : config.imageAlign === "left"
-                      ? "justify-end"
-                      : config.imageAlign === "center"
-                      ? "justify-center"
-                      : "justify-start"
-                  }`}
-                >
-                  <span
-                    className={`inline-block px-6 py-3 text-center text-[10px] font-medium uppercase tracking-[0.2em] ${
-                      isLightText ? "bg-[#a83823] text-[#fbf9f6]" : "bg-[#161311] text-[#fbf9f6]"
-                    }`}
-                  >
-                    {config.primaryCtaLabel || "Shop Collection"}
-                  </span>
-                  {config.secondaryCtaLabel && (
-                    <span
-                      className={`inline-block border px-6 py-3 text-center text-[10px] font-medium uppercase tracking-[0.2em] ${
-                        isLightText
-                          ? "border-[#f7f4ef]/60 text-[#fbf9f6]"
-                          : "border-[#161311]/60 text-[#161311]"
+                    {previewCopyEl}
+                  </div>
+                </>
+              ) : (
+                <div className="mx-auto flex max-w-2xl flex-col items-center justify-center gap-5 px-5 py-8">
+                  {previewImageEl && (
+                    <div
+                      className={`flex w-full items-end justify-center overflow-hidden ${
+                        isPreviewMobile ? "h-[240px]" : "h-[300px]"
                       }`}
                     >
-                      {config.secondaryCtaLabel}
-                    </span>
+                      {previewImageEl}
+                    </div>
                   )}
+                  {previewCopyEl}
+                </div>
+              )
+            ) : isHeroCover ? (
+              <div
+                className={`grid items-stretch ${
+                  isPreviewMobile ? "grid-cols-1" : "grid-cols-12"
+                }`}
+              >
+                <div
+                  className={`flex flex-col justify-center ${
+                    isPreviewMobile
+                      ? "order-2 px-5 py-7"
+                      : isHeroLeft
+                      ? "order-2 col-span-6 min-h-[440px] items-start pl-8 pr-10 py-10"
+                      : "order-1 col-span-6 min-h-[440px] items-end pl-10 pr-8 py-10"
+                  }`}
+                >
+                  {previewCopyEl}
+                </div>
+                <div
+                  className={`relative overflow-hidden ${
+                    isPreviewMobile
+                      ? "order-1 h-[260px]"
+                      : isHeroLeft
+                      ? "order-1 col-span-6 h-[440px]"
+                      : "order-2 col-span-6 h-[440px]"
+                  }`}
+                >
+                  {previewImageEl}
                 </div>
               </div>
-            </div>
+            ) : (
+              <div
+                className={`mx-auto grid items-center gap-6 ${
+                  isPreviewMobile
+                    ? "grid-cols-1 px-5 py-7"
+                    : "max-w-[1120px] grid-cols-12 gap-8 px-8 py-8 min-h-[440px]"
+                }`}
+              >
+                <div
+                  className={`flex ${
+                    isPreviewMobile
+                      ? "order-2"
+                      : isHeroLeft
+                      ? "order-2 col-span-6 justify-start"
+                      : "order-1 col-span-6 justify-end"
+                  }`}
+                >
+                  {previewCopyEl}
+                </div>
+                <div
+                  className={`flex items-center justify-center overflow-hidden ${
+                    isPreviewMobile
+                      ? "order-1 h-[240px]"
+                      : isHeroLeft
+                      ? "order-1 col-span-6 h-[380px] justify-end"
+                      : "order-2 col-span-6 h-[380px] justify-start"
+                  }`}
+                >
+                  {previewImageEl}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

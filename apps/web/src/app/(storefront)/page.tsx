@@ -109,24 +109,137 @@ export default async function HomePage() {
     : null;
   const customHeroLightText =
     resolveHeroTextTone(heroConfig.bgColor, heroConfig.textTone) === "light";
-  const heroAlignClass =
-    heroConfig.imageAlign === "left"
-      ? "lg:justify-start"
-      : heroConfig.imageAlign === "center"
-      ? "lg:justify-center"
-      : "lg:justify-end";
-  const heroCopyAlignClass =
-    heroConfig.imageAlign === "left"
-      ? "lg:items-end lg:justify-center lg:text-right"
-      : heroConfig.imageAlign === "center"
-      ? "lg:items-center lg:justify-end lg:text-center"
-      : "lg:items-start lg:justify-center lg:text-left";
-  const heroCtaAlignClass =
-    heroConfig.imageAlign === "left"
-      ? "lg:justify-end"
-      : heroConfig.imageAlign === "center"
-      ? "lg:justify-center"
-      : "lg:justify-start";
+  const heroIsCenter = heroConfig.imageAlign === "center";
+  const heroIsLeft = heroConfig.imageAlign === "left";
+  const heroIsCover = heroConfig.imageFit === "cover";
+  const heroBackdropStyle =
+    heroConfig.overlayOpacity > 0
+      ? {
+          backgroundColor: customHeroLightText
+            ? `rgba(22, 19, 17, ${Math.min(0.85, heroConfig.overlayOpacity / 100)})`
+            : `rgba(251, 249, 246, ${Math.min(0.88, heroConfig.overlayOpacity / 100)})`,
+        }
+      : undefined;
+  const heroImageEl = customHeroImgUrl ? (
+    <img
+      src={customHeroImgUrl}
+      alt={heroConfig.productTitle ?? heroConfig.eyebrow}
+      referrerPolicy="no-referrer"
+      className={
+        heroIsCover
+          ? "h-full w-full object-cover object-top"
+          : "h-full w-auto max-w-full object-contain object-center"
+      }
+      style={{
+        transform: `translate(${heroConfig.imageOffsetX}%, ${heroConfig.imageOffsetY}%) scale(${heroConfig.imageScale})`,
+        transformOrigin: "center center",
+      }}
+    />
+  ) : null;
+  const heroCopyEl = (
+    <div
+      className={`w-full ${heroIsCenter ? "max-w-xl text-center" : "max-w-[460px] text-left"} ${
+        heroConfig.overlayOpacity > 0 ? "p-6 sm:p-8" : ""
+      }`}
+      style={heroBackdropStyle}
+    >
+      {heroConfig.eyebrow && (
+        <div
+          className={`mb-3.5 flex items-center gap-3 sm:mb-4 ${
+            heroIsCenter ? "justify-center" : ""
+          }`}
+        >
+          <span
+            className={`h-px w-8 ${customHeroLightText ? "bg-[#d6c4a4]" : "bg-[#8e6e3f]"}`}
+            aria-hidden="true"
+          />
+          <p
+            className={`text-[10px] font-medium uppercase tracking-[0.28em] ${
+              customHeroLightText ? "text-[#d6c4a4]" : "text-[#8e6e3f]"
+            }`}
+          >
+            {heroConfig.eyebrow}
+          </p>
+        </div>
+      )}
+
+      <h1
+        className={`font-serif text-[2.2rem] font-normal leading-[1.07] tracking-[-0.01em] sm:text-[3.1rem] xl:text-[3.65rem] ${
+          customHeroLightText ? "text-[#fbf9f6]" : "text-[#161311]"
+        }`}
+      >
+        {heroConfig.headlineBefore}{" "}
+        {heroConfig.headlineAccent && (
+          <em
+            className={`italic ${
+              customHeroLightText ? "text-[#e7a592]" : "text-[#a83823]"
+            }`}
+          >
+            {heroConfig.headlineAccent}
+          </em>
+        )}{" "}
+        {heroConfig.headlineAfter}
+      </h1>
+
+      {heroConfig.subheadline && (
+        <p
+          className={`mt-3.5 text-[14px] font-light leading-[1.7] sm:mt-4 sm:text-[15px] ${
+            customHeroLightText ? "text-[#e8e1d6]" : "text-[#4f4740]"
+          }`}
+        >
+          {heroConfig.subheadline}
+        </p>
+      )}
+
+      <div
+        className={`mt-6 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:gap-3.5 ${
+          heroIsCenter ? "sm:justify-center" : "sm:justify-start"
+        }`}
+      >
+        <Link
+          href={heroConfig.primaryCtaHref}
+          className={`group inline-flex items-center justify-center gap-3 px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] transition-colors duration-300 ${
+            customHeroLightText
+              ? "bg-[#a83823] text-[#fbf9f6] hover:bg-[#8c2d1b]"
+              : "bg-[#161311] text-[#fbf9f6] hover:bg-[#a83823]"
+          }`}
+        >
+          <span>{heroConfig.primaryCtaLabel || "Shop Collection"}</span>
+          <ArrowRight
+            className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1"
+            strokeWidth={1.4}
+          />
+        </Link>
+        {heroConfig.secondaryCtaLabel && (
+          <Link
+            href={heroConfig.secondaryCtaHref}
+            className={`inline-flex items-center justify-center border px-6 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] transition-colors duration-300 ${
+              customHeroLightText
+                ? "border-[#f7f4ef]/65 text-[#fbf9f6] hover:bg-[#f7f4ef] hover:text-[#161311]"
+                : "border-[#161311]/60 text-[#161311] hover:bg-[#161311] hover:text-[#fbf9f6]"
+            }`}
+          >
+            {heroConfig.secondaryCtaLabel}
+          </Link>
+        )}
+      </div>
+
+      <div
+        className={`mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-[10px] font-normal uppercase tracking-[0.2em] ${
+          heroIsCenter ? "justify-center" : ""
+        } ${customHeroLightText ? "text-[#ded5c8]" : "text-[#635a52]"}`}
+      >
+        <span className="inline-flex items-center gap-2">
+          <Truck className="h-3.5 w-3.5 text-[#b89a6a]" strokeWidth={1.3} />
+          Tracked Worldwide
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <ShieldCheck className="h-3.5 w-3.5 text-[#b89a6a]" strokeWidth={1.3} />
+          14-Day Returns
+        </span>
+      </div>
+    </div>
+  );
 
   return (
     <div>
@@ -136,145 +249,65 @@ export default async function HomePage() {
           className="relative overflow-hidden border-b border-[#e5ded3]"
           style={{ backgroundColor: heroConfig.bgColor }}
         >
-          {/* Background Product Cutout */}
-          <div
-            className={`pointer-events-none absolute inset-0 flex items-start justify-center pt-4 lg:items-end lg:pt-0 ${heroAlignClass}`}
-          >
-            <img
-              src={customHeroImgUrl}
-              alt={heroConfig.productTitle ?? heroConfig.eyebrow}
-              referrerPolicy="no-referrer"
-              className={
-                heroConfig.imageFit === "cover"
-                  ? "h-full w-full object-cover object-top"
-                  : "h-[60%] w-auto max-w-full object-contain object-top lg:h-[96%] lg:max-w-[64%] lg:object-bottom"
-              }
-              style={{
-                transform: `translate(${heroConfig.imageOffsetX}%, ${heroConfig.imageOffsetY}%) scale(${heroConfig.imageScale})`,
-                transformOrigin: "center bottom",
-              }}
-            />
-          </div>
-
-          {/* Foreground Copy (optional solid translucent text backdrop — zero CSS gradients) */}
-          <div
-            className={`relative z-10 mx-auto flex min-h-[540px] max-w-[1440px] flex-col justify-end px-5 py-10 sm:min-h-[600px] sm:px-8 lg:min-h-[650px] lg:px-12 lg:py-16 ${heroCopyAlignClass}`}
-          >
-            <div
-              className={`w-full max-w-xl ${heroConfig.overlayOpacity > 0 ? "p-6 sm:p-8" : ""}`}
-              style={
-                heroConfig.overlayOpacity > 0
-                  ? {
-                      backgroundColor: customHeroLightText
-                        ? `rgba(22, 19, 17, ${Math.min(0.85, heroConfig.overlayOpacity / 100)})`
-                        : `rgba(251, 249, 246, ${Math.min(0.88, heroConfig.overlayOpacity / 100)})`,
-                    }
-                  : undefined
-              }
-            >
-              {heroConfig.eyebrow && (
-                <div
-                  className={`mb-4 flex items-center gap-3 sm:mb-6 ${
-                    heroConfig.imageAlign === "left"
-                      ? "lg:justify-end"
-                      : heroConfig.imageAlign === "center"
-                      ? "lg:justify-center"
-                      : ""
-                  }`}
-                >
-                  <span
-                    className={`h-px w-8 ${customHeroLightText ? "bg-[#d6c4a4]" : "bg-[#8e6e3f]"}`}
-                    aria-hidden="true"
-                  />
-                  <p
-                    className={`text-[10px] font-medium uppercase tracking-[0.28em] ${
-                      customHeroLightText ? "text-[#d6c4a4]" : "text-[#8e6e3f]"
-                    }`}
-                  >
-                    {heroConfig.eyebrow}
-                  </p>
+          {heroIsCenter ? (
+            heroIsCover ? (
+              <>
+                <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                  {heroImageEl}
                 </div>
-              )}
-
-              <h1
-                className={`font-serif text-[2.25rem] font-normal leading-[1.08] tracking-[-0.01em] sm:text-[3.4rem] xl:text-[4rem] ${
-                  customHeroLightText ? "text-[#fbf9f6]" : "text-[#161311]"
+                <div className="relative z-10 mx-auto flex min-h-[460px] max-w-[1240px] flex-col items-center justify-center px-5 py-10 sm:min-h-[500px] sm:px-8 lg:min-h-[540px]">
+                  {heroCopyEl}
+                </div>
+              </>
+            ) : (
+              <div className="mx-auto flex max-w-3xl flex-col items-center justify-center gap-5 px-5 py-8 sm:px-8 lg:py-10">
+                <div className="flex h-[260px] w-full items-end justify-center overflow-hidden sm:h-[320px] lg:h-[360px]">
+                  {heroImageEl}
+                </div>
+                {heroCopyEl}
+              </div>
+            )
+          ) : heroIsCover ? (
+            <div className="grid grid-cols-1 items-stretch lg:grid-cols-12">
+              <div
+                className={`flex flex-col justify-center px-5 py-8 sm:px-8 sm:py-10 lg:col-span-6 lg:min-h-[500px] lg:py-12 ${
+                  heroIsLeft
+                    ? "order-2 lg:order-2 lg:items-start lg:pl-8 lg:pr-10 xl:pl-12"
+                    : "order-2 lg:order-1 lg:items-end lg:pl-10 lg:pr-8 xl:pr-12"
                 }`}
               >
-                {heroConfig.headlineBefore}{" "}
-                {heroConfig.headlineAccent && (
-                  <em
-                    className={`italic ${
-                      customHeroLightText ? "text-[#e7a592]" : "text-[#a83823]"
-                    }`}
-                  >
-                    {heroConfig.headlineAccent}
-                  </em>
-                )}{" "}
-                {heroConfig.headlineAfter}
-              </h1>
-
-              {heroConfig.subheadline && (
-                <p
-                  className={`mt-4 text-[14px] font-light leading-[1.8] sm:mt-6 sm:text-[15px] ${
-                    customHeroLightText ? "text-[#e8e1d6]" : "text-[#4f4740]"
-                  }`}
-                >
-                  {heroConfig.subheadline}
-                </p>
-              )}
-
-              <div
-                className={`mt-7 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:gap-4 ${heroCtaAlignClass}`}
-              >
-                <Link
-                  href={heroConfig.primaryCtaHref}
-                  className={`group inline-flex items-center justify-center gap-3 px-8 py-4 text-[11px] font-medium uppercase tracking-[0.22em] transition-colors duration-300 ${
-                    customHeroLightText
-                      ? "bg-[#a83823] text-[#fbf9f6] hover:bg-[#8c2d1b]"
-                      : "bg-[#161311] text-[#fbf9f6] hover:bg-[#a83823]"
-                  }`}
-                >
-                  <span>{heroConfig.primaryCtaLabel || "Shop Collection"}</span>
-                  <ArrowRight
-                    className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1"
-                    strokeWidth={1.4}
-                  />
-                </Link>
-                {heroConfig.secondaryCtaLabel && (
-                  <Link
-                    href={heroConfig.secondaryCtaHref}
-                    className={`inline-flex items-center justify-center border px-7 py-4 text-[11px] font-medium uppercase tracking-[0.22em] transition-colors duration-300 ${
-                      customHeroLightText
-                        ? "border-[#f7f4ef]/65 text-[#fbf9f6] hover:bg-[#f7f4ef] hover:text-[#161311]"
-                        : "border-[#161311]/60 text-[#161311] hover:bg-[#161311] hover:text-[#fbf9f6]"
-                    }`}
-                  >
-                    {heroConfig.secondaryCtaLabel}
-                  </Link>
-                )}
+                {heroCopyEl}
               </div>
-
               <div
-                className={`mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-[10px] font-normal uppercase tracking-[0.2em] ${
-                  heroConfig.imageAlign === "left"
-                    ? "lg:justify-end"
-                    : heroConfig.imageAlign === "center"
-                    ? "lg:justify-center"
-                    : ""
-                } ${customHeroLightText ? "text-[#ded5c8]" : "text-[#635a52]"}`}
+                className={`relative h-[320px] overflow-hidden sm:h-[400px] lg:col-span-6 lg:h-[520px] xl:h-[540px] ${
+                  heroIsLeft ? "order-1 lg:order-1" : "order-1 lg:order-2"
+                }`}
               >
-                <span className="inline-flex items-center gap-2">
-                  <Truck className="h-3.5 w-3.5 text-[#b89a6a]" strokeWidth={1.3} />
-                  Tracked Worldwide
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#b89a6a]" strokeWidth={1.3} />
-                  14-Day Returns
-                </span>
+                {heroImageEl}
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="mx-auto grid max-w-[1240px] grid-cols-1 items-center gap-6 px-5 py-7 sm:px-8 sm:py-9 lg:min-h-[500px] lg:grid-cols-12 lg:gap-10 lg:px-10 lg:py-8">
+              <div
+                className={`flex ${
+                  heroIsLeft
+                    ? "order-2 lg:order-2 lg:col-span-6 lg:justify-start"
+                    : "order-2 lg:order-1 lg:col-span-6 lg:justify-end"
+                }`}
+              >
+                {heroCopyEl}
+              </div>
+              <div
+                className={`flex h-[300px] items-center justify-center overflow-hidden sm:h-[380px] lg:col-span-6 lg:h-[460px] ${
+                  heroIsLeft
+                    ? "order-1 lg:order-1 lg:justify-end"
+                    : "order-1 lg:order-2 lg:justify-start"
+                }`}
+              >
+                {heroImageEl}
+              </div>
+            </div>
+          )}
         </section>
       ) : (
       <section className="border-b border-[#e5ded3] bg-[#f3efe8]">
