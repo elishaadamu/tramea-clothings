@@ -330,7 +330,7 @@ export function HomeCatalogExplorer({
     <section
       ref={sectionRef}
       id="collection"
-      className="mx-auto max-w-[1440px] scroll-mt-20 px-4 py-12 sm:px-6 sm:py-16 lg:px-10"
+      className="mx-auto max-w-[1400px] scroll-mt-20 px-4 py-12 sm:px-6 sm:py-16 lg:px-10"
     >
       {/* Section Heading */}
       <div className="flex flex-col justify-between gap-4 border-b border-[#e5ded3] pb-6 sm:flex-row sm:items-end">

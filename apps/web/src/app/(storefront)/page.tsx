@@ -140,8 +140,8 @@ export default async function HomePage() {
     <div
       className={`relative w-full ${
         heroIsCenter
-          ? "max-w-[290px] sm:max-w-[330px] aspect-[4/5]"
-          : "max-w-[330px] sm:max-w-[390px] lg:max-w-[420px] aspect-[4/5]"
+          ? "max-w-[300px] sm:max-w-[340px] aspect-[4/5]"
+          : "max-w-[350px] sm:max-w-[420px] lg:max-w-[480px] aspect-[4/5]"
       }`}
     >
       {/* Delicate offset hairline outline behind the arch */}
@@ -172,7 +172,7 @@ export default async function HomePage() {
   ) : null;
   const heroCopyEl = (
     <div
-      className={`w-full ${heroIsCenter ? "max-w-xl text-center" : "max-w-[470px] text-left"} ${
+      className={`w-full ${heroIsCenter ? "max-w-xl text-center" : "max-w-[620px] text-left"} ${
         heroConfig.overlayOpacity > 0 ? "rounded-xl p-6 sm:p-8" : ""
       }`}
       style={heroBackdropStyle}
@@ -198,7 +198,7 @@ export default async function HomePage() {
       )}
 
       <h1
-        className={`font-serif text-[2.3rem] font-normal leading-[1.07] tracking-[-0.01em] sm:text-[3.2rem] xl:text-[3.75rem] ${
+        className={`font-serif text-[2.3rem] font-normal leading-[1.06] tracking-[-0.01em] sm:text-[3.35rem] xl:text-[4.25rem] ${
           customHeroLightText ? "text-[#fbf9f6]" : "text-[#161311]"
         }`}
       >
@@ -284,17 +284,17 @@ export default async function HomePage() {
           style={{ backgroundColor: heroConfig.bgColor }}
         >
           {heroIsCenter ? (
-            <div className="mx-auto flex max-w-3xl flex-col items-center justify-center gap-7 px-5 py-10 sm:px-8 lg:py-12">
+            <div className="mx-auto flex max-w-[1400px] flex-col items-center justify-center gap-7 px-4 py-10 sm:px-6 lg:px-10 lg:py-12">
               {heroArchComposition}
               {heroCopyEl}
             </div>
           ) : (
-            <div className="mx-auto grid max-w-[1220px] grid-cols-1 items-center gap-8 px-5 py-9 sm:px-8 sm:py-11 lg:grid-cols-12 lg:gap-10 lg:px-10 lg:py-12">
+            <div className="mx-auto grid max-w-[1400px] grid-cols-1 items-center gap-8 px-4 py-9 sm:px-6 sm:py-11 lg:grid-cols-12 lg:gap-10 lg:px-10 lg:py-12">
               <div
-                className={`flex ${
+                className={`flex justify-center ${
                   heroIsLeft
-                    ? "order-2 lg:order-2 lg:col-span-6 lg:justify-start"
-                    : "order-2 lg:order-1 lg:col-span-6 lg:justify-end"
+                    ? "order-2 lg:order-2 lg:col-span-7 lg:justify-end"
+                    : "order-2 lg:order-1 lg:col-span-7 lg:justify-start"
                 }`}
               >
                 {heroCopyEl}
@@ -302,8 +302,8 @@ export default async function HomePage() {
               <div
                 className={`flex justify-center ${
                   heroIsLeft
-                    ? "order-1 lg:order-1 lg:col-span-6 lg:justify-end"
-                    : "order-1 lg:order-2 lg:col-span-6 lg:justify-start"
+                    ? "order-1 lg:order-1 lg:col-span-5 lg:justify-start"
+                    : "order-1 lg:order-2 lg:col-span-5 lg:justify-end"
                 }`}
               >
                 {heroArchComposition}
@@ -313,10 +313,10 @@ export default async function HomePage() {
         </section>
       ) : (
       <section className="overflow-hidden border-b border-[#e5ded3] bg-[#f3efe8]">
-        <div className="mx-auto grid max-w-[1220px] grid-cols-1 items-center gap-8 px-5 py-10 sm:px-8 sm:py-12 lg:grid-cols-12 lg:gap-10 lg:px-10 lg:py-14">
+        <div className="mx-auto grid max-w-[1400px] grid-cols-1 items-center gap-8 px-4 py-10 sm:px-6 sm:py-12 lg:grid-cols-12 lg:gap-10 lg:px-10 lg:py-14">
           {/* Left Column: Serene Editorial Story */}
-          <div className="order-2 flex justify-center lg:order-1 lg:col-span-6 lg:justify-end">
-            <div className="w-full max-w-[470px] text-left">
+          <div className="order-2 flex justify-center lg:order-1 lg:col-span-7 lg:justify-start">
+            <div className="w-full max-w-[620px] text-left">
               <div className="mb-4 flex items-center gap-3 sm:mb-5">
                 <span className="h-px w-8 bg-[#8e6e3f]" aria-hidden="true" />
                 <p className="text-[10px] font-normal uppercase tracking-[0.28em] text-[#8e6e3f]">
@@ -324,13 +324,13 @@ export default async function HomePage() {
                 </p>
               </div>
 
-              <h1 className="font-serif text-[2.35rem] font-normal leading-[1.07] tracking-[-0.01em] text-[#161311] sm:text-[3.3rem] xl:text-[3.85rem]">
+              <h1 className="font-serif text-[2.35rem] font-normal leading-[1.06] tracking-[-0.01em] text-[#161311] sm:text-[3.4rem] xl:text-[4.25rem]">
                 Timeless pieces,
                 <br />
                 composed for <em className="italic text-[#a83823]">effortless</em> poise.
               </h1>
 
-              <p className="mt-4 text-[14px] font-light leading-[1.75] text-[#635a52] sm:text-[15px] sm:leading-[1.85]">
+              <p className="mt-4 max-w-lg text-[14px] font-light leading-[1.75] text-[#635a52] sm:text-[15px] sm:leading-[1.85]">
                 Thoughtfully curated women&apos;s ready-to-wear, delicate silk intimates, unprocessed virgin human hair, fine jewelry, and finishing accessories for the discerning woman.
               </p>
 
@@ -373,8 +373,8 @@ export default async function HomePage() {
           </div>
 
           {/* Right Column: Arched Editorial Portrait Frame */}
-          <div className="order-1 flex flex-col items-center lg:order-2 lg:col-span-6 lg:items-start">
-            <div className="relative w-full max-w-[340px] sm:max-w-[400px] lg:max-w-[420px]">
+          <div className="order-1 flex flex-col items-center lg:order-2 lg:col-span-5 lg:items-end">
+            <div className="relative w-full max-w-[350px] sm:max-w-[420px] lg:max-w-[480px]">
               <div className="relative aspect-[4/5] w-full">
                 {/* Offset hairline outline */}
                 <div
@@ -487,7 +487,7 @@ export default async function HomePage() {
 
       {/* 3. SEASONAL OFFER BANNER (driven by live admin discount codes) */}
       <section className="bg-[#181412] text-[#f7f4ef]">
-        <div className="mx-auto flex max-w-[1400px] flex-col items-start justify-between gap-8 px-6 py-20 lg:flex-row lg:items-center lg:px-10">
+        <div className="mx-auto flex max-w-[1400px] flex-col items-start justify-between gap-8 px-4 py-20 sm:px-6 lg:flex-row lg:items-center lg:px-10">
           <div className="w-full max-w-xl">
             <p className="text-[10px] font-normal uppercase tracking-[0.26em] text-[#b89a6a]">
               {activePromos.length > 0 ? "Seasonal Offer" : "New Season Atelier"}
@@ -524,7 +524,7 @@ export default async function HomePage() {
 
       {/* 4. CLIENT APPRECIATION & REVIEWS (real approved reviews first; clearly labeled sample stories otherwise) */}
       <section className="border-y border-[#e5ded3] bg-[#f1ede6]">
-        <div className="mx-auto max-w-[1400px] px-6 py-20 lg:px-10">
+        <div className="mx-auto max-w-[1400px] px-4 py-20 sm:px-6 lg:px-10">
           <div className="text-center">
             <div className="inline-flex items-center gap-1 text-[#8e6e3f]" aria-label="4.9 out of 5 average rating">
               {[0, 1, 2, 3, 4].map((i) => (
@@ -616,7 +616,7 @@ export default async function HomePage() {
       </section>
 
       {/* 9. SERENE 4-COLUMN ATELIER PROMISES */}
-      <section className="mx-auto max-w-[1400px] px-6 py-16 lg:px-10">
+      <section className="mx-auto max-w-[1400px] px-4 py-16 sm:px-6 lg:px-10">
         <div className="grid gap-8 border-b border-[#e5ded3] pb-14 text-center sm:grid-cols-2 lg:grid-cols-4">
           {[
             { icon: Truck, title: "Tracked Worldwide", text: "Dispatched globally with step-by-step tracking updates." },
@@ -639,7 +639,7 @@ export default async function HomePage() {
 
       {/* 6. NEWSLETTER BAND */}
       <section className="bg-[#f7f4ef]">
-        <div className="mx-auto flex max-w-[1400px] flex-col items-start justify-between gap-8 px-6 pb-20 lg:flex-row lg:items-center lg:px-10">
+        <div className="mx-auto flex max-w-[1400px] flex-col items-start justify-between gap-8 px-4 pb-20 sm:px-6 lg:flex-row lg:items-center lg:px-10">
           <div>
             <p className="text-[10px] font-normal uppercase tracking-[0.26em] text-[#a83823]">
               Stay in the Know

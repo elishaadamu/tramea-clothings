@@ -839,8 +839,8 @@ export default function AdminHeroPage() {
               <div
                 className={`mx-auto grid items-center gap-8 ${
                   isPreviewMobile
-                    ? "grid-cols-1 px-5 py-8"
-                    : "max-w-[1120px] grid-cols-12 px-8 py-10"
+                    ? "grid-cols-1 px-4 py-8"
+                    : "max-w-[1400px] grid-cols-12 px-8 py-10"
                 }`}
               >
                 <div
@@ -848,8 +848,8 @@ export default function AdminHeroPage() {
                     isPreviewMobile
                       ? "order-2 justify-center"
                       : isHeroLeft
-                      ? "order-2 col-span-6 justify-start"
-                      : "order-1 col-span-6 justify-end"
+                      ? "order-2 col-span-7 justify-end"
+                      : "order-1 col-span-7 justify-start"
                   }`}
                 >
                   {previewCopyEl}
@@ -859,8 +859,8 @@ export default function AdminHeroPage() {
                     isPreviewMobile
                       ? "order-1 justify-center"
                       : isHeroLeft
-                      ? "order-1 col-span-6 justify-end"
-                      : "order-2 col-span-6 justify-start"
+                      ? "order-1 col-span-5 justify-start"
+                      : "order-2 col-span-5 justify-end"
                   }`}
                 >
                   {previewArchComposition}

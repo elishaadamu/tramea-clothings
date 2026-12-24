@@ -109,7 +109,7 @@ export function StoreHeader() {
     <>
     <header className="sticky top-0 z-40 w-full border-b border-[#d6cec2] bg-[#f7f4ef]">
       {/* Main Nav */}
-      <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-2 px-3 sm:h-18 sm:px-6 lg:px-10">
+      <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-2 px-4 sm:h-18 sm:px-6 lg:px-10">
         <div className="flex min-w-0 items-center gap-2 sm:gap-4">
           <button
             type="button"
