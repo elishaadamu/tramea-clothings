@@ -176,7 +176,7 @@ export async function queryStorefrontProducts(params: ProductFilterParams = {}) 
               .filter((v) => v.color)
               .map((v) => [v.color!, { name: v.color!, hex: resolveColorHex(v.color, v.colorHex) }])
           ).values()
-        ),
+        ).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })),
         inStock: p.variants.some((v) => v.availabilityStatus !== "OUT_OF_STOCK"),
         reviewCount: p.reviews.length,
         avgRating: Number(avgRating.toFixed(1)),

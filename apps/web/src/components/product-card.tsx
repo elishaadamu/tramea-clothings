@@ -155,6 +155,10 @@ export function ProductCard({ product }: { product: ProductCardData }) {
               const hex = resolveColorHex(c.name, c.hex);
               const light = isLightSwatch(hex);
               const isPreviewed = previewColor === c.name;
+              const swatchImg =
+                hex.toUpperCase() === "#635A52"
+                  ? product.colorImages?.[c.name.trim().toLowerCase()]
+                  : undefined;
               return (
                 <Link
                   key={c.name}
@@ -165,15 +169,26 @@ export function ProductCard({ product }: { product: ProductCardData }) {
                   onMouseLeave={() => setPreviewColor(null)}
                   onFocus={() => setPreviewColor(c.name)}
                   onBlur={() => setPreviewColor(null)}
-                  className={`h-3.5 w-3.5 border transition ${
+                  className={`h-3.5 w-3.5 overflow-hidden border transition ${
                     isPreviewed
                       ? "border-[#161311] ring-1 ring-[#a83823] ring-offset-1"
                       : light
                       ? "border-[#635a52]"
                       : "border-[#b5aa9a]"
                   }`}
-                  style={{ backgroundColor: hex }}
-                />
+                  style={swatchImg ? undefined : { backgroundColor: hex }}
+                >
+                  {swatchImg && (
+                    <img
+                      src={swatchImg}
+                      alt=""
+                      aria-hidden="true"
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover"
+                    />
+                  )}
+                </Link>
               );
             })}
           </div>

@@ -73,22 +73,28 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
             .filter((v) => v.color)
             .map((v) => {
               const name = v.color!;
+              const colorKey = name.trim().toLowerCase();
               const colorVariants = product.variants.filter((pv) => pv.color === name);
               const anyInStock = colorVariants.some(
                 (pv) => pv.availabilityStatus !== "OUT_OF_STOCK" && pv.stock > 0
               );
+              const imageUrl =
+                product.images.find(
+                  (img) => img.variantColor?.trim().toLowerCase() === colorKey
+                )?.url ?? null;
               return [
                 name,
                 {
                   name,
                   hex: resolveColorHex(name, v.colorHex),
+                  imageUrl,
                   inStock: anyInStock,
                 },
               ];
             })
         ).values()
-      ),
-    [product.variants]
+      ).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })),
+    [product.variants, product.images]
   );
 
   const sizeOptions = useMemo(
@@ -133,7 +139,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
   React.useEffect(() => {
     if (!selectedColor) return;
     const matchIdx = product.images.findIndex(
-      (img) => img.variantColor?.toLowerCase() === selectedColor.toLowerCase()
+      (img) => img.variantColor?.trim().toLowerCase() === selectedColor.trim().toLowerCase()
     );
     if (matchIdx >= 0) setActiveImageIdx(matchIdx);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -160,7 +166,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
     }
 
     const matchingImageIdx = product.images.findIndex(
-      (img) => img.variantColor?.toLowerCase() === colorName.toLowerCase()
+      (img) => img.variantColor?.trim().toLowerCase() === colorName.trim().toLowerCase()
     );
     if (matchingImageIdx >= 0) {
       setActiveImageIdx(matchingImageIdx);
@@ -296,7 +302,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
     <div className="mx-auto max-w-[1400px] px-6 py-12 lg:px-10">
       <div className="grid gap-12 lg:grid-cols-12">
         {/* Image Gallery */}
-        <div className="lg:col-span-7">
+        <div className="min-w-0 lg:col-span-7">
           <div className="relative aspect-[3/4] w-full overflow-hidden border border-[#e5ded3] bg-[#f1ede6]">
             <img
               src={activeImage.url}
@@ -341,7 +347,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
         </div>
 
         {/* Product Info & Variant Purchase Panel */}
-        <div className="lg:col-span-5">
+        <div className="min-w-0 lg:col-span-5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6e542e]">
             {product.categoryName}
           </p>
@@ -393,7 +399,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#635a52]">
                 Colour: <span className="text-[#161311]">{selectedColor}</span>
               </p>
-              <div className="mt-2.5 flex flex-wrap gap-2.5">
+              <div className="mt-2.5 flex flex-wrap gap-2">
                 {colors.map((c) => {
                   const active = c.name === selectedColor;
                   const light = isLightSwatch(c.hex);
@@ -403,7 +409,9 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
                       type="button"
                       aria-pressed={active}
                       onClick={() => handleSelectColor(c.name)}
-                      className={`inline-flex items-center gap-2 border px-3 py-2 text-xs transition ${
+                      className={`inline-flex items-center gap-2 border text-xs transition ${
+                        c.imageUrl ? "py-1.5 pl-1.5 pr-3" : "px-3 py-2"
+                      } ${
                         active
                           ? "border-[#161311] bg-[#ede8df] font-semibold ring-1 ring-[#a83823]"
                           : c.inStock
@@ -411,16 +419,37 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
                           : "border-[#d6cec2] bg-[#f7f4ef] text-[#9c9288] hover:border-[#635a52]"
                       }`}
                     >
-                      <span
-                        className={`inline-flex h-4 w-4 items-center justify-center border ${
-                          light ? "border-[#635a52]" : "border-[#b5aa9a]"
-                        } ${!c.inStock ? "opacity-45" : ""}`}
-                        style={{ backgroundColor: c.hex }}
-                      >
-                        {active && (
-                          <Check className={`h-2.5 w-2.5 ${light ? "text-[#161311]" : "text-[#f7f4ef]"}`} />
-                        )}
-                      </span>
+                      {c.imageUrl ? (
+                        <span
+                          className={`relative inline-flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden border border-[#b5aa9a] bg-[#f1ede6] ${
+                            !c.inStock ? "opacity-45" : ""
+                          }`}
+                        >
+                          <img
+                            src={c.imageUrl}
+                            alt=""
+                            aria-hidden="true"
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-cover"
+                          />
+                          {active && (
+                            <span className="absolute inset-0 flex items-center justify-center bg-[#161311]/45">
+                              <Check className="h-3 w-3 text-[#f7f4ef]" />
+                            </span>
+                          )}
+                        </span>
+                      ) : (
+                        <span
+                          className={`inline-flex h-4 w-4 shrink-0 items-center justify-center border ${
+                            light ? "border-[#635a52]" : "border-[#b5aa9a]"
+                          } ${!c.inStock ? "opacity-45" : ""}`}
+                          style={{ backgroundColor: c.hex }}
+                        >
+                          {active && (
+                            <Check className={`h-2.5 w-2.5 ${light ? "text-[#161311]" : "text-[#f7f4ef]"}`} />
+                          )}
+                        </span>
+                      )}
                       <span className={!c.inStock ? "line-through" : ""}>{c.name}</span>
                     </button>
                   );
@@ -497,23 +526,23 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
           </div>
 
           {/* Quantity + CTA */}
-          <div className="mt-6 flex gap-3">
-            <div className="flex items-center border border-[#161311] bg-white">
+          <div className="mt-6 flex min-w-0 items-stretch gap-2 sm:gap-3">
+            <div className="flex shrink-0 items-center border border-[#161311] bg-white">
               <button
                 type="button"
                 aria-label="Decrease quantity"
                 onClick={() => setQty((q) => Math.max(1, q - 1))}
-                className="px-3 py-3.5 hover:bg-[#ede8df]"
+                className="px-2.5 py-3 hover:bg-[#ede8df] sm:px-3 sm:py-3.5"
               >
                 <Minus className="h-3.5 w-3.5" />
               </button>
-              <span className="min-w-10 text-center font-mono text-sm tabular-nums">{qty}</span>
+              <span className="w-7 text-center font-mono text-sm tabular-nums sm:w-9">{qty}</span>
               <button
                 type="button"
                 aria-label="Increase quantity"
                 disabled={!activeVariant || qty >= activeVariant.stock}
                 onClick={() => setQty((q) => Math.min(activeVariant?.stock ?? 10, q + 1))}
-                className="px-3 py-3.5 hover:bg-[#ede8df] disabled:opacity-40"
+                className="px-2.5 py-3 hover:bg-[#ede8df] disabled:opacity-40 sm:px-3 sm:py-3.5"
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
@@ -522,7 +551,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
               type="button"
               disabled={!inStock || adding}
               onClick={() => void handleAddToCart()}
-              className="flex-1 bg-[#a83823] px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#f7f4ef] transition hover:bg-[#8c2d1b] disabled:cursor-not-allowed disabled:bg-[#b5aa9a]"
+              className="min-w-0 flex-1 whitespace-nowrap bg-[#a83823] px-2.5 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#f7f4ef] transition hover:bg-[#8c2d1b] disabled:cursor-not-allowed disabled:bg-[#b5aa9a] sm:px-6 sm:py-3.5 sm:text-xs sm:tracking-[0.16em]"
             >
               {!inStock ? "Unavailable" : adding ? "Adding..." : "Add to Bag"}
             </button>
@@ -530,7 +559,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
               type="button"
               aria-label="Save to wishlist"
               onClick={() => void handleWishlist()}
-              className="border border-[#161311] px-4 transition hover:bg-[#161311] hover:text-[#f7f4ef]"
+              className="inline-flex shrink-0 items-center justify-center border border-[#161311] px-3 transition hover:bg-[#161311] hover:text-[#f7f4ef] sm:px-4"
             >
               <Heart className="h-4 w-4" fill={wishlisted ? "#a83823" : "none"} />
             </button>
