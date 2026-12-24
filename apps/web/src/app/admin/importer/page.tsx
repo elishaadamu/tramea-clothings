@@ -52,6 +52,20 @@ export default function AdminImporterPage() {
   const [supplierId, setSupplierId] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchPageSize, setSearchPageSize] = useState(40);
+  const [searchSort, setSearchSort] = useState("default");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [totalCount, setTotalCount] = useState<number | null>(null);
+  const [activeMode, setActiveMode] = useState<"search" | "hot">("search");
+  const [activeFeedName, setActiveFeedName] = useState<string | undefined>(undefined);
+  const [searchDebug, setSearchDebug] = useState<{
+    querySent: string;
+    sortSent: string;
+    rawKeys: string[];
+    rawSnippet?: string;
+    firstId: string | null;
+  } | null>(null);
   const [searchResults, setSearchResults] = useState<PreviewProduct[]>([]);
   const [availableFeeds, setAvailableFeeds] = useState<string[]>([]);
   const [resultsLabel, setResultsLabel] = useState<string | null>(null);
@@ -342,33 +356,75 @@ export default function AdminImporterPage() {
     }
   }
 
-  async function runSearch(queryOverride?: string) {
+  async function runSearch(queryOverride?: string, page = 1, append = false, sortOverride?: string) {
     const q = (queryOverride ?? searchQuery).trim();
+    const effectiveSort = sortOverride ?? searchSort;
     if (queryOverride !== undefined) setSearchQuery(q);
+    if (!append) {
+      setSearchResults([]);
+      setSearchDebug(null);
+    }
+    setActiveMode("search");
+    setActiveFeedName(undefined);
     setSearching(true);
     setMsg(null);
     try {
       const res = await fetch("/api/admin/importer", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode: "search", supplierId, query: q }),
+        body: JSON.stringify({
+          mode: "search",
+          supplierId,
+          query: q,
+          page,
+          limit: searchPageSize,
+          sortBy: effectiveSort === "default" ? undefined : effectiveSort,
+        }),
       });
-      const data = (await res.json()) as { results?: PreviewProduct[]; error?: string };
+      const data = (await res.json()) as {
+        results?: PreviewProduct[];
+        totalCount?: number | null;
+        page?: number;
+        hasMore?: boolean;
+        debug?: {
+          querySent: string;
+          sortSent: string;
+          rawKeys: string[];
+          rawSnippet?: string;
+          firstId: string | null;
+        };
+        error?: string;
+      };
       if (!res.ok) {
         setMsg({ kind: "err", text: data.error ?? "Search failed" });
         return;
       }
-      setSearchResults(data.results ?? []);
+      const incoming = data.results ?? [];
+      setCurrentPage(data.page ?? page);
+      setTotalCount(data.totalCount ?? null);
+      setHasMore(Boolean(data.hasMore));
+      if (data.debug) setSearchDebug(data.debug);
+      setSearchResults((prev) => {
+        if (!append) return incoming;
+        const seen = new Set(prev.map((p) => p.externalProductId));
+        return [...prev, ...incoming.filter((p) => !seen.has(p.externalProductId))];
+      });
       setResultsLabel(q ? `Search results for "${q}"` : "Catalog results");
-      if ((data.results ?? []).length === 0) {
-        setMsg({ kind: "err", text: "No products matched that search term." });
+      if (incoming.length === 0 && !append) {
+        setMsg({ kind: "err", text: `No products matched "${q || "your search"}".` });
       }
     } finally {
       setSearching(false);
     }
   }
 
-  async function handleHotSales(feedName?: string) {
+  async function handleHotSales(feedName?: string, page = 1, append = false) {
+    if (!append) {
+      setSearchResults([]);
+      setSearchDebug(null);
+    }
+    setActiveMode("hot");
+    setActiveFeedName(feedName);
     setSearching(true);
     setMsg(null);
     try {
@@ -379,12 +435,16 @@ export default function AdminImporterPage() {
           mode: "hot",
           supplierId,
           ...(feedName ? { feedName } : {}),
+          page,
+          limit: searchPageSize,
           sort: "volumeDesc",
         }),
       });
       const data = (await res.json()) as {
         results?: PreviewProduct[];
         feedName?: string;
+        page?: number;
+        hasMore?: boolean;
         availableFeeds?: string[];
         rawSnippet?: string;
         error?: string;
@@ -396,9 +456,17 @@ export default function AdminImporterPage() {
       if (Array.isArray(data.availableFeeds) && data.availableFeeds.length > 0) {
         setAvailableFeeds(data.availableFeeds);
       }
-      setSearchResults(data.results ?? []);
+      const incoming = data.results ?? [];
+      setCurrentPage(data.page ?? page);
+      setTotalCount(null);
+      setHasMore(Boolean(data.hasMore));
+      setSearchResults((prev) => {
+        if (!append) return incoming;
+        const seen = new Set(prev.map((p) => p.externalProductId));
+        return [...prev, ...incoming.filter((p) => !seen.has(p.externalProductId))];
+      });
       setResultsLabel(`Hot Sales · ${data.feedName ?? feedName ?? "DS bestseller"}`);
-      if ((data.results ?? []).length === 0) {
+      if (incoming.length === 0 && !append) {
         const feedHint =
           data.availableFeeds && data.availableFeeds.length > 0
             ? ` Available feeds: ${data.availableFeeds.slice(0, 6).join(", ")}.`
@@ -524,22 +592,49 @@ export default function AdminImporterPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void runSearch();
+            void runSearch(undefined, 1, false);
           }}
-          className="flex gap-2"
+          className="flex flex-wrap gap-2"
         >
           <input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search silk dress, lace wig, satin lingerie, gold cuff..."
-            className="flex-1 border border-[#b5aa9a] px-3 py-2 text-xs"
+            className="min-w-[220px] flex-1 border border-[#b5aa9a] px-3 py-2 text-xs"
           />
+          <select
+            value={searchSort}
+            aria-label="Sort results"
+            onChange={(e) => {
+              const next = e.target.value;
+              setSearchSort(next);
+              if (searchResults.length > 0 && activeMode === "search") {
+                void runSearch(undefined, 1, false, next);
+              }
+            }}
+            className="border border-[#b5aa9a] bg-white px-2.5 py-2 text-xs"
+          >
+            <option value="default">Best Match</option>
+            <option value="ordersDesc">Most Orders</option>
+            <option value="priceAsc">Price: Low to High</option>
+            <option value="priceDesc">Price: High to Low</option>
+          </select>
+          <select
+            value={searchPageSize}
+            aria-label="Items per page"
+            onChange={(e) => setSearchPageSize(Number(e.target.value))}
+            className="border border-[#b5aa9a] bg-white px-2.5 py-2 font-mono text-xs"
+          >
+            <option value={20}>20 / page</option>
+            <option value={40}>40 / page</option>
+            <option value={50}>50 / page</option>
+          </select>
           <button
             type="submit"
             disabled={searching}
             className="inline-flex items-center gap-1.5 border border-[#161311] px-4 py-2 text-xs font-semibold uppercase hover:bg-[#161311] hover:text-[#f7f4ef] disabled:opacity-60"
           >
-            <Search className="h-3.5 w-3.5" /> Search
+            <Search className="h-3.5 w-3.5" /> {searching ? "Searching..." : "Search"}
           </button>
         </form>
 
@@ -580,9 +675,23 @@ export default function AdminImporterPage() {
         )}
 
         {resultsLabel && searchResults.length > 0 && (
-          <p className="pt-2 font-mono text-[11px] text-[#635a52]">
-            {resultsLabel} · {searchResults.length} items
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+            <p className="font-mono text-[11px] text-[#635a52]">
+              {resultsLabel} · Showing {searchResults.length}
+              {totalCount !== null ? ` of ${totalCount.toLocaleString()}` : ""} items · Page {currentPage}
+            </p>
+            {searchDebug && (
+              <details className="text-[10px] text-[#635a52]">
+                <summary className="cursor-pointer font-mono uppercase hover:text-[#161311]">
+                  API Diagnostics
+                </summary>
+                <div className="mt-1 max-w-xl break-all border border-[#d6cec2] bg-[#f7f4ef] p-2 font-mono">
+                  query=&quot;{searchDebug.querySent}&quot; · sort={searchDebug.sortSent} · firstId={searchDebug.firstId ?? "none"} · keys=[{searchDebug.rawKeys.join(",")}]
+                  {searchDebug.rawSnippet ? ` · raw=${searchDebug.rawSnippet}` : ""}
+                </div>
+              </details>
+            )}
+          </div>
         )}
 
         {searchResults.length > 0 && (
@@ -627,6 +736,53 @@ export default function AdminImporterPage() {
                 </button>
               </div>
             ))}
+          </div>
+        )}
+
+        {/* Pagination / Load More Controls */}
+        {searchResults.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#d6cec2] pt-5">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={searching || currentPage <= 1}
+                onClick={() =>
+                  activeMode === "hot"
+                    ? void handleHotSales(activeFeedName, Math.max(1, currentPage - 1), false)
+                    : void runSearch(undefined, Math.max(1, currentPage - 1), false)
+                }
+                className="border border-[#d6cec2] bg-white px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] disabled:opacity-40"
+              >
+                Prev Page
+              </button>
+              <span className="font-mono text-xs text-[#635a52]">Page {currentPage}</span>
+              <button
+                type="button"
+                disabled={searching || !hasMore}
+                onClick={() =>
+                  activeMode === "hot"
+                    ? void handleHotSales(activeFeedName, currentPage + 1, false)
+                    : void runSearch(undefined, currentPage + 1, false)
+                }
+                className="border border-[#d6cec2] bg-white px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] disabled:opacity-40"
+              >
+                Next Page
+              </button>
+            </div>
+            {hasMore && (
+              <button
+                type="button"
+                disabled={searching}
+                onClick={() =>
+                  activeMode === "hot"
+                    ? void handleHotSales(activeFeedName, currentPage + 1, true)
+                    : void runSearch(undefined, currentPage + 1, true)
+                }
+                className="bg-[#161311] px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#f7f4ef] hover:bg-[#a83823] disabled:opacity-50"
+              >
+                {searching ? "Loading More..." : `Load More (+${searchPageSize})`}
+              </button>
+            )}
           </div>
         )}
       </div>

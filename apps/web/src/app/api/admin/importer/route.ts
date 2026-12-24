@@ -94,6 +94,9 @@ export async function POST(req: Request) {
       supplierId?: string;
       sourceUrl?: string;
       query?: string;
+      page?: number;
+      limit?: number;
+      sortBy?: string;
       feedName?: string;
       sort?: "volumeDesc" | "priceAsc" | "priceDesc" | "discountDesc";
       supplierProductId?: string;
@@ -118,23 +121,37 @@ export async function POST(req: Request) {
         : await db.supplier.findFirst({ where: { adapterKey: "aliexpress" } });
       const adapterKey = selectedSupplier?.adapterKey ?? "mock";
       const provider = await resolveProviderForSupplier(store.id, adapterKey);
+      const page = Math.max(1, Math.min(50, Math.floor(Number(body.page ?? 1) || 1)));
+      const limit = Math.min(50, Math.max(1, Math.floor(Number(body.limit ?? 40) || 40)));
       if (provider instanceof AliExpressProvider) {
         const meta = await provider.getRecommendFeedWithMeta({
           feedName: body.feedName,
           sort: body.sort ?? "volumeDesc",
-          limit: 16,
+          page,
+          limit,
         });
         return NextResponse.json({
           results: meta.products,
           isDemo: false,
           adapterKey,
           feedName: meta.feedName,
+          page: meta.page,
+          pageSize: meta.pageSize,
+          hasMore: meta.hasMore,
           availableFeeds: meta.availableFeeds,
           rawSnippet: meta.rawSnippet,
         });
       }
-      const results = await provider.searchProducts(body.query ?? "", { limit: 16 });
-      return NextResponse.json({ results, isDemo: provider.isDemo, adapterKey, feedName: "DEMO catalog" });
+      const results = await provider.searchProducts(body.query ?? "", { limit });
+      return NextResponse.json({
+        results,
+        isDemo: provider.isDemo,
+        adapterKey,
+        feedName: "DEMO catalog",
+        page: 1,
+        pageSize: limit,
+        hasMore: false,
+      });
     }
 
     // Search selected supplier catalogue (Mock OR live AliExpress)
@@ -144,8 +161,43 @@ export async function POST(req: Request) {
         : await db.supplier.findFirst({ where: { adapterKey: "mock" } });
       const adapterKey = selectedSupplier?.adapterKey ?? "mock";
       const provider = await resolveProviderForSupplier(store.id, adapterKey);
-      const results = await provider.searchProducts(body.query ?? "", { limit: 16 });
-      return NextResponse.json({ results, isDemo: provider.isDemo, adapterKey });
+      const page = Math.max(1, Math.min(50, Math.floor(Number(body.page ?? 1) || 1)));
+      const limit = Math.min(50, Math.max(1, Math.floor(Number(body.limit ?? 40) || 40)));
+
+      if (provider instanceof AliExpressProvider) {
+        const meta = await provider.searchProductsWithMeta(body.query ?? "", {
+          page,
+          limit,
+          sortBy: body.sortBy,
+        });
+        return NextResponse.json({
+          results: meta.products,
+          totalCount: meta.totalCount,
+          page: meta.page,
+          pageSize: meta.pageSize,
+          hasMore: meta.hasMore,
+          isDemo: false,
+          adapterKey,
+          debug: {
+            querySent: meta.querySent,
+            sortSent: meta.sortSent,
+            rawKeys: meta.rawKeys,
+            rawSnippet: meta.rawSnippet,
+            firstId: meta.products[0]?.externalProductId ?? null,
+          },
+        });
+      }
+
+      const results = await provider.searchProducts(body.query ?? "", { limit });
+      return NextResponse.json({
+        results,
+        totalCount: results.length,
+        page: 1,
+        pageSize: limit,
+        hasMore: false,
+        isDemo: provider.isDemo,
+        adapterKey,
+      });
     }
 
     // Publish or Draft-Create a staged SupplierProduct into the storefront catalog

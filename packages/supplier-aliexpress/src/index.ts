@@ -393,13 +393,34 @@ export function normalizeAliExpressProductResponse(
   };
 }
 
-export function normalizeAliExpressSearchResponse(
+export interface AliExpressSearchMetaResult {
+  products: SupplierCatalogProduct[];
+  totalCount: number | null;
+  page: number;
+  pageSize: number;
+  hasMore: boolean;
+  querySent: string;
+  sortSent: string;
+  rawKeys: string[];
+  rawSnippet?: string;
+}
+
+export function normalizeAliExpressSearchPayload(
   rawJson: Record<string, unknown>,
   currency = "USD"
-): SupplierCatalogProduct[] {
-  const resp = rawJson.aliexpress_ds_text_search_response as Record<string, unknown> | undefined;
-  const respResult = (resp?.resp_result as Record<string, unknown> | undefined) ?? resp;
-  const data = (respResult?.result as Record<string, unknown> | undefined) ?? (resp?.data as Record<string, unknown> | undefined);
+): { products: SupplierCatalogProduct[]; totalCount: number | null } {
+  const resp =
+    (rawJson.aliexpress_ds_text_search_response as Record<string, unknown> | undefined) ??
+    (rawJson as Record<string, unknown>);
+  const respResult =
+    (resp.resp_result as Record<string, unknown> | undefined) ??
+    (resp.rsp_result as Record<string, unknown> | undefined) ??
+    resp;
+  const data =
+    (respResult.result as Record<string, unknown> | undefined) ??
+    (resp.result as Record<string, unknown> | undefined) ??
+    (resp.data as Record<string, unknown> | undefined) ??
+    respResult;
   const productsRoot =
     (data?.products as Record<string, unknown> | Record<string, unknown>[] | undefined) ?? undefined;
   const items = Array.isArray(productsRoot)
@@ -407,10 +428,24 @@ export function normalizeAliExpressSearchResponse(
     : asArray(
         (productsRoot?.selection_search_product as Record<string, unknown>[] | undefined) ??
           (productsRoot?.product as Record<string, unknown>[] | undefined) ??
+          (data?.selection_search_product as Record<string, unknown>[] | undefined) ??
           []
       );
 
-  return items.map((it) => {
+  const rawTotal =
+    data?.totalCount ??
+    data?.total_count ??
+    data?.total_result_count ??
+    data?.total_record_count ??
+    data?.total ??
+    respResult?.totalCount ??
+    null;
+  const parsedTotal =
+    rawTotal !== null && Number.isFinite(Number(rawTotal)) && Number(rawTotal) >= 0
+      ? Number(rawTotal)
+      : null;
+
+  const products = items.map((it) => {
     const pid = String(it.itemId ?? it.product_id ?? "");
     const title = String(it.title ?? it.product_title ?? `AliExpress Item ${pid}`);
     const normalizedImg = normalizeImageUrl(it.itemMainPic ?? it.product_main_image_url);
@@ -419,12 +454,13 @@ export function normalizeAliExpressSearchResponse(
       "0.00"
     );
     const url = String(it.itemUrl ?? it.product_url ?? `https://www.aliexpress.com/item/${pid}.html`);
+    const orders = it.orders ?? it.volume ?? it.lastest_volume;
     return {
       externalProductId: pid,
       sourceUrl: url.startsWith("//") ? `https:${url}` : url,
       title,
-      subtitle: `Live AliExpress search result · ID ${pid}`,
-      description: `Click Preview & Publish to fetch full variants, images, specs, and live stock for AliExpress item ${pid}.`,
+      subtitle: orders !== undefined && orders !== null && String(orders) !== "" ? `${String(orders)} sold` : "",
+      description: "",
       categoryHint: inferCategoryHint(title),
       images: normalizedImg ? [normalizedImg] : [],
       currency: String(it.targetSalePriceCurrency ?? it.currency ?? currency),
@@ -436,6 +472,15 @@ export function normalizeAliExpressSearchResponse(
       isDemo: false,
     };
   }).filter((p) => p.externalProductId.length > 0);
+
+  return { products, totalCount: parsedTotal };
+}
+
+export function normalizeAliExpressSearchResponse(
+  rawJson: Record<string, unknown>,
+  currency = "USD"
+): SupplierCatalogProduct[] {
+  return normalizeAliExpressSearchPayload(rawJson, currency).products;
 }
 
 /**
@@ -684,21 +729,68 @@ export class AliExpressProvider implements SupplierProvider {
     }
   }
 
-  async searchProducts(
+  async searchProductsWithMeta(
     query: string,
-    opts?: { category?: string; limit?: number }
-  ): Promise<SupplierCatalogProduct[]> {
+    opts?: { page?: number; limit?: number; sortBy?: string }
+  ): Promise<AliExpressSearchMetaResult> {
     const q = query.trim() || "women dress";
-    const limit = Math.min(20, Math.max(1, opts?.limit ?? 12));
-    const json = await this.callSyncApi("aliexpress.ds.text.search", {
+    const page = Math.max(1, Math.min(50, Math.floor(opts?.page ?? 1)));
+    const pageSize = Math.min(50, Math.max(1, Math.floor(opts?.limit ?? 40)));
+    const requestedSort = opts?.sortBy?.trim() ?? "";
+
+    const baseParams: Record<string, string> = {
       keyWord: q,
       local: "en_US",
       countryCode: this.config.shipToCountry ?? "US",
       currency: this.config.targetCurrency ?? "USD",
-      pageIndex: "1",
-      pageSize: String(limit),
-    });
-    return normalizeAliExpressSearchResponse(json, this.config.targetCurrency);
+      pageIndex: String(page),
+      pageSize: String(pageSize),
+    };
+
+    let json: Record<string, unknown>;
+    let sortSent = requestedSort || "default";
+    if (requestedSort && requestedSort !== "default") {
+      try {
+        json = await this.callSyncApi("aliexpress.ds.text.search", {
+          ...baseParams,
+          sortBy: requestedSort,
+        });
+      } catch (err) {
+        if (err instanceof AppError && err.code === "ALIEXPRESS_API_ERROR") {
+          // Some gateway regions reject optional sortBy values; fall back cleanly
+          sortSent = "default (sort rejected)";
+          json = await this.callSyncApi("aliexpress.ds.text.search", baseParams);
+        } else {
+          throw err;
+        }
+      }
+    } else {
+      json = await this.callSyncApi("aliexpress.ds.text.search", baseParams);
+    }
+
+    const { products, totalCount } = normalizeAliExpressSearchPayload(json, this.config.targetCurrency);
+    const hasMore =
+      totalCount !== null ? page * pageSize < totalCount && products.length > 0 : products.length >= pageSize;
+
+    return {
+      products,
+      totalCount,
+      page,
+      pageSize,
+      hasMore,
+      querySent: q,
+      sortSent,
+      rawKeys: Object.keys(json),
+      rawSnippet: JSON.stringify(json).slice(0, 320),
+    };
+  }
+
+  async searchProducts(
+    query: string,
+    opts?: { category?: string; limit?: number; page?: number; sortBy?: string }
+  ): Promise<SupplierCatalogProduct[]> {
+    const meta = await this.searchProductsWithMeta(query, opts);
+    return meta.products;
   }
 
   async getFeedNames(): Promise<string[]> {
@@ -718,22 +810,28 @@ export class AliExpressProvider implements SupplierProvider {
     feedName?: string;
     categoryId?: string;
     sort?: "volumeDesc" | "priceAsc" | "priceDesc" | "discountDesc";
+    page?: number;
     limit?: number;
   }): Promise<{
     products: SupplierCatalogProduct[];
     feedName: string;
+    page: number;
+    pageSize: number;
+    hasMore: boolean;
     availableFeeds: string[];
     rawSnippet?: string;
   }> {
     const requestedFeed = opts?.feedName?.trim() || "DS bestseller";
+    const page = Math.max(1, Math.min(50, Math.floor(opts?.page ?? 1)));
+    const pageSize = Math.min(50, Math.max(1, Math.floor(opts?.limit ?? 40)));
     const callFeed = async (feedName: string) => {
       const params: Record<string, string> = {
         feed_name: feedName,
         country: this.config.shipToCountry ?? "US",
         target_currency: this.config.targetCurrency ?? "USD",
         target_language: this.config.targetLanguage ?? "EN",
-        page_no: "1",
-        page_size: String(Math.min(50, Math.max(1, opts?.limit ?? 16))),
+        page_no: String(page),
+        page_size: String(pageSize),
         sort: opts?.sort ?? "volumeDesc",
       };
       if (opts?.categoryId?.trim()) params.category_id = opts.categoryId.trim();
@@ -749,6 +847,9 @@ export class AliExpressProvider implements SupplierProvider {
       return {
         products: first.products,
         feedName: requestedFeed,
+        page,
+        pageSize,
+        hasMore: first.products.length >= pageSize,
         availableFeeds: [],
       };
     }
@@ -763,12 +864,18 @@ export class AliExpressProvider implements SupplierProvider {
         return {
           products: retry.products,
           feedName: fallbackFeed,
+          page,
+          pageSize,
+          hasMore: retry.products.length >= pageSize,
           availableFeeds,
         };
       }
       return {
         products: [],
         feedName: fallbackFeed,
+        page,
+        pageSize,
+        hasMore: false,
         availableFeeds,
         rawSnippet: JSON.stringify(retry.json).slice(0, 380),
       };
@@ -777,6 +884,9 @@ export class AliExpressProvider implements SupplierProvider {
     return {
       products: [],
       feedName: requestedFeed,
+      page,
+      pageSize,
+      hasMore: false,
       availableFeeds,
       rawSnippet: JSON.stringify(first.json).slice(0, 380),
     };
