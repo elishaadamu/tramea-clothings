@@ -80,7 +80,7 @@ export function NewsletterModal() {
       }
       setMsg({
         kind: "ok",
-        text: data.message ?? "You're on the private list for new arrivals.",
+        text: data.message ?? "You're subscribed to new arrival updates.",
       });
       window.setTimeout(() => setOpen(false), 1800);
     } catch {
@@ -115,7 +115,7 @@ export function NewsletterModal() {
         <div className="flex items-center gap-2.5">
           <TrameaIcon className="h-7 w-7" />
           <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#a83823]">
-            Private Dispatches
+            New Arrival Updates
           </span>
         </div>
 

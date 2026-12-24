@@ -19,7 +19,7 @@ export function StoreFooter() {
             </p>
             <div className="mt-6">
               <p className="mb-2 text-[10px] font-medium uppercase tracking-[0.2em] text-[#b89a6a]">
-                Private Atelier Dispatches
+                New Arrival Updates
               </p>
               <NewsletterForm dark />
             </div>

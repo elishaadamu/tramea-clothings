@@ -98,7 +98,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             </span>
           ) : product.compareAtPrice ? (
             <span className="bg-[#a83823] px-2.5 py-1 text-[9px] font-medium uppercase tracking-[0.18em] text-[#fbf9f6]">
-              Private Sale
+              Special Offer
             </span>
           ) : product.isNewArrival ? (
             <span className="bg-[#161311] px-2.5 py-1 text-[9px] font-medium uppercase tracking-[0.18em] text-[#fbf9f6]">

@@ -385,7 +385,7 @@ export function renderNewsletterWelcomeEmail(input: {
   appUrl?: string;
 }) {
   const html = wrapEmailLayout({
-    title: `Welcome to ${BRAND.name} Private Dispatches`,
+    title: `Welcome to ${BRAND.name} Updates`,
     preheader: "Your subscription is confirmed. You'll receive quiet alerts whenever new arrivals launch.",
     appUrl: input.appUrl,
     bodyHtml: `
@@ -393,7 +393,7 @@ export function renderNewsletterWelcomeEmail(input: {
         Subscription Confirmed
       </div>
       <h1 style="font-family:Georgia,'Times New Roman',serif;font-size:28px;font-weight:400;margin:0 0 14px 0;color:${PALETTE.textPrimary};">
-        Welcome to the Private List.
+        Welcome to the inner circle.
       </h1>
       <p style="font-size:14px;line-height:1.7;color:${PALETTE.textMuted};margin:0 0 24px 0;">
         Thank you for subscribing to ${BRAND.name}. You will be among the first to hear when new ready-to-wear silhouettes, silk intimates, virgin human hair, jewelry, and accessories arrive.
@@ -410,7 +410,7 @@ export function renderNewsletterWelcomeEmail(input: {
   });
 
   return {
-    subject: `You're subscribed — ${BRAND.name} Private List`,
+    subject: `You're subscribed — ${BRAND.name} Updates`,
     html,
   };
 }

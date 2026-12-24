@@ -93,7 +93,7 @@ export function NewsletterPreferenceCard() {
           ) : (
             <>
               <p className="mt-2 font-serif text-xl font-normal text-[#161311]">
-                {subscribed ? "Subscribed to private alerts" : "Not subscribed"}
+                {subscribed ? "Subscribed to new arrival updates" : "Not subscribed"}
               </p>
               <p className="mt-1 text-xs font-light text-[#635a52]">
                 {subscribed

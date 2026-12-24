@@ -70,7 +70,7 @@ export async function POST(req: Request) {
         ? "You're subscribed! (Confirmation email logged in sandbox mode — enable SMTP in Vercel to deliver to inboxes.)"
         : emailStatus === "FAILED"
         ? "You're subscribed, though the confirmation email could not be delivered right now."
-        : "You're already on the TRAMÉA private list.";
+        : "You're already subscribed to TRAMÉA updates.";
 
     return NextResponse.json(
       { ok: true, subscribed: true, emailStatus, message },

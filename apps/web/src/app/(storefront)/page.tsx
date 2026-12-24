@@ -468,12 +468,12 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* 6. PRIVATE PRIVILEGE BANNER (driven by live admin discount codes) */}
+      {/* 6. SEASONAL OFFER BANNER (driven by live admin discount codes) */}
       <section className="bg-[#181412] text-[#f7f4ef]">
         <div className="mx-auto flex max-w-[1400px] flex-col items-start justify-between gap-8 px-6 py-20 lg:flex-row lg:items-center lg:px-10">
           <div className="max-w-xl">
             <p className="text-[10px] font-normal uppercase tracking-[0.26em] text-[#b89a6a]">
-              {activePromos.length > 0 ? "Private Privilege" : "New Season Atelier"}
+              {activePromos.length > 0 ? "Seasonal Offer" : "New Season Atelier"}
             </p>
             <h2 className="mt-3 font-serif text-4xl font-normal sm:text-5xl">
               {activePromos.length > 0
@@ -677,7 +677,7 @@ export default async function HomePage() {
         <div className="mx-auto flex max-w-[1400px] flex-col items-start justify-between gap-8 px-6 pb-20 lg:flex-row lg:items-center lg:px-10">
           <div>
             <p className="text-[10px] font-normal uppercase tracking-[0.26em] text-[#a83823]">
-              The Private List
+              Stay in the Know
             </p>
             <h2 className="mt-2 font-serif text-3xl font-normal">
               First access to new arrivals.

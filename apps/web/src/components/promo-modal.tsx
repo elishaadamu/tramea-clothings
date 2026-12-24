@@ -116,7 +116,7 @@ export function PromoModal() {
         </button>
 
         <p className="text-[10px] font-normal uppercase tracking-[0.28em] text-[#a83823]">
-          Private Offer
+          Exclusive Offer
         </p>
         <h2
           id="promo-modal-title"
