@@ -1,5 +1,10 @@
 import { db } from "@tramea/database";
 import { resolveColorHex } from "./color-swatches";
+import {
+  sanitizeCustomerDescription,
+  sanitizeCustomerSpecs,
+  sanitizeCustomerSubtitle,
+} from "./customer-copy";
 
 export async function getStorefrontCategories() {
   const categories = await db.category.findMany({
@@ -145,7 +150,7 @@ export async function queryStorefrontProducts(params: ProductFilterParams = {}) 
         slug: p.slug,
         sku: p.sku,
         title: p.title,
-        subtitle: p.subtitle,
+        subtitle: sanitizeCustomerSubtitle(p.subtitle),
         categoryName: p.category.name,
         categorySlug: p.category.slug,
         basePrice: minPriceVal.toFixed(2),
@@ -182,7 +187,7 @@ export async function queryStorefrontProducts(params: ProductFilterParams = {}) 
 }
 
 export async function getProductBySlug(slug: string) {
-  return db.product.findUnique({
+  const product = await db.product.findUnique({
     where: { slug },
     include: {
       category: true,
@@ -198,4 +203,11 @@ export async function getProductBySlug(slug: string) {
       },
     },
   });
+  if (!product) return null;
+  return {
+    ...product,
+    subtitle: sanitizeCustomerSubtitle(product.subtitle),
+    description: sanitizeCustomerDescription(product.description),
+    specifications: sanitizeCustomerSpecs(product.specifications as Record<string, string>),
+  };
 }

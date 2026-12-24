@@ -258,8 +258,13 @@ export function normalizeAliExpressProductResponse(
   const title = String(baseInfo.subject ?? baseInfo.product_title ?? result.product_title ?? `AliExpress Item ${productId}`);
   const detailHtml = String(baseInfo.detail ?? baseInfo.mobile_detail ?? "");
   const plainDesc = detailHtml
-    ? detailHtml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 1200)
-    : `Imported from AliExpress (Product ID ${productId}). Review copy, sizing, and imagery before publishing to TRAMÉA.`;
+    ? detailHtml
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\b(ali\s*express|aliexpress)\b/gi, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 1200)
+    : "";
 
   // Images can be semicolon-separated string (`image_urls`) or string[]
   const multi =
@@ -282,11 +287,13 @@ export function normalizeAliExpressProductResponse(
     (propsRoot?.ae_item_property as Record<string, unknown>[] | undefined) ??
       (Array.isArray(result.ae_item_properties) ? (result.ae_item_properties as Record<string, unknown>[]) : [])
   );
-  const specifications: Record<string, string> = { Source: `AliExpress Product #${productId}` };
+  const specifications: Record<string, string> = {};
   for (const prop of propsList.slice(0, 10)) {
     const k = String(prop.attr_name ?? "").trim();
     const v = String(prop.attr_value ?? "").trim();
-    if (k && v) specifications[k] = v;
+    if (k && v && !/aliexpress/i.test(k) && !/aliexpress/i.test(v)) {
+      specifications[k] = v;
+    }
   }
 
   // SKUs / Variants
@@ -348,7 +355,7 @@ export function normalizeAliExpressProductResponse(
     externalProductId: productId,
     sourceUrl: String(baseInfo.product_url ?? `https://www.aliexpress.com/item/${productId}.html`),
     title,
-    subtitle: `Live AliExpress listing · ID ${productId}`,
+    subtitle: "",
     description: plainDesc,
     categoryHint: inferCategoryHint(title),
     images,
@@ -424,7 +431,7 @@ export function normalizeAliExpressSearchResponse(
       baseCost: cost,
       shippingCost: "0.00",
       shippingOptions: [],
-      specifications: { Source: `AliExpress #${pid}` },
+      specifications: {},
       variants: [],
       isDemo: false,
     };
@@ -483,7 +490,7 @@ export function normalizeAliExpressRecommendFeedResponse(
       const url = String(it.product_detail_url ?? it.product_url ?? `https://www.aliexpress.com/item/${pid}.html`);
       const volume = it.lastest_volume ?? it.volume;
       const evalRate = it.evaluate_rate;
-      const specs: Record<string, string> = { Source: `AliExpress Feed #${pid}` };
+      const specs: Record<string, string> = {};
       if (volume !== undefined && volume !== null && String(volume) !== "") {
         specs["Recent Sales"] = String(volume);
       }

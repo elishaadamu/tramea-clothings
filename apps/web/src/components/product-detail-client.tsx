@@ -545,26 +545,32 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
           </div>
 
           {/* Description & Specs */}
-          <div className="mt-7">
-            <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6e542e]">
-              Description
-            </h2>
-            <p className="mt-3 text-sm leading-relaxed text-[#3f3833]">{product.description}</p>
-          </div>
+          {product.description.trim().length > 0 && (
+            <div className="mt-7">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6e542e]">
+                Description
+              </h2>
+              <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[#3f3833]">
+                {product.description}
+              </p>
+            </div>
+          )}
 
-          <div className="mt-7">
-            <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6e542e]">
-              Specifications
-            </h2>
-            <dl className="mt-3 divide-y divide-[#d6cec2] border border-[#d6cec2] bg-white text-xs">
-              {Object.entries(product.specifications).map(([k, v]) => (
-                <div key={k} className="grid grid-cols-3 gap-2 px-4 py-3">
-                  <dt className="font-semibold text-[#635a52]">{k}</dt>
-                  <dd className="col-span-2 text-[#161311]">{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
+          {Object.keys(product.specifications).length > 0 && (
+            <div className="mt-7">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6e542e]">
+                Specifications
+              </h2>
+              <dl className="mt-3 divide-y divide-[#d6cec2] border border-[#d6cec2] bg-white text-xs">
+                {Object.entries(product.specifications).map(([k, v]) => (
+                  <div key={k} className="grid grid-cols-3 gap-2 px-4 py-3">
+                    <dt className="font-semibold text-[#635a52]">{k}</dt>
+                    <dd className="col-span-2 text-[#161311]">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
         </div>
       </div>
 

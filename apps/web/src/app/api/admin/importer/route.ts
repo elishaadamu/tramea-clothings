@@ -13,6 +13,11 @@ import { requireAdminApi } from "@/lib/auth";
 import { getDefaultStore, logAuditEvent } from "@/lib/audit";
 import { ensureSuppliersRegistered } from "@/lib/suppliers";
 import { resolveColorHex } from "@/lib/color-swatches";
+import {
+  sanitizeCustomerDescription,
+  sanitizeCustomerSpecs,
+  sanitizeCustomerSubtitle,
+} from "@/lib/customer-copy";
 import { safeDecryptCredentials } from "@/lib/integrations";
 
 async function resolveProviderForSupplier(
@@ -157,7 +162,9 @@ export async function POST(req: Request) {
       if (!fallbackCat) return NextResponse.json({ error: "No store category exists" }, { status: 400 });
 
       const title = body.title?.trim() || sp.title.replace(/^\[DEMO\]\s*/i, "");
-      const description = body.description?.trim() || sp.description;
+      const description = sanitizeCustomerDescription(body.description?.trim() || sp.description);
+      const cleanSubtitle = sanitizeCustomerSubtitle(sp.subtitle);
+      const cleanSpecs = sanitizeCustomerSpecs(sp.specifications as Record<string, string>);
       const { config: ruleConfig } = await resolvePricingRuleConfig(store.id, fallbackCat.slug);
 
       const basePricing = calculateTieredSellingPrice(
@@ -225,9 +232,9 @@ export async function POST(req: Request) {
           sku: storeSku,
           slug,
           title,
-          subtitle: sp.subtitle,
+          subtitle: cleanSubtitle,
           description,
-          specifications: sp.specifications as object,
+          specifications: cleanSpecs as object,
           status: body.publishNow ? "ACTIVE" : "DRAFT",
           isFeatured: Boolean(body.isFeatured),
           isBestseller: Boolean(body.isBestseller),

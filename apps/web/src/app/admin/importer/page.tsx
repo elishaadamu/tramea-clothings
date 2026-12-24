@@ -773,6 +773,7 @@ export default function AdminImporterPage() {
                       <textarea
                         rows={3}
                         value={editDescription}
+                        placeholder="No description provided — click Generate with AI to write TRAMÉA editorial copy."
                         onChange={(e) => setEditDescription(e.target.value)}
                         className="mt-1 w-full border border-[#b5aa9a] bg-white px-3 py-2 text-xs leading-relaxed"
                       />
