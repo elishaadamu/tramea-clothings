@@ -86,6 +86,20 @@ export function StoreHeader({
     };
   }, [query, searchOpen]);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setMobileOpen(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mobileOpen]);
+
   function submitSearch(e: React.FormEvent) {
     e.preventDefault();
     const q = query.trim();
@@ -96,6 +110,7 @@ export function StoreHeader({
   }
 
   return (
+    <>
     <header className="sticky top-0 z-40 w-full border-b border-[#d6cec2] bg-[#f7f4ef]">
       {/* Announcement Bar */}
       <div className="bg-[#161311] px-4 py-2 text-center text-[11px] font-medium uppercase tracking-[0.14em] text-[#f7f4ef]">
@@ -110,8 +125,15 @@ export function StoreHeader({
         <div className="flex items-center gap-4">
           <button
             type="button"
-            aria-label="Toggle navigation menu"
-            onClick={() => setMobileOpen((v) => !v)}
+            aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={mobileOpen}
+            aria-controls="mobile-nav-drawer"
+            onClick={() => {
+              setMobileOpen((v) => {
+                if (!v) setSearchOpen(false);
+                return !v;
+              });
+            }}
             className="p-1.5 text-[#161311] lg:hidden"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -304,33 +326,102 @@ export function StoreHeader({
           </div>
         </div>
       )}
+    </header>
 
-      {/* Mobile Nav */}
-      {mobileOpen && (
-        <nav aria-label="Mobile navigation" className="border-t border-[#d6cec2] bg-[#f7f4ef] px-6 py-5 lg:hidden">
-          <ul className="space-y-4">
+      {/* Mobile Side Drawer Backdrop */}
+      <button
+        type="button"
+        aria-label="Close navigation menu"
+        tabIndex={mobileOpen ? 0 : -1}
+        aria-hidden={!mobileOpen}
+        onClick={() => setMobileOpen(false)}
+        className={`fixed inset-0 z-50 bg-[#161311]/55 backdrop-blur-[2px] transition-[opacity,visibility] duration-300 ease-out lg:hidden ${
+          mobileOpen ? "visible opacity-100" : "invisible pointer-events-none opacity-0"
+        }`}
+      />
+
+      {/* Mobile Left-Side Slide-Over Drawer */}
+      <aside
+        id="mobile-nav-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Mobile navigation"
+        aria-hidden={!mobileOpen}
+        className={`fixed inset-y-0 left-0 z-50 flex w-[82vw] max-w-[320px] flex-col border-r border-[#d6cec2] bg-[#f7f4ef] shadow-2xl transition-[transform,visibility] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:hidden ${
+          mobileOpen ? "visible translate-x-0" : "invisible pointer-events-none -translate-x-full"
+        }`}
+      >
+        <div className="flex items-center justify-between border-b border-[#d6cec2] px-5 py-4">
+          <Link
+            href="/"
+            onClick={() => setMobileOpen(false)}
+            className="flex items-center gap-2.5"
+            aria-label="TRAMÉA Home"
+          >
+            <TrameaIcon className="h-6 w-6" />
+            <span className="font-serif text-xl font-normal tracking-[0.2em] text-[#161311]">
+              TRAMÉA
+            </span>
+          </Link>
+          <button
+            type="button"
+            aria-label="Close navigation menu"
+            onClick={() => setMobileOpen(false)}
+            className="p-1.5 text-[#161311] transition hover:text-[#a83823]"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <nav aria-label="Mobile navigation" className="flex-1 overflow-y-auto px-5 py-4">
+          <ul className="divide-y divide-[#ece6dc]">
             {NAV_LINKS.map((link) => (
               <li key={link.href}>
                 <Link
                   href={link.href}
                   onClick={() => setMobileOpen(false)}
-                  className="block text-sm font-medium uppercase tracking-[0.14em] text-[#161311]"
+                  className="flex items-center justify-between py-3.5 text-sm font-medium uppercase tracking-[0.14em] text-[#161311] transition hover:text-[#a83823]"
                 >
-                  {link.label}
+                  <span>{link.label}</span>
+                  <ArrowRight className="h-3.5 w-3.5 text-[#8e6e3f]" />
                 </Link>
               </li>
             ))}
-            <li className="border-t border-[#d6cec2] pt-4 flex flex-wrap items-center justify-between gap-4 text-xs uppercase tracking-[0.12em] text-[#635a52]">
-              <div className="flex gap-6">
-                <Link href="/wishlist" onClick={() => setMobileOpen(false)}>Wishlist</Link>
-                <Link href="/track" onClick={() => setMobileOpen(false)}>Track Order</Link>
-                <Link href="/account" onClick={() => setMobileOpen(false)}>Account</Link>
-              </div>
-              <CurrencySelector compact />
-            </li>
           </ul>
         </nav>
-      )}
-    </header>
+
+        <div className="space-y-4 border-t border-[#d6cec2] bg-[#ede8df]/60 px-5 py-5">
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-[11px] font-medium uppercase tracking-[0.12em] text-[#635a52]">
+            <Link
+              href="/wishlist"
+              onClick={() => setMobileOpen(false)}
+              className="transition hover:text-[#161311]"
+            >
+              Wishlist
+            </Link>
+            <Link
+              href="/track"
+              onClick={() => setMobileOpen(false)}
+              className="transition hover:text-[#161311]"
+            >
+              Track Order
+            </Link>
+            <Link
+              href="/account"
+              onClick={() => setMobileOpen(false)}
+              className="transition hover:text-[#161311]"
+            >
+              Account
+            </Link>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#635a52]">
+              Currency
+            </span>
+            <CurrencySelector compact />
+          </div>
+        </div>
+      </aside>
+    </>
   );
 }
