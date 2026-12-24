@@ -460,12 +460,40 @@ export async function POST(req: Request) {
       if (existingSp?.importedProductId) {
         const alive = await db.product.findUnique({
           where: { id: existingSp.importedProductId },
-          select: { id: true, slug: true, sku: true },
+          select: { id: true, slug: true, sku: true, status: true },
         });
         if (alive) {
+          if (body.publishNow !== false && alive.status !== "ACTIVE") {
+            const published = await db.product.update({
+              where: { id: alive.id },
+              data: { status: "ACTIVE" },
+              select: { id: true, slug: true, sku: true, status: true },
+            });
+            await db.supplierProduct.update({
+              where: { id: existingSp.id },
+              data: { importStatus: "PUBLISHED" },
+            });
+            await logAuditEvent({
+              storeId: store.id,
+              actorId: session.userId,
+              actorEmail: session.email,
+              action: "SUPPLIER_PRODUCT_PUBLISHED",
+              entityType: "Product",
+              entityId: published.id,
+              before: { status: alive.status },
+              after: { status: "ACTIVE", sourceId: catalogItem.externalProductId },
+            });
+            void notifySubscribersOfNewProduct(published.id).catch(() => {});
+            return NextResponse.json({
+              product: published,
+              skipped: false,
+              promotedFromStatus: alive.status,
+              needsAiDescription: false,
+            });
+          }
           return NextResponse.json({
             skipped: true,
-            reason: "Already imported",
+            reason: alive.status === "ACTIVE" ? "Already published" : "Already imported",
             product: alive,
             externalProductId: catalogItem.externalProductId,
           });

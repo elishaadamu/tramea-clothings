@@ -134,6 +134,7 @@ export async function PATCH(req: Request) {
     const session = await requireAdminApi("products:write");
     const body = (await req.json()) as {
       id?: string;
+      ids?: string[];
       status?: "DRAFT" | "ACTIVE" | "ARCHIVED";
       title?: string;
       subtitle?: string | null;
@@ -157,8 +158,82 @@ export async function PATCH(req: Request) {
       setPrimaryImageId?: string;
       updateImage?: { id: string; variantColor?: string | null };
     };
-    if (!body.id) return NextResponse.json({ error: "Product ID required" }, { status: 422 });
     const store = await getDefaultStore();
+
+    // BULK STATUS UPDATE (e.g. Publish / Move to Draft / Archive selected products)
+    if (Array.isArray(body.ids)) {
+      const targetStatus = body.status;
+      if (targetStatus !== "ACTIVE" && targetStatus !== "DRAFT" && targetStatus !== "ARCHIVED") {
+        return NextResponse.json(
+          { error: "Valid target status (ACTIVE, DRAFT, or ARCHIVED) is required." },
+          { status: 422 }
+        );
+      }
+
+      const uniqueIds = Array.from(
+        new Set(body.ids.map((v) => (typeof v === "string" ? v.trim() : "")).filter(Boolean))
+      ).slice(0, 200);
+
+      if (uniqueIds.length === 0) {
+        return NextResponse.json(
+          { error: "Select at least one product to update." },
+          { status: 422 }
+        );
+      }
+
+      const targets = await db.product.findMany({
+        where: { storeId: store.id, id: { in: uniqueIds } },
+        select: { id: true, status: true },
+      });
+
+      if (targets.length === 0) {
+        return NextResponse.json({ error: "No matching products found." }, { status: 404 });
+      }
+
+      const toUpdateIds = targets
+        .filter((p) => p.status !== targetStatus)
+        .map((p) => p.id);
+      const alreadyInStatusCount = targets.length - toUpdateIds.length;
+
+      if (toUpdateIds.length > 0) {
+        await db.product.updateMany({
+          where: { storeId: store.id, id: { in: toUpdateIds } },
+          data: { status: targetStatus },
+        });
+      }
+
+      await logAuditEvent({
+        storeId: store.id,
+        actorId: session.userId,
+        actorEmail: session.email,
+        action:
+          targetStatus === "ACTIVE"
+            ? "PRODUCTS_BULK_PUBLISHED"
+            : "PRODUCTS_BULK_STATUS_UPDATED",
+        entityType: "Product",
+        after: {
+          requestedCount: uniqueIds.length,
+          updatedCount: toUpdateIds.length,
+          alreadyInStatusCount,
+          status: targetStatus,
+        },
+      });
+
+      if (targetStatus === "ACTIVE" && toUpdateIds.length > 0) {
+        for (const productId of toUpdateIds) {
+          void notifySubscribersOfNewProduct(productId).catch(() => {});
+        }
+      }
+
+      return NextResponse.json({
+        updatedCount: toUpdateIds.length,
+        updatedIds: toUpdateIds,
+        alreadyInStatusCount,
+        status: targetStatus,
+      });
+    }
+
+    if (!body.id) return NextResponse.json({ error: "Product ID required" }, { status: 422 });
     const before = await db.product.findUnique({
       where: { id: body.id },
       include: { variants: true, images: true },

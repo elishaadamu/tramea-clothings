@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ExternalLink, Pencil, Plus, Search, Sparkles, Star, Trash2, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ExternalLink, Pencil, Plus, Search, Sparkles, Star, Trash2, X } from "lucide-react";
 import { formatMoney } from "@tramea/shared";
 import { SIZE_GUIDE_OPTIONS, type SizeGuideType } from "@/lib/size-guide";
 import { Skeleton } from "@/components/skeleton";
@@ -97,6 +97,7 @@ export default function AdminProductsPage() {
   const [bulkSelectedDeleteOpen, setBulkSelectedDeleteOpen] = useState(false);
   const [includeDemoSupplierProducts, setIncludeDemoSupplierProducts] = useState(true);
   const [deleting, setDeleting] = useState(false);
+  const [bulkUpdating, setBulkUpdating] = useState(false);
 
   async function load() {
     const res = await fetch("/api/admin/products");
@@ -171,6 +172,14 @@ export default function AdminProductsPage() {
   const selectedProducts = useMemo(
     () => products.filter((p) => selectedIds.includes(p.id)),
     [products, selectedIds]
+  );
+  const selectedUnpublishedProducts = useMemo(
+    () => selectedProducts.filter((p) => p.status !== "ACTIVE"),
+    [selectedProducts]
+  );
+  const selectedActiveProducts = useMemo(
+    () => selectedProducts.filter((p) => p.status === "ACTIVE"),
+    [selectedProducts]
   );
   const selectedDeletableProducts = useMemo(
     () => selectedProducts.filter((p) => p.liveOrderCount === 0),
@@ -514,6 +523,53 @@ export default function AdminProductsPage() {
     }
   }
 
+  async function bulkUpdateSelectedStatus(status: "ACTIVE" | "DRAFT" | "ARCHIVED") {
+    if (selectedIds.length === 0 || bulkUpdating) return;
+    setBulkUpdating(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/admin/products", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ids: selectedIds,
+          status,
+        }),
+      });
+      const d = (await res.json()) as {
+        error?: string;
+        updatedCount?: number;
+        alreadyInStatusCount?: number;
+      };
+      if (!res.ok) {
+        setMsg({ kind: "err", text: d.error ?? "Failed to update selected products." });
+        return;
+      }
+      const count = d.updatedCount ?? 0;
+      const already = d.alreadyInStatusCount ?? 0;
+      const actionLabel =
+        status === "ACTIVE"
+          ? "Published"
+          : status === "DRAFT"
+          ? "Moved to draft:"
+          : "Archived";
+      const alreadyNote =
+        already > 0
+          ? ` (${already} already ${status === "ACTIVE" ? "published" : status.toLowerCase()})`
+          : "";
+      setMsg({
+        kind: "ok",
+        text: `${actionLabel} ${count} selected product${count === 1 ? "" : "s"}${alreadyNote}.`,
+      });
+      setSelectedIds([]);
+      await load();
+    } catch {
+      setMsg({ kind: "err", text: "Network error while updating selected products." });
+    } finally {
+      setBulkUpdating(false);
+    }
+  }
+
   function renderPriceRange(p: AdminProductRow) {
     const nums = p.variants.map((v) => Number(v.price)).filter((n) => Number.isFinite(n) && n > 0);
     if (nums.length === 0) return formatMoney(p.basePrice, p.baseCurrency);
@@ -652,27 +708,57 @@ export default function AdminProductsPage() {
 
       {/* Bulk Selection Bar */}
       {selectedIds.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border border-[#8b1e24] bg-[#fdf4f4] px-4 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 border border-[#161311] bg-[#efeae1] px-4 py-2.5 text-xs">
           <p className="font-semibold text-[#161311]">
             {selectedIds.length} product{selectedIds.length === 1 ? "" : "s"} selected
+            {selectedUnpublishedProducts.length > 0 && (
+              <span className="ml-2 font-normal text-[#635a52]">
+                ({selectedUnpublishedProducts.length} unpublished)
+              </span>
+            )}
             {selectedLockedProducts.length > 0 && (
               <span className="ml-2 font-normal text-[#8b1e24]">
-                ({selectedLockedProducts.length} linked to live orders — will be skipped)
+                ({selectedLockedProducts.length} linked to live orders — delete skipped)
               </span>
             )}
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              disabled={bulkUpdating || deleting}
               onClick={() => setSelectedIds([])}
-              className="border border-[#b5aa9a] bg-white px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#635a52] hover:border-[#161311]"
+              className="border border-[#b5aa9a] bg-white px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#635a52] hover:border-[#161311] disabled:opacity-60"
             >
               Clear
             </button>
+            {selectedUnpublishedProducts.length > 0 && (
+              <button
+                type="button"
+                disabled={bulkUpdating || deleting}
+                onClick={() => void bulkUpdateSelectedStatus("ACTIVE")}
+                className="inline-flex items-center gap-1.5 bg-[#2b241d] px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#f7f4ef] hover:bg-[#161311] disabled:opacity-60"
+              >
+                <CheckCircle2 className="h-3 w-3" />
+                {bulkUpdating
+                  ? "Publishing..."
+                  : `Publish Selected (${selectedUnpublishedProducts.length})`}
+              </button>
+            )}
+            {selectedActiveProducts.length > 0 && (
+              <button
+                type="button"
+                disabled={bulkUpdating || deleting}
+                onClick={() => void bulkUpdateSelectedStatus("DRAFT")}
+                className="border border-[#161311] bg-white px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#161311] hover:bg-[#f7f4ef] disabled:opacity-60"
+              >
+                Move to Draft ({selectedActiveProducts.length})
+              </button>
+            )}
             <button
               type="button"
+              disabled={bulkUpdating || deleting}
               onClick={() => setBulkSelectedDeleteOpen(true)}
-              className="inline-flex items-center gap-1.5 bg-[#8b1e24] px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-[#6f161b]"
+              className="inline-flex items-center gap-1.5 bg-[#8b1e24] px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-[#6f161b] disabled:opacity-60"
             >
               <Trash2 className="h-3 w-3" /> Delete Selected ({selectedIds.length})
             </button>

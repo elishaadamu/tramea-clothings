@@ -462,6 +462,7 @@ export default function AdminImporterPage() {
     }
     setActiveMode("hot");
     setActiveFeedName(feedName);
+    if (!append) setSelectedIds([]);
     setSearching(true);
     setMsg(null);
     try {
@@ -519,13 +520,27 @@ export default function AdminImporterPage() {
     }
   }
 
+  function resolveImportSourceUrl(item: PreviewProduct): string {
+    if (isAliExpress && /^\d{6,}$/.test(item.externalProductId)) {
+      return `https://www.aliexpress.com/item/${item.externalProductId}.html`;
+    }
+    return item.sourceUrl;
+  }
+
   function toggleSelect(externalId: string) {
+    if (selectedIds.includes(externalId)) {
+      setSelectedIds((prev) => prev.filter((id) => id !== externalId));
+      return;
+    }
+    if (selectedIds.length >= 10) {
+      setMsg({
+        kind: "err",
+        text: "Maximum 10 products can be selected per batch. Publish this batch first to select more.",
+      });
+      return;
+    }
     setSelectedIds((prev) =>
-      prev.includes(externalId)
-        ? prev.filter((id) => id !== externalId)
-        : prev.length >= 10
-        ? prev
-        : [...prev, externalId]
+      prev.includes(externalId) || prev.length >= 10 ? prev : [...prev, externalId]
     );
   }
 
@@ -628,12 +643,13 @@ export default function AdminImporterPage() {
           body: JSON.stringify({
             mode: "quick-import",
             supplierId,
-            sourceUrl: item.sourceUrl,
+            sourceUrl: resolveImportSourceUrl(item),
             publishNow: bulkPublishNow,
           }),
         });
         const data = (await res.json()) as {
           skipped?: boolean;
+          promotedFromStatus?: string;
           reason?: string;
           error?: string;
           product?: { id: string; slug: string; sku: string };
@@ -662,7 +678,11 @@ export default function AdminImporterPage() {
           status: "IMPORTED",
           slug: data.product?.slug,
           aiStatus: data.needsAiDescription ? "IDLE" : "SKIPPED",
-          note: data.needsAiDescription ? "Queued for AI description" : "Has description",
+          note: data.promotedFromStatus
+            ? `Published existing ${data.promotedFromStatus.toLowerCase()}`
+            : data.needsAiDescription
+            ? "Queued for AI description"
+            : "Has description",
         });
         if (data.needsAiDescription && data.product?.id) {
           aiQueue.push({
@@ -920,10 +940,12 @@ export default function AdminImporterPage() {
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   {bulkRunning
-                    ? "Importing..."
+                    ? bulkPublishNow
+                      ? "Publishing..."
+                      : "Saving Drafts..."
                     : selectedIds.length > 0
-                    ? `Import Selected (${selectedIds.length})`
-                    : `Import ${Math.min(10, searchResults.length)} Products`}
+                    ? `${bulkPublishNow ? "Publish" : "Save as Draft"} Selected (${selectedIds.length})`
+                    : `${bulkPublishNow ? "Publish" : "Import"} ${Math.min(10, searchResults.length)} Products`}
                 </button>
               </div>
             </div>
@@ -1079,8 +1101,9 @@ export default function AdminImporterPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    setSourceUrl(item.sourceUrl);
-                    void handlePreview(item.sourceUrl);
+                    const target = resolveImportSourceUrl(item);
+                    setSourceUrl(target);
+                    void handlePreview(target);
                   }}
                   className="mt-3 w-full bg-[#161311] py-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#a83823]"
                 >
@@ -1139,6 +1162,48 @@ export default function AdminImporterPage() {
           </div>
         )}
       </div>
+
+      {/* Sticky Selection Action Bar */}
+      {selectedIds.length > 0 && !modalOpen && (
+        <div className="sticky bottom-4 z-30 flex flex-wrap items-center justify-between gap-3 border border-[#161311] bg-[#161311] px-5 py-3 text-xs text-[#f7f4ef] shadow-lg">
+          <span className="font-medium">
+            {selectedIds.length} product{selectedIds.length === 1 ? "" : "s"} marked (max 10 per batch)
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={bulkPublishNow ? "ACTIVE" : "DRAFT"}
+              onChange={(e) => setBulkPublishNow(e.target.value === "ACTIVE")}
+              disabled={bulkRunning}
+              aria-label="Marked products status"
+              className="border border-[#635a52] bg-[#2b241d] px-2.5 py-1.5 text-[11px] text-[#f7f4ef]"
+            >
+              <option value="ACTIVE">Publish Live</option>
+              <option value="DRAFT">Save as Draft</option>
+            </select>
+            <button
+              type="button"
+              disabled={bulkRunning}
+              onClick={() => setSelectedIds([])}
+              className="border border-[#635a52] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#f7f4ef] hover:border-white disabled:opacity-60"
+            >
+              Clear
+            </button>
+            <button
+              type="button"
+              disabled={bulkRunning}
+              onClick={() => void runBulkImport()}
+              className="inline-flex items-center gap-1.5 bg-[#a83823] px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#8c2d1b] disabled:opacity-60"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {bulkRunning
+                ? bulkPublishNow
+                  ? "Publishing..."
+                  : "Saving Drafts..."
+                : `${bulkPublishNow ? "Publish" : "Save as Draft"} Selected (${selectedIds.length})`}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Preview / Stage / Publish Modal */}
       {modalOpen && (
