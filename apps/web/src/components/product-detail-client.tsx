@@ -60,6 +60,11 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
   const { currency, format, refreshing } = useCurrency();
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [zoomOpen, setZoomOpen] = useState(false);
+  const [magnify, setMagnify] = useState<{ active: boolean; x: number; y: number }>({
+    active: false,
+    x: 50,
+    y: 50,
+  });
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
   const [qty, setQty] = useState(1);
   const [adding, setAdding] = useState(false);
@@ -303,12 +308,34 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
       <div className="grid gap-12 lg:grid-cols-12">
         {/* Image Gallery */}
         <div className="min-w-0 lg:col-span-7">
-          <div className="relative aspect-[3/4] w-full overflow-hidden border border-[#e5ded3] bg-[#f1ede6]">
+          <div
+            onPointerEnter={(e) => {
+              if (e.pointerType !== "mouse") return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+              const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+              setMagnify({ active: true, x, y });
+            }}
+            onPointerMove={(e) => {
+              if (e.pointerType !== "mouse") return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+              const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+              setMagnify({ active: true, x, y });
+            }}
+            onPointerLeave={() => {
+              setMagnify((prev) => (prev.active ? { ...prev, active: false } : prev));
+            }}
+            className="relative aspect-[3/4] w-full overflow-hidden border border-[#e5ded3] bg-[#f1ede6] lg:cursor-crosshair"
+          >
             <img
               src={activeImage.url}
               alt={activeImage.altText}
               referrerPolicy="no-referrer"
-              className="h-full w-full object-cover"
+              style={{ transformOrigin: `${magnify.x}% ${magnify.y}%` }}
+              className={`h-full w-full object-cover transition-transform duration-150 ease-out will-change-transform ${
+                magnify.active ? "lg:scale-[2.2]" : "scale-100"
+              }`}
             />
             {activeColorMeta && !hasColorTaggedImages && colors.length > 1 && (
               <div className="absolute bottom-4 left-4 inline-flex items-center gap-2 border border-[#d6cec2] bg-[#f7f4ef]/95 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#161311]">
@@ -323,10 +350,18 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
               type="button"
               onClick={() => setZoomOpen(true)}
               aria-label="Zoom product image"
-              className="absolute bottom-4 right-4 inline-flex items-center gap-1.5 border border-[#161311] bg-[#f7f4ef]/95 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] hover:bg-[#161311] hover:text-[#f7f4ef]"
+              className="absolute bottom-4 right-4 inline-flex items-center gap-1.5 border border-[#161311] bg-[#f7f4ef]/95 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] hover:bg-[#161311] hover:text-[#f7f4ef] lg:hidden"
             >
               <ZoomIn className="h-3.5 w-3.5" /> Zoom
             </button>
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute bottom-4 right-4 hidden items-center gap-1.5 border border-[#d6cec2] bg-[#f7f4ef]/90 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#161311] transition-opacity duration-150 lg:inline-flex ${
+                magnify.active ? "opacity-0" : "opacity-100"
+              }`}
+            >
+              <ZoomIn className="h-3.5 w-3.5" /> Hover to magnify
+            </span>
           </div>
           {product.images.length > 1 && (
             <div className="mt-4 grid grid-cols-4 gap-3">
