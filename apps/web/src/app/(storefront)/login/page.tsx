@@ -5,11 +5,17 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { TrameaIcon } from "@tramea/ui";
 import { authClient } from "@/lib/auth-client";
+import { PasswordInput } from "@/components/password-input";
+
+function sanitizeNextPath(raw: string | null): string {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return "/account";
+  return raw;
+}
 
 function LoginForm() {
   const router = useRouter();
   const sp = useSearchParams();
-  const nextUrl = sp.get("next") ?? "/account";
+  const nextUrl = sanitizeNextPath(sp.get("next"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -72,12 +78,11 @@ function LoginForm() {
                 Forgot?
               </Link>
             </div>
-            <input
-              type="password"
+            <PasswordInput
               required
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full border border-[#b5aa9a] px-3 py-2.5 text-sm"
             />
           </div>
           <button

@@ -9,7 +9,15 @@ export async function GET() {
     const session = await requireSessionApi();
     const user = await db.user.findUnique({
       where: { id: session.userId },
-      select: { id: true, name: true, email: true, phone: true, createdAt: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        image: true,
+        emailVerified: true,
+        createdAt: true,
+      },
     });
     return NextResponse.json({ user, roles: session.roles });
   } catch (err) {
@@ -28,8 +36,22 @@ export async function PATCH(req: Request) {
     }
     const updated = await db.user.update({
       where: { id: session.userId },
-      data: { name: parsed.data.name, phone: parsed.data.phone || null },
-      select: { id: true, name: true, email: true, phone: true },
+      data: {
+        name: parsed.data.name,
+        phone: parsed.data.phone || null,
+        ...(parsed.data.image !== undefined
+          ? { image: parsed.data.image && parsed.data.image.trim() ? parsed.data.image.trim() : null }
+          : {}),
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        image: true,
+        emailVerified: true,
+        createdAt: true,
+      },
     });
     return NextResponse.json({ user: updated });
   } catch (err) {

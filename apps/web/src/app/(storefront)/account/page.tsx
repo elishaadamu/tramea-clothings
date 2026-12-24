@@ -8,30 +8,77 @@ import { AccountCurrencyPanel } from "@/components/account-currency-panel";
 
 export const dynamic = "force-dynamic";
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "TM";
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0] ?? ""}${parts[parts.length - 1]![0] ?? ""}`.toUpperCase();
+}
+
 export default async function AccountDashboardPage() {
   const session = await requireCustomerPage("/login?next=/account");
 
-  const [orders, addressCount, wishlist] = await Promise.all([
+  const [userRecord, orders, addressCount, defaultAddress, wishlist] = await Promise.all([
+    db.user.findUnique({
+      where: { id: session.userId },
+      select: { name: true, email: true, phone: true, image: true, createdAt: true },
+    }),
     db.order.findMany({
       where: { userId: session.userId },
       orderBy: { createdAt: "desc" },
       include: { items: true, shipments: { take: 1 } },
     }),
     db.address.count({ where: { userId: session.userId } }),
-    db.wishlist.findUnique({ where: { userId: session.userId }, include: { _count: { select: { items: true } } } }),
+    db.address.findFirst({
+      where: { userId: session.userId },
+      orderBy: [{ isDefaultShipping: "desc" }, { createdAt: "desc" }],
+    }),
+    db.wishlist.findUnique({
+      where: { userId: session.userId },
+      include: { _count: { select: { items: true } } },
+    }),
   ]);
+
+  const displayName = userRecord?.name ?? session.name;
+  const avatarUrl = userRecord?.image ?? null;
 
   return (
     <div className="mx-auto max-w-[1200px] px-6 py-14 lg:px-10">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#d6cec2] pb-6">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#a83823]">
-            Client Account
-          </p>
-          <h1 className="mt-2 font-serif text-4xl font-medium">Welcome, {session.name}</h1>
-          <p className="mt-1 font-mono text-xs text-[#635a52]">{session.email}</p>
+      <div className="flex flex-wrap items-center justify-between gap-5 border-b border-[#d6cec2] pb-6">
+        <div className="flex items-center gap-4">
+          <Link
+            href="/account/profile"
+            aria-label="Update profile photo"
+            className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden border border-[#161311] bg-[#161311] text-base font-semibold tracking-[0.12em] text-[#f7f4ef] transition hover:border-[#a83823]"
+          >
+            {avatarUrl ? (
+              <img
+                src={avatarUrl}
+                alt={displayName}
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <span>{getInitials(displayName)}</span>
+            )}
+          </Link>
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#a83823]">
+              Client Account
+              {userRecord?.createdAt
+                ? ` · Since ${new Date(userRecord.createdAt).getFullYear()}`
+                : ""}
+            </p>
+            <h1 className="mt-1 font-serif text-3xl font-medium sm:text-4xl">
+              Welcome, {displayName}
+            </h1>
+            <p className="mt-0.5 font-mono text-xs text-[#635a52]">
+              {userRecord?.email ?? session.email}
+              {userRecord?.phone ? ` · ${userRecord.phone}` : ""}
+            </p>
+          </div>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {session.isAdmin && (
             <Link
               href="/admin"
@@ -46,14 +93,25 @@ export default async function AccountDashboardPage() {
 
       {/* Quick Sub-Nav */}
       <nav className="mt-6 flex flex-wrap gap-3 text-xs font-semibold uppercase tracking-[0.12em]">
-        <Link href="/account" className="bg-[#161311] px-4 py-2 text-[#f7f4ef]">Overview &amp; Orders</Link>
-        <Link href="/account/profile" className="border border-[#d6cec2] bg-white px-4 py-2 hover:border-[#161311]">Profile &amp; Password</Link>
-        <Link href="/account/addresses" className="border border-[#d6cec2] bg-white px-4 py-2 hover:border-[#161311]">Addresses ({addressCount})</Link>
-        <Link href="/wishlist" className="border border-[#d6cec2] bg-white px-4 py-2 hover:border-[#161311]">Wishlist ({wishlist?._count.items ?? 0})</Link>
+        <Link href="/account" className="bg-[#161311] px-4 py-2 text-[#f7f4ef]">
+          Overview &amp; Orders
+        </Link>
+        <Link href="/account/profile" className="border border-[#d6cec2] bg-white px-4 py-2 hover:border-[#161311]">
+          Profile, Photo &amp; Security
+        </Link>
+        <Link href="/account/addresses" className="border border-[#d6cec2] bg-white px-4 py-2 hover:border-[#161311]">
+          Addresses ({addressCount})
+        </Link>
+        <Link href="/wishlist" className="border border-[#d6cec2] bg-white px-4 py-2 hover:border-[#161311]">
+          Wishlist ({wishlist?._count.items ?? 0})
+        </Link>
+        <Link href="/track" className="border border-[#d6cec2] bg-white px-4 py-2 hover:border-[#161311]">
+          Track Order
+        </Link>
       </nav>
 
-      {/* Metrics */}
-      <div className="mt-8 grid gap-4 sm:grid-cols-3">
+      {/* Metrics & Default Address */}
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="border border-[#d6cec2] bg-white p-6">
           <p className="text-[11px] uppercase tracking-[0.14em] text-[#635a52]">Orders Placed</p>
           <p className="mt-2 font-mono text-3xl font-semibold tabular-nums">{orders.length}</p>
@@ -64,7 +122,28 @@ export default async function AccountDashboardPage() {
         </div>
         <div className="border border-[#d6cec2] bg-white p-6">
           <p className="text-[11px] uppercase tracking-[0.14em] text-[#635a52]">Wishlist Pieces</p>
-          <p className="mt-2 font-mono text-3xl font-semibold tabular-nums">{wishlist?._count.items ?? 0}</p>
+          <p className="mt-2 font-mono text-3xl font-semibold tabular-nums">
+            {wishlist?._count.items ?? 0}
+          </p>
+        </div>
+        <div className="flex flex-col justify-between border border-[#d6cec2] bg-white p-6">
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.14em] text-[#635a52]">Default Address</p>
+            {defaultAddress ? (
+              <p className="mt-2 text-xs leading-snug text-[#161311]">
+                <strong>{defaultAddress.label}:</strong> {defaultAddress.line1}, {defaultAddress.city},{" "}
+                {defaultAddress.country}
+              </p>
+            ) : (
+              <p className="mt-2 text-xs text-[#635a52]">Not set yet</p>
+            )}
+          </div>
+          <Link
+            href="/account/addresses"
+            className="mt-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a83823] hover:underline"
+          >
+            {defaultAddress ? "Update Address" : "Add Address"}
+          </Link>
         </div>
       </div>
 
@@ -78,7 +157,10 @@ export default async function AccountDashboardPage() {
         <h2 className="font-serif text-2xl font-medium">Order History</h2>
         {orders.length === 0 ? (
           <div className="mt-4 border border-[#d6cec2] bg-white p-10 text-center text-sm text-[#635a52]">
-            No orders yet. <Link href="/shop" className="font-semibold text-[#161311] underline">Start shopping</Link>
+            No orders yet.{" "}
+            <Link href="/shop" className="font-semibold text-[#161311] underline">
+              Start shopping
+            </Link>
           </div>
         ) : (
           <div className="mt-4 overflow-x-auto border border-[#d6cec2] bg-white">
@@ -97,7 +179,9 @@ export default async function AccountDashboardPage() {
                 {orders.map((o) => (
                   <tr key={o.id}>
                     <td className="px-4 py-4 font-mono font-semibold">{o.orderNumber}</td>
-                    <td className="px-4 py-4 text-[#635a52]">{new Date(o.createdAt).toLocaleDateString()}</td>
+                    <td className="px-4 py-4 text-[#635a52]">
+                      {new Date(o.createdAt).toLocaleDateString()}
+                    </td>
                     <td className="px-4 py-4">{o.items.reduce((s, i) => s + i.quantity, 0)}</td>
                     <td className="px-4 py-4">
                       <span className="bg-[#ede8df] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em]">
@@ -108,7 +192,10 @@ export default async function AccountDashboardPage() {
                       {formatMoney(o.totalAmount.toString(), o.currency)}
                     </td>
                     <td className="px-4 py-4 text-right">
-                      <Link href={`/account/orders/${o.orderNumber}`} className="font-semibold text-[#a83823] hover:underline">
+                      <Link
+                        href={`/account/orders/${o.orderNumber}`}
+                        className="font-semibold text-[#a83823] hover:underline"
+                      >
                         View Details
                       </Link>
                     </td>

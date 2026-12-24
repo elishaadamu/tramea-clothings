@@ -10,6 +10,7 @@ import {
   UnauthorizedError,
   type PermissionKey,
 } from "@tramea/shared";
+import { getEmailAdapter, renderPasswordResetEmail } from "@tramea/notifications";
 
 export const auth = betterAuth({
   database: prismaAdapter(db, {
@@ -21,6 +22,44 @@ export const auth = betterAuth({
     enabled: true,
     requireEmailVerification: false,
     minPasswordLength: 8,
+    sendResetPassword: async ({ user, url }) => {
+      const appUrl =
+        process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+      const rendered = renderPasswordResetEmail({
+        name: user.name || "Client",
+        resetUrl: url,
+        appUrl,
+      });
+      const adapter = getEmailAdapter();
+      const result = await adapter.send({
+        to: user.email,
+        subject: rendered.subject,
+        html: rendered.html,
+        templateKey: "password-reset",
+      });
+      try {
+        const store = await db.store.findUnique({
+          where: { slug: "tramea" },
+          select: { id: true },
+        });
+        if (store) {
+          await db.notification.create({
+            data: {
+              storeId: store.id,
+              recipient: user.email,
+              channel: "EMAIL",
+              templateKey: "password-reset",
+              subject: rendered.subject,
+              status: result.status === "SENT" ? "SENT" : result.status === "FAILED" ? "FAILED" : "LOGGED_SANDBOX",
+              metadata: { provider: result.provider, messageId: result.messageId, error: result.error ?? null },
+              sentAt: result.status === "SENT" ? new Date() : null,
+            },
+          });
+        }
+      } catch {
+        // Non-fatal logging failure should not break reset request
+      }
+    },
   },
   session: {
     expiresIn: 60 * 60 * 24 * 7, // 7 days

@@ -33,6 +33,20 @@ export const forgotPasswordSchema = z.object({
 export const profileUpdateSchema = z.object({
   name: z.string().trim().min(2).max(120),
   phone: z.string().trim().max(40).optional().or(z.literal("")),
+  image: z
+    .string()
+    .trim()
+    .max(350000, "Profile photo is too large (max ~250KB). Choose a smaller image.")
+    .refine(
+      (val) =>
+        val === "" ||
+        val.startsWith("https://") ||
+        val.startsWith("http://") ||
+        /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(val),
+      "Profile photo must be an uploaded JPG/PNG/WebP image or an http(s) URL."
+    )
+    .optional()
+    .nullable(),
 });
 
 export const changePasswordSchema = z
