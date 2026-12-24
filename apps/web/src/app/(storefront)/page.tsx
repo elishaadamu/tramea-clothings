@@ -11,6 +11,8 @@ import { NewsletterForm } from "@/components/newsletter-form";
 import { Price } from "@/components/currency-provider";
 import { EditorialMarquee } from "@/components/editorial-marquee";
 import { PromoBannerCodes, type PublicPromoCode } from "@/components/promo-banner-codes";
+import { resolveHeroTextTone } from "@/lib/hero-banner";
+import { getHeroBannerConfig } from "@/lib/hero-banner-server";
 import { db } from "@tramea/database";
 
 export const dynamic = "force-dynamic";
@@ -54,25 +56,35 @@ function CategoryFallback({ label }: { label: string }) {
 }
 
 export default async function HomePage() {
-  const [categories, newArrivals, bestsellers, hairCollection, featured, recentLookbook, reviews, rawCoupons] =
-    await Promise.all([
-      getStorefrontCategories(),
-      queryStorefrontProducts({ isNewArrival: true, pageSize: 4 }),
-      queryStorefrontProducts({ isBestseller: true, pageSize: 4 }),
-      queryStorefrontProducts({ categorySlug: "hair-extensions", pageSize: 4 }),
-      queryStorefrontProducts({ isFeatured: true, pageSize: 3 }),
-      queryStorefrontProducts({ sort: "newest", pageSize: 6 }),
-      getApprovedStorefrontReviews(3),
-      db.coupon.findMany({
-        where: {
-          isActive: true,
-          OR: [{ startsAt: null }, { startsAt: { lte: new Date() } }],
-          AND: [{ OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }],
-        },
-        orderBy: { updatedAt: "desc" },
-        take: 4,
-      }),
-    ]);
+  const [
+    categories,
+    newArrivals,
+    bestsellers,
+    hairCollection,
+    featured,
+    recentLookbook,
+    reviews,
+    rawCoupons,
+    heroConfig,
+  ] = await Promise.all([
+    getStorefrontCategories(),
+    queryStorefrontProducts({ isNewArrival: true, pageSize: 4 }),
+    queryStorefrontProducts({ isBestseller: true, pageSize: 4 }),
+    queryStorefrontProducts({ categorySlug: "hair-extensions", pageSize: 4 }),
+    queryStorefrontProducts({ isFeatured: true, pageSize: 3 }),
+    queryStorefrontProducts({ sort: "newest", pageSize: 6 }),
+    getApprovedStorefrontReviews(3),
+    db.coupon.findMany({
+      where: {
+        isActive: true,
+        OR: [{ startsAt: null }, { startsAt: { lte: new Date() } }],
+        AND: [{ OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }],
+      },
+      orderBy: { updatedAt: "desc" },
+      take: 4,
+    }),
+    getHeroBannerConfig({ includeImageData: false }),
+  ]);
 
   const activePromos: PublicPromoCode[] = rawCoupons
     .filter((c) => c.usageLimit === null || c.usedCount < c.usageLimit)
@@ -107,10 +119,188 @@ export default async function HomePage() {
     featured.items.length > 0 ? featured.items : recentLookbook.items.slice(0, 3);
   const lookbookProducts = recentLookbook.items.slice(0, 6);
   const hasRealReviews = reviews.length > 0;
+  const customHeroImgUrl = heroConfig.enabled
+    ? heroConfig.hasProcessedImage
+      ? `/api/hero-image?v=${encodeURIComponent(heroConfig.updatedAt ?? "1")}`
+      : heroConfig.sourceImageUrl
+    : null;
+  const customHeroLightText =
+    resolveHeroTextTone(heroConfig.bgColor, heroConfig.textTone) === "light";
+  const heroAlignClass =
+    heroConfig.imageAlign === "left"
+      ? "lg:justify-start"
+      : heroConfig.imageAlign === "center"
+      ? "lg:justify-center"
+      : "lg:justify-end";
+  const heroCopyAlignClass =
+    heroConfig.imageAlign === "left"
+      ? "lg:items-end lg:justify-center lg:text-right"
+      : heroConfig.imageAlign === "center"
+      ? "lg:items-center lg:justify-end lg:text-center"
+      : "lg:items-start lg:justify-center lg:text-left";
+  const heroCtaAlignClass =
+    heroConfig.imageAlign === "left"
+      ? "lg:justify-end"
+      : heroConfig.imageAlign === "center"
+      ? "lg:justify-center"
+      : "lg:justify-start";
 
   return (
     <div>
-      {/* 1. REFINED EDITORIAL SPLIT HERO (clean tailoring, zero polygons, zero gradients) */}
+      {/* 1. HERO SECTION (Custom BG Cutout Hero when published in /admin/hero, else default Split Hero) */}
+      {customHeroImgUrl ? (
+        <section
+          className="relative overflow-hidden border-b border-[#e5ded3]"
+          style={{ backgroundColor: heroConfig.bgColor }}
+        >
+          {/* Background Product Cutout */}
+          <div
+            className={`pointer-events-none absolute inset-0 flex items-start justify-center lg:items-end ${heroAlignClass}`}
+          >
+            <img
+              src={customHeroImgUrl}
+              alt={heroConfig.productTitle ?? heroConfig.eyebrow}
+              referrerPolicy="no-referrer"
+              className={
+                heroConfig.imageFit === "cover"
+                  ? "h-full w-full object-cover object-top"
+                  : "h-[64%] w-auto max-w-full object-contain object-top lg:h-[96%] lg:max-w-[60%] lg:object-bottom"
+              }
+              style={{
+                transform: `translate(${heroConfig.imageOffsetX}%, ${heroConfig.imageOffsetY}%) scale(${heroConfig.imageScale})`,
+                transformOrigin: "center bottom",
+              }}
+            />
+          </div>
+
+          {/* Mobile & Desktop Readability Scrims */}
+          <div
+            className="pointer-events-none absolute inset-0 lg:hidden"
+            style={{
+              background: customHeroLightText
+                ? `linear-gradient(to top, rgba(12,10,9,${Math.min(0.9, 0.55 + heroConfig.overlayOpacity / 100)}) 0%, rgba(12,10,9,${Math.min(0.75, 0.25 + heroConfig.overlayOpacity / 100)}) 50%, rgba(12,10,9,0) 100%)`
+                : `linear-gradient(to top, rgba(247,244,239,${Math.min(0.92, 0.62 + heroConfig.overlayOpacity / 100)}) 0%, rgba(247,244,239,${Math.min(0.78, 0.25 + heroConfig.overlayOpacity / 100)}) 50%, rgba(247,244,239,0) 100%)`,
+            }}
+          />
+          <div
+            className="pointer-events-none absolute inset-0 hidden lg:block"
+            style={{
+              background: customHeroLightText
+                ? `linear-gradient(${heroConfig.imageAlign === "left" ? "to left" : "to right"}, rgba(12,10,9,${Math.min(0.88, 0.3 + heroConfig.overlayOpacity / 100)}) 0%, rgba(12,10,9,${heroConfig.overlayOpacity / 100}) 56%, rgba(12,10,9,0) 100%)`
+                : `linear-gradient(${heroConfig.imageAlign === "left" ? "to left" : "to right"}, rgba(247,244,239,${Math.min(0.9, 0.35 + heroConfig.overlayOpacity / 100)}) 0%, rgba(247,244,239,${heroConfig.overlayOpacity / 100}) 56%, rgba(247,244,239,0) 100%)`,
+            }}
+          />
+
+          {/* Foreground Copy */}
+          <div
+            className={`relative z-10 mx-auto flex min-h-[540px] max-w-[1440px] flex-col justify-end px-5 py-10 sm:min-h-[600px] sm:px-8 lg:min-h-[650px] lg:px-12 lg:py-16 ${heroCopyAlignClass}`}
+          >
+            <div className="w-full max-w-xl">
+              {heroConfig.eyebrow && (
+                <div
+                  className={`mb-4 flex items-center gap-3 sm:mb-6 ${
+                    heroConfig.imageAlign === "left"
+                      ? "lg:justify-end"
+                      : heroConfig.imageAlign === "center"
+                      ? "lg:justify-center"
+                      : ""
+                  }`}
+                >
+                  <span
+                    className={`h-px w-8 ${customHeroLightText ? "bg-[#d6c4a4]" : "bg-[#8e6e3f]"}`}
+                    aria-hidden="true"
+                  />
+                  <p
+                    className={`text-[10px] font-medium uppercase tracking-[0.28em] ${
+                      customHeroLightText ? "text-[#d6c4a4]" : "text-[#8e6e3f]"
+                    }`}
+                  >
+                    {heroConfig.eyebrow}
+                  </p>
+                </div>
+              )}
+
+              <h1
+                className={`font-serif text-[2.25rem] font-normal leading-[1.08] tracking-[-0.01em] sm:text-[3.4rem] xl:text-[4rem] ${
+                  customHeroLightText ? "text-[#fbf9f6]" : "text-[#161311]"
+                }`}
+              >
+                {heroConfig.headlineBefore}{" "}
+                {heroConfig.headlineAccent && (
+                  <em
+                    className={`italic ${
+                      customHeroLightText ? "text-[#e7a592]" : "text-[#a83823]"
+                    }`}
+                  >
+                    {heroConfig.headlineAccent}
+                  </em>
+                )}{" "}
+                {heroConfig.headlineAfter}
+              </h1>
+
+              {heroConfig.subheadline && (
+                <p
+                  className={`mt-4 text-[14px] font-light leading-[1.8] sm:mt-6 sm:text-[15px] ${
+                    customHeroLightText ? "text-[#e8e1d6]" : "text-[#4f4740]"
+                  }`}
+                >
+                  {heroConfig.subheadline}
+                </p>
+              )}
+
+              <div
+                className={`mt-7 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:gap-4 ${heroCtaAlignClass}`}
+              >
+                <Link
+                  href={heroConfig.primaryCtaHref}
+                  className={`group inline-flex items-center justify-center gap-3 px-8 py-4 text-[11px] font-medium uppercase tracking-[0.22em] transition-colors duration-300 ${
+                    customHeroLightText
+                      ? "bg-[#a83823] text-[#fbf9f6] hover:bg-[#8c2d1b]"
+                      : "bg-[#161311] text-[#fbf9f6] hover:bg-[#a83823]"
+                  }`}
+                >
+                  <span>{heroConfig.primaryCtaLabel || "Shop Collection"}</span>
+                  <ArrowRight
+                    className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1"
+                    strokeWidth={1.4}
+                  />
+                </Link>
+                {heroConfig.secondaryCtaLabel && (
+                  <Link
+                    href={heroConfig.secondaryCtaHref}
+                    className={`inline-flex items-center justify-center border px-7 py-4 text-[11px] font-medium uppercase tracking-[0.22em] transition-colors duration-300 ${
+                      customHeroLightText
+                        ? "border-[#f7f4ef]/65 text-[#fbf9f6] hover:bg-[#f7f4ef] hover:text-[#161311]"
+                        : "border-[#161311]/60 text-[#161311] hover:bg-[#161311] hover:text-[#fbf9f6]"
+                    }`}
+                  >
+                    {heroConfig.secondaryCtaLabel}
+                  </Link>
+                )}
+              </div>
+
+              <div
+                className={`mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-[10px] font-normal uppercase tracking-[0.2em] ${
+                  heroConfig.imageAlign === "left"
+                    ? "lg:justify-end"
+                    : heroConfig.imageAlign === "center"
+                    ? "lg:justify-center"
+                    : ""
+                } ${customHeroLightText ? "text-[#ded5c8]" : "text-[#635a52]"}`}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Truck className="h-3.5 w-3.5 text-[#b89a6a]" strokeWidth={1.3} />
+                  Tracked Worldwide
+                </span>
+                <span className="inline-flex items-center gap-2">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#b89a6a]" strokeWidth={1.3} />
+                  14-Day Returns
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : (
       <section className="border-b border-[#e5ded3] bg-[#f3efe8]">
         <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-8 sm:py-12 lg:px-12 lg:py-14">
           <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12 lg:gap-8">
@@ -297,6 +487,7 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* Whisper-thin Editorial Ticker */}
       <EditorialMarquee

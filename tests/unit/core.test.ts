@@ -35,6 +35,14 @@ import {
 } from "@tramea/supplier-aliexpress";
 import { DemoSandboxPaymentProvider, PaystackSandboxProvider } from "@tramea/payments";
 import { renderNewProductsDigestEmail } from "@tramea/notifications";
+import {
+  detectDominantBackground,
+  removeBackgroundPixels,
+} from "../../apps/web/src/lib/bg-remover";
+import {
+  normalizeHeroBannerConfig,
+  resolveHeroTextTone,
+} from "../../apps/web/src/lib/hero-banner";
 
 describe("Decimal-safe money math", () => {
   it("avoids IEEE-754 floating-point drift (0.10 + 0.20 = 0.30)", () => {
@@ -431,5 +439,79 @@ describe("Collective New Arrivals Digest Email", () => {
     expect(email.html).toContain("$11.95");
     expect(email.html).toContain("Explore All New Arrivals");
     expect(email.html).toContain("Unsubscribe");
+  });
+});
+
+describe("Hero Banner Studio & Background Remover", () => {
+  it("detects dominant studio border color and preserves enclosed subject highlights in edge-flood mode", () => {
+    // Build a 10x10 synthetic image: white BG border, red square subject (x:2..7, y:2..7),
+    // with a white highlight pixel at the center (5, 5)
+    const width = 10;
+    const height = 10;
+    const buf = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4;
+        const inSubject = x >= 2 && x <= 7 && y >= 2 && y <= 7;
+        const isHighlight = x === 5 && y === 5;
+        if (inSubject && !isHighlight) {
+          buf[i] = 168;
+          buf[i + 1] = 56;
+          buf[i + 2] = 35;
+          buf[i + 3] = 255;
+        } else {
+          buf[i] = 250;
+          buf[i + 1] = 250;
+          buf[i + 2] = 250;
+          buf[i + 3] = 255;
+        }
+      }
+    }
+
+    const detected = detectDominantBackground(buf, width, height);
+    expect(detected.primaryHex).toBe("#fafafa");
+    expect(detected.suggestedTolerance).toBeGreaterThanOrEqual(18);
+
+    const floodOut = removeBackgroundPixels(buf, width, height, {
+      targetColors: [detected.primary],
+      tolerance: 22,
+      feather: 0,
+      erode: 0,
+      mode: "edge-flood",
+    });
+    // Outer white corner removed
+    expect(floodOut[3]).toBe(0);
+    // Red subject preserved
+    expect(floodOut[(4 * width + 4) * 4 + 3]).toBe(255);
+    // Enclosed white highlight inside subject preserved in edge-flood mode
+    expect(floodOut[(5 * width + 5) * 4 + 3]).toBe(255);
+
+    const globalOut = removeBackgroundPixels(buf, width, height, {
+      targetColors: [detected.primary],
+      tolerance: 22,
+      feather: 0,
+      erode: 0,
+      mode: "global",
+    });
+    // Global mode removes the interior white pixel too
+    expect(globalOut[(5 * width + 5) * 4 + 3]).toBe(0);
+  });
+
+  it("resolves readable text contrast and sanitizes hero banner config fields", () => {
+    expect(resolveHeroTextTone("#161311", "auto")).toBe("light");
+    expect(resolveHeroTextTone("#f3efe8", "auto")).toBe("dark");
+    expect(resolveHeroTextTone("#f3efe8", "light")).toBe("light");
+
+    const cfg = normalizeHeroBannerConfig({
+      enabled: true,
+      bgColor: "#abc",
+      imageScale: 99,
+      primaryCtaHref: "javascript:alert(1)",
+      sourceImageUrl: "https://ae01.alicdn.com/kf/sample.jpg",
+    });
+    expect(cfg.bgColor).toBe("#aabbcc");
+    expect(cfg.imageScale).toBe(1.5);
+    expect(cfg.primaryCtaHref).toBe("/shop");
+    expect(cfg.sourceImageUrl).toBe("https://ae01.alicdn.com/kf/sample.jpg");
   });
 });

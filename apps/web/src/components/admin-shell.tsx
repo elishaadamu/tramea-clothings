@@ -13,6 +13,7 @@ import {
   FileText,
   FolderTree,
   GitCompare,
+  Image as ImageIcon,
   Layers,
   LayoutDashboard,
   Link2,
@@ -94,6 +95,7 @@ const NAV_GROUPS = [
       { href: "/admin/variants", label: "Variants & SKUs", icon: Layers },
       { href: "/admin/inventory", label: "Inventory", icon: Boxes },
       { href: "/admin/discounts", label: "Discounts", icon: Percent },
+      { href: "/admin/hero", label: "Hero Banner", icon: ImageIcon },
     ],
   },
   {

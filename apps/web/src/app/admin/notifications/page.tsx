@@ -4,7 +4,11 @@ import { db } from "@tramea/database";
 export const dynamic = "force-dynamic";
 
 export default async function AdminNotificationsPage() {
-  const notes = await db.notification.findMany({ orderBy: { createdAt: "desc" }, take: 50 });
+  const notes = await db.notification.findMany({
+    where: { templateKey: { not: "storefront-hero-config" } },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+  });
 
   return (
     <div className="space-y-6">
