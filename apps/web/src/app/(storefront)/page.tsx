@@ -155,7 +155,7 @@ export default async function HomePage() {
         >
           {/* Background Product Cutout */}
           <div
-            className={`pointer-events-none absolute inset-0 flex items-start justify-center lg:items-end ${heroAlignClass}`}
+            className={`pointer-events-none absolute inset-0 flex items-start justify-center pt-4 lg:items-end lg:pt-0 ${heroAlignClass}`}
           >
             <img
               src={customHeroImgUrl}
@@ -164,7 +164,7 @@ export default async function HomePage() {
               className={
                 heroConfig.imageFit === "cover"
                   ? "h-full w-full object-cover object-top"
-                  : "h-[64%] w-auto max-w-full object-contain object-top lg:h-[96%] lg:max-w-[60%] lg:object-bottom"
+                  : "h-[60%] w-auto max-w-full object-contain object-top lg:h-[96%] lg:max-w-[64%] lg:object-bottom"
               }
               style={{
                 transform: `translate(${heroConfig.imageOffsetX}%, ${heroConfig.imageOffsetY}%) scale(${heroConfig.imageScale})`,
@@ -173,29 +173,22 @@ export default async function HomePage() {
             />
           </div>
 
-          {/* Mobile & Desktop Readability Scrims */}
-          <div
-            className="pointer-events-none absolute inset-0 lg:hidden"
-            style={{
-              background: customHeroLightText
-                ? `linear-gradient(to top, rgba(12,10,9,${Math.min(0.9, 0.55 + heroConfig.overlayOpacity / 100)}) 0%, rgba(12,10,9,${Math.min(0.75, 0.25 + heroConfig.overlayOpacity / 100)}) 50%, rgba(12,10,9,0) 100%)`
-                : `linear-gradient(to top, rgba(247,244,239,${Math.min(0.92, 0.62 + heroConfig.overlayOpacity / 100)}) 0%, rgba(247,244,239,${Math.min(0.78, 0.25 + heroConfig.overlayOpacity / 100)}) 50%, rgba(247,244,239,0) 100%)`,
-            }}
-          />
-          <div
-            className="pointer-events-none absolute inset-0 hidden lg:block"
-            style={{
-              background: customHeroLightText
-                ? `linear-gradient(${heroConfig.imageAlign === "left" ? "to left" : "to right"}, rgba(12,10,9,${Math.min(0.88, 0.3 + heroConfig.overlayOpacity / 100)}) 0%, rgba(12,10,9,${heroConfig.overlayOpacity / 100}) 56%, rgba(12,10,9,0) 100%)`
-                : `linear-gradient(${heroConfig.imageAlign === "left" ? "to left" : "to right"}, rgba(247,244,239,${Math.min(0.9, 0.35 + heroConfig.overlayOpacity / 100)}) 0%, rgba(247,244,239,${heroConfig.overlayOpacity / 100}) 56%, rgba(247,244,239,0) 100%)`,
-            }}
-          />
-
-          {/* Foreground Copy */}
+          {/* Foreground Copy (optional solid translucent text backdrop — zero CSS gradients) */}
           <div
             className={`relative z-10 mx-auto flex min-h-[540px] max-w-[1440px] flex-col justify-end px-5 py-10 sm:min-h-[600px] sm:px-8 lg:min-h-[650px] lg:px-12 lg:py-16 ${heroCopyAlignClass}`}
           >
-            <div className="w-full max-w-xl">
+            <div
+              className={`w-full max-w-xl ${heroConfig.overlayOpacity > 0 ? "p-6 sm:p-8" : ""}`}
+              style={
+                heroConfig.overlayOpacity > 0
+                  ? {
+                      backgroundColor: customHeroLightText
+                        ? `rgba(22, 19, 17, ${Math.min(0.85, heroConfig.overlayOpacity / 100)})`
+                        : `rgba(251, 249, 246, ${Math.min(0.88, heroConfig.overlayOpacity / 100)})`,
+                    }
+                  : undefined
+              }
+            >
               {heroConfig.eyebrow && (
                 <div
                   className={`mb-4 flex items-center gap-3 sm:mb-6 ${

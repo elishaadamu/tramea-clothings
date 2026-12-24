@@ -160,7 +160,8 @@ export function detectDominantBackground(
     }
   }
   const spread = closeCount > 0 ? closeSum / closeCount : 0;
-  const suggestedTolerance = Math.round(Math.max(18, Math.min(48, 18 + spread * 1.4)));
+  // Conservative tolerance prevents eating white/cream garments or skin highlights touching edges
+  const suggestedTolerance = Math.round(Math.max(18, Math.min(34, 18 + spread * 0.9)));
 
   return {
     primary,
@@ -254,7 +255,7 @@ export function removeBackgroundPixels(
         const factor = (dist - hardCut) / Math.max(1, softEnd - hardCut);
         out[aIdx] = Math.round(origA * Math.max(0, Math.min(1, factor)));
         if (factor < 0.35) removed[p] = 1;
-      } else {
+      } else if (dist <= tol) {
         out[aIdx] = 0;
         removed[p] = 1;
       }
@@ -324,4 +325,50 @@ export function removeBackgroundPixels(
   }
 
   return out;
+}
+
+/**
+ * Applies a soft circular Restore or Erase brush stroke directly to the cutout buffer.
+ * - "restore": brings back original RGBA pixels from `source`
+ * - "erase": smoothly sets alpha toward 0
+ */
+export function applyBrushStroke(
+  current: Uint8ClampedArray,
+  source: Uint8ClampedArray,
+  width: number,
+  height: number,
+  cx: number,
+  cy: number,
+  radius: number,
+  mode: "restore" | "erase"
+): void {
+  const r = Math.max(2, Math.round(radius));
+  const rSq = r * r;
+  const innerSq = (r * 0.65) * (r * 0.65);
+  const minX = Math.max(0, Math.floor(cx - r));
+  const maxX = Math.min(width - 1, Math.ceil(cx + r));
+  const minY = Math.max(0, Math.floor(cy - r));
+  const maxY = Math.min(height - 1, Math.ceil(cy + r));
+
+  for (let y = minY; y <= maxY; y++) {
+    const dy = y - cy;
+    for (let x = minX; x <= maxX; x++) {
+      const dx = x - cx;
+      const dSq = dx * dx + dy * dy;
+      if (dSq > rSq) continue;
+      const strength = dSq <= innerSq ? 1 : 1 - (dSq - innerSq) / Math.max(1, rSq - innerSq);
+      const i = (y * width + x) * 4;
+      if (mode === "restore") {
+        current[i] = source[i] ?? 0;
+        current[i + 1] = source[i + 1] ?? 0;
+        current[i + 2] = source[i + 2] ?? 0;
+        const srcA = source[i + 3] ?? 255;
+        const curA = current[i + 3] ?? 0;
+        current[i + 3] = Math.round(curA + (srcA - curA) * strength);
+      } else {
+        const curA = current[i + 3] ?? 255;
+        current[i + 3] = Math.round(curA * (1 - strength));
+      }
+    }
+  }
 }

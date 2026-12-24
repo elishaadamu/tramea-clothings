@@ -4,15 +4,19 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import {
   Check,
+  Eraser,
   ExternalLink,
   Eye,
   Monitor,
+  Paintbrush,
   Pipette,
   RotateCcw,
   Search,
   Smartphone,
   Sparkles,
   Trash2,
+  Undo2,
+  Upload,
   X,
 } from "lucide-react";
 import {
@@ -25,6 +29,7 @@ import {
   type HeroTextTone,
 } from "@/lib/hero-banner";
 import {
+  applyBrushStroke,
   detectDominantBackground,
   hexToRgb,
   removeBackgroundPixels,
@@ -32,6 +37,7 @@ import {
   type DetectedBgResult,
   type RgbColor,
 } from "@/lib/bg-remover";
+import { runBrowserAiBackgroundRemoval } from "@/lib/ai-bg-remover";
 
 interface AdminProductOption {
   id: string;
@@ -43,7 +49,16 @@ interface AdminProductOption {
   images: Array<{ id: string; url: string; altText: string; isPrimary: boolean }>;
 }
 
-const MAX_WORKING_DIM = 960;
+type StudioEngine = "ai" | "color" | "original";
+type CanvasTool = "eyedropper" | "restore" | "erase";
+
+const MAX_WORKING_DIM = 1024;
+
+function exportCanvasToDataUrl(canvas: HTMLCanvasElement): string {
+  const webp = canvas.toDataURL("image/webp", 0.9);
+  if (webp.startsWith("data:image/webp")) return webp;
+  return canvas.toDataURL("image/png");
+}
 
 export default function AdminHeroPage() {
   const [products, setProducts] = useState<AdminProductOption[]>([]);
@@ -52,31 +67,44 @@ export default function AdminHeroPage() {
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
-  // Saved/editable hero configuration
   const [config, setConfig] = useState<HeroBannerConfig>(DEFAULT_HERO_BANNER_CONFIG);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
+  const [isUploadedLocal, setIsUploadedLocal] = useState(false);
 
-  // Background removal studio state
+  // Studio cutout state
+  const [engine, setEngine] = useState<StudioEngine>("ai");
+  const [tool, setTool] = useState<CanvasTool>("restore");
+  const [brushSize, setBrushSize] = useState(28);
   const [imageLoading, setImageLoading] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
-  const [skipBgRemoval, setSkipBgRemoval] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiProgress, setAiProgress] = useState<{ label: string; percent: number } | null>(null);
+  const [cloudAiConfigured, setCloudAiConfigured] = useState(false);
+
+  // Color-key fallback state (default erode = 0 so edges/hair/lace are never eaten!)
   const [bgMode, setBgMode] = useState<"edge-flood" | "global">("edge-flood");
   const [primaryBgColor, setPrimaryBgColor] = useState<RgbColor>({ r: 255, g: 255, b: 255 });
   const [extraBgColors, setExtraBgColors] = useState<RgbColor[]>([]);
   const [detected, setDetected] = useState<DetectedBgResult | null>(null);
-  const [tolerance, setTolerance] = useState(28);
-  const [feather, setFeather] = useState(14);
-  const [erode, setErode] = useState(1);
+  const [tolerance, setTolerance] = useState(20);
+  const [feather, setFeather] = useState(8);
+  const [erode, setErode] = useState(0);
   const [pickTarget, setPickTarget] = useState<"primary" | "extra">("primary");
+
   const [canvasView, setCanvasView] = useState<"cutout" | "original">("cutout");
-  const [showChecker, setShowChecker] = useState(false);
+  const [showChecker, setShowChecker] = useState(true);
   const [cutoutDataUrl, setCutoutDataUrl] = useState<string | null>(null);
   const [cutoutSizeKb, setCutoutSizeKb] = useState<number | null>(null);
   const [sourceReadyVersion, setSourceReadyVersion] = useState(0);
+  const [canUndo, setCanUndo] = useState(false);
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">("desktop");
 
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const sourceDataRef = useRef<ImageData | null>(null);
+  const currentDataRef = useRef<ImageData | null>(null);
+  const undoStackRef = useRef<Uint8ClampedArray[]>([]);
+  const isDrawingRef = useRef(false);
   const workDimsRef = useRef<{ width: number; height: number }>({ width: 0, height: 0 });
   const editorCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -85,19 +113,27 @@ export default function AdminHeroPage() {
     void Promise.all([
       fetch("/api/admin/products").then((r) => (r.ok ? r.json() : { products: [] })),
       fetch("/api/admin/hero").then((r) => (r.ok ? r.json() : { config: DEFAULT_HERO_BANNER_CONFIG })),
+      fetch("/api/admin/hero/remove-bg").then((r) => (r.ok ? r.json() : { configured: false })),
     ])
-      .then(([prodData, heroData]: [{ products?: AdminProductOption[] }, { config?: HeroBannerConfig }]) => {
-        const list = (prodData.products ?? []).filter((p) => p.images && p.images.length > 0);
-        setProducts(list);
-        const saved = heroData.config ?? DEFAULT_HERO_BANNER_CONFIG;
-        setConfig(saved);
-        if (saved.productId) setSelectedProductId(saved.productId);
-        if (saved.sourceImageUrl) setSelectedImageUrl(saved.sourceImageUrl);
-        if (saved.processedImageDataUrl) {
-          setCutoutDataUrl(saved.processedImageDataUrl);
-          setCutoutSizeKb(Math.round((saved.processedImageDataUrl.length * 0.75) / 1024));
+      .then(
+        ([prodData, heroData, bgInfo]: [
+          { products?: AdminProductOption[] },
+          { config?: HeroBannerConfig },
+          { configured?: boolean },
+        ]) => {
+          const list = (prodData.products ?? []).filter((p) => p.images && p.images.length > 0);
+          setProducts(list);
+          setCloudAiConfigured(Boolean(bgInfo.configured));
+          const saved = heroData.config ?? DEFAULT_HERO_BANNER_CONFIG;
+          setConfig(saved);
+          if (saved.productId) setSelectedProductId(saved.productId);
+          if (saved.sourceImageUrl) setSelectedImageUrl(saved.sourceImageUrl);
+          if (saved.processedImageDataUrl) {
+            setCutoutDataUrl(saved.processedImageDataUrl);
+            setCutoutSizeKb(Math.round((saved.processedImageDataUrl.length * 0.75) / 1024));
+          }
         }
-      })
+      )
       .finally(() => setLoading(false));
   }, []);
 
@@ -124,9 +160,75 @@ export default function AdminHeroPage() {
     [products, selectedProductId]
   );
 
-  // Load selected product image into an offscreen working canvas (via proxy for cross-origin)
+  const commitCurrentToCanvasAndPreview = useCallback((showOriginal = false) => {
+    const cur = currentDataRef.current;
+    const src = sourceDataRef.current;
+    const off = offscreenCanvasRef.current;
+    const viewCanvas = editorCanvasRef.current;
+    const { width, height } = workDimsRef.current;
+    if (!cur || !off || !width || !height) return;
+
+    off.width = width;
+    off.height = height;
+    const octx = off.getContext("2d", { willReadFrequently: true });
+    if (!octx) return;
+    octx.putImageData(cur, 0, 0);
+
+    if (viewCanvas) {
+      viewCanvas.width = width;
+      viewCanvas.height = height;
+      const vctx = viewCanvas.getContext("2d");
+      if (vctx) {
+        vctx.putImageData(showOriginal && src ? src : cur, 0, 0);
+      }
+    }
+
+    const exported = exportCanvasToDataUrl(off);
+    setCutoutDataUrl(exported);
+    setCutoutSizeKb(Math.round((exported.length * 0.75) / 1024));
+  }, []);
+
+  const ingestImageElement = useCallback(
+    (img: HTMLImageElement, uploadedLocally: boolean) => {
+      const scale = Math.min(1, MAX_WORKING_DIM / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.max(1, Math.round(img.naturalWidth * scale));
+      const h = Math.max(1, Math.round(img.naturalHeight * scale));
+      const off = offscreenCanvasRef.current ?? document.createElement("canvas");
+      off.width = w;
+      off.height = h;
+      offscreenCanvasRef.current = off;
+      const ctx = off.getContext("2d", { willReadFrequently: true });
+      if (!ctx) {
+        setImageError("Canvas 2D context is not available in this browser.");
+        return;
+      }
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      const data = ctx.getImageData(0, 0, w, h);
+      sourceDataRef.current = data;
+      currentDataRef.current = new ImageData(new Uint8ClampedArray(data.data), w, h);
+      undoStackRef.current = [];
+      setCanUndo(false);
+      workDimsRef.current = { width: w, height: h };
+
+      const result = detectDominantBackground(data.data, w, h);
+      setDetected(result);
+      setPrimaryBgColor(result.primary);
+      setExtraBgColors([]);
+      setTolerance(result.suggestedTolerance);
+      setErode(0);
+      setFeather(8);
+      setIsUploadedLocal(uploadedLocally);
+      setCanvasView("cutout");
+      setSourceReadyVersion((v) => v + 1);
+      commitCurrentToCanvasAndPreview(false);
+    },
+    [commitCurrentToCanvasAndPreview]
+  );
+
+  // Load selected product image (via proxy for cross-origin URLs)
   useEffect(() => {
-    if (!selectedImageUrl) return;
+    if (!selectedImageUrl || selectedImageUrl.startsWith("data:")) return;
     let cancelled = false;
     setImageLoading(true);
     setImageError(null);
@@ -142,41 +244,17 @@ export default function AdminHeroPage() {
     img.crossOrigin = "anonymous";
     img.onload = () => {
       if (cancelled) return;
-      const scale = Math.min(1, MAX_WORKING_DIM / Math.max(img.naturalWidth, img.naturalHeight));
-      const w = Math.max(1, Math.round(img.naturalWidth * scale));
-      const h = Math.max(1, Math.round(img.naturalHeight * scale));
-      const off = offscreenCanvasRef.current ?? document.createElement("canvas");
-      off.width = w;
-      off.height = h;
-      offscreenCanvasRef.current = off;
-      const ctx = off.getContext("2d", { willReadFrequently: true });
-      if (!ctx) {
-        setImageError("Canvas 2D context is not available in this browser.");
-        setImageLoading(false);
-        return;
-      }
-      ctx.clearRect(0, 0, w, h);
-      ctx.drawImage(img, 0, 0, w, h);
       try {
-        const data = ctx.getImageData(0, 0, w, h);
-        sourceDataRef.current = data;
-        workDimsRef.current = { width: w, height: h };
-        const result = detectDominantBackground(data.data, w, h);
-        setDetected(result);
-        setPrimaryBgColor(result.primary);
-        setExtraBgColors([]);
-        setTolerance(result.suggestedTolerance);
-        setSkipBgRemoval(false);
-        setSourceReadyVersion((v) => v + 1);
+        ingestImageElement(img, false);
       } catch {
-        setImageError("Could not read pixels from this image. Try another product photo.");
+        setImageError("Could not read pixels from this image. Try uploading it directly.");
       } finally {
         setImageLoading(false);
       }
     };
     img.onerror = () => {
       if (cancelled) return;
-      setImageError("Could not load this image for background removal. Try another image.");
+      setImageError("Could not load this image. Try another photo or upload from your device.");
       setImageLoading(false);
     };
     img.src = loadSrc;
@@ -184,70 +262,259 @@ export default function AdminHeroPage() {
     return () => {
       cancelled = true;
     };
-  }, [selectedImageUrl]);
+  }, [selectedImageUrl, ingestImageElement]);
 
-  // Re-run pixel background removal whenever controls change
-  const renderCutout = useCallback(() => {
+  // Run color-key mode automatically when engine === "color"
+  const runColorKey = useCallback(() => {
     const src = sourceDataRef.current;
     const { width, height } = workDimsRef.current;
-    const off = offscreenCanvasRef.current;
-    const viewCanvas = editorCanvasRef.current;
-    if (!src || !off || !width || !height) return;
+    if (!src || !width || !height) return;
 
-    const ctx = off.getContext("2d", { willReadFrequently: true });
-    if (!ctx) return;
-
-    if (skipBgRemoval) {
-      ctx.putImageData(src, 0, 0);
-      if (viewCanvas) {
-        viewCanvas.width = width;
-        viewCanvas.height = height;
-        const vctx = viewCanvas.getContext("2d");
-        vctx?.putImageData(src, 0, 0);
-      }
-      setCutoutDataUrl(null);
-      setCutoutSizeKb(null);
-      return;
-    }
-
-    const targets = [primaryBgColor, ...extraBgColors];
     const processed = removeBackgroundPixels(src.data, width, height, {
-      targetColors: targets,
+      targetColors: [primaryBgColor, ...extraBgColors],
       tolerance,
       feather,
       erode,
       mode: bgMode,
     });
-    const outImg = new ImageData(new Uint8ClampedArray(processed), width, height);
-    ctx.putImageData(outImg, 0, 0);
-
-    if (viewCanvas) {
-      viewCanvas.width = width;
-      viewCanvas.height = height;
-      const vctx = viewCanvas.getContext("2d");
-      if (vctx) {
-        vctx.putImageData(canvasView === "original" ? src : outImg, 0, 0);
-      }
-    }
-
-    let exported = off.toDataURL("image/webp", 0.86);
-    if (!exported.startsWith("data:image/webp")) {
-      exported = off.toDataURL("image/png");
-    }
-    setCutoutDataUrl(exported);
-    setCutoutSizeKb(Math.round((exported.length * 0.75) / 1024));
-  }, [skipBgRemoval, primaryBgColor, extraBgColors, tolerance, feather, erode, bgMode, canvasView]);
+    currentDataRef.current = new ImageData(new Uint8ClampedArray(processed), width, height);
+    commitCurrentToCanvasAndPreview(canvasView === "original");
+  }, [primaryBgColor, extraBgColors, tolerance, feather, erode, bgMode, canvasView, commitCurrentToCanvasAndPreview]);
 
   useEffect(() => {
     if (sourceReadyVersion === 0) return;
-    const timer = window.setTimeout(renderCutout, 25);
-    return () => window.clearTimeout(timer);
-  }, [sourceReadyVersion, renderCutout]);
+    if (engine === "original") {
+      const src = sourceDataRef.current;
+      const { width, height } = workDimsRef.current;
+      if (src) {
+        currentDataRef.current = new ImageData(new Uint8ClampedArray(src.data), width, height);
+        commitCurrentToCanvasAndPreview(false);
+      }
+      return;
+    }
+    if (engine === "color") {
+      const t = window.setTimeout(runColorKey, 25);
+      return () => window.clearTimeout(t);
+    }
+    // AI mode only refreshes the displayed view (never wipes an AI cutout when toggling view)
+    commitCurrentToCanvasAndPreview(canvasView === "original");
+  }, [sourceReadyVersion, engine, canvasView, runColorKey, commitCurrentToCanvasAndPreview]);
+
+  // Real AI Subject Cutout (uses optional REMOVE_BG_API_KEY first, else free client ONNX model)
+  async function handleRunAiCutout() {
+    const src = sourceDataRef.current;
+    const off = offscreenCanvasRef.current;
+    const { width, height } = workDimsRef.current;
+    if (!src || !off || !width || !height || aiBusy) return;
+
+    setAiBusy(true);
+    setEngine("ai");
+    setCanvasView("cutout");
+    setMsg(null);
+    setAiProgress({ label: "Preparing clean source image...", percent: 4 });
+
+    try {
+      // Snapshot current state for undo
+      if (currentDataRef.current) {
+        undoStackRef.current = [
+          ...undoStackRef.current.slice(-9),
+          new Uint8ClampedArray(currentDataRef.current.data),
+        ];
+        setCanUndo(true);
+      }
+
+      // Draw original full pixels onto a temp canvas so AI always sees the un-damaged original!
+      const tempCanvas = document.createElement("canvas");
+      tempCanvas.width = width;
+      tempCanvas.height = height;
+      tempCanvas.getContext("2d")?.putImageData(src, 0, 0);
+
+      let resultDataUrl: string | null = null;
+
+      if (cloudAiConfigured) {
+        setAiProgress({ label: "Running cloud AI cutout (remove.bg)...", percent: 35 });
+        const b64 = tempCanvas.toDataURL("image/png");
+        const cloudRes = await fetch("/api/admin/hero/remove-bg", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ imageBase64: b64 }),
+        });
+        const cloudData = (await cloudRes.json()) as {
+          configured?: boolean;
+          dataUrl?: string;
+          error?: string;
+        };
+        if (cloudRes.ok && cloudData.dataUrl) {
+          resultDataUrl = cloudData.dataUrl;
+        }
+      }
+
+      if (!resultDataUrl) {
+        const blob = await new Promise<Blob>((resolve, reject) => {
+          tempCanvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Canvas export failed"))), "image/png");
+        });
+        const outBlob = await runBrowserAiBackgroundRemoval(blob, (p) => setAiProgress(p));
+        resultDataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => reject(new Error("Could not read cutout result"));
+          reader.readAsDataURL(outBlob);
+        });
+      }
+
+      const aiImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const im = new window.Image();
+        im.onload = () => resolve(im);
+        im.onerror = () => reject(new Error("Could not decode AI cutout image"));
+        im.src = resultDataUrl!;
+      });
+
+      const rctx = tempCanvas.getContext("2d", { willReadFrequently: true });
+      if (rctx) {
+        rctx.clearRect(0, 0, width, height);
+        rctx.drawImage(aiImg, 0, 0, width, height);
+        const aiData = rctx.getImageData(0, 0, width, height);
+        currentDataRef.current = aiData;
+        commitCurrentToCanvasAndPreview(false);
+        setMsg({
+          kind: "ok",
+          text: "AI background removal complete! Use the Restore / Erase brush if any tiny edge needs touch-up.",
+        });
+      }
+    } catch (err) {
+      setMsg({
+        kind: "err",
+        text:
+          err instanceof Error
+            ? `AI cutout failed: ${err.message}. You can retry or switch to Color Key mode.`
+            : "AI cutout failed. Try switching to Color Key mode.",
+      });
+    } finally {
+      setAiBusy(false);
+      setAiProgress(null);
+    }
+  }
+
+  function handleUploadLocalImage(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!/^image\/(jpeg|jpg|png|webp)$/i.test(file.type)) {
+      setMsg({ kind: "err", text: "Choose a JPG, PNG, or WebP image." });
+      return;
+    }
+    setImageLoading(true);
+    setImageError(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result);
+      const img = new window.Image();
+      img.onload = () => {
+        setSelectedImageUrl(dataUrl);
+        ingestImageElement(img, true);
+        setImageLoading(false);
+        setMsg({
+          kind: "ok",
+          text: "Custom photo loaded. Click AI Remove Background for a clean cutout.",
+        });
+      };
+      img.onerror = () => {
+        setImageError("Could not read uploaded image file.");
+        setImageLoading(false);
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  }
+
+  function getCanvasCoords(e: React.PointerEvent<HTMLCanvasElement>): { x: number; y: number } | null {
+    const canvas = editorCanvasRef.current;
+    const { width, height } = workDimsRef.current;
+    if (!canvas || !width || !height) return null;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: Math.max(0, Math.min(width - 1, Math.floor(((e.clientX - rect.left) / rect.width) * width))),
+      y: Math.max(0, Math.min(height - 1, Math.floor(((e.clientY - rect.top) / rect.height) * height))),
+    };
+  }
+
+  function handlePointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
+    const src = sourceDataRef.current;
+    const cur = currentDataRef.current;
+    const { width, height } = workDimsRef.current;
+    if (!src || !cur || !width || !height) return;
+    const pos = getCanvasCoords(e);
+    if (!pos) return;
+
+    if (tool === "eyedropper") {
+      const idx = (pos.y * width + pos.x) * 4;
+      const picked: RgbColor = {
+        r: src.data[idx] ?? 255,
+        g: src.data[idx + 1] ?? 255,
+        b: src.data[idx + 2] ?? 255,
+      };
+      setEngine("color");
+      if (pickTarget === "primary") {
+        setPrimaryBgColor(picked);
+      } else {
+        setExtraBgColors((prev) => (prev.length >= 4 ? [...prev.slice(1), picked] : [...prev, picked]));
+      }
+      setMsg({
+        kind: "ok",
+        text: `Sampled ${rgbToHex(picked).toUpperCase()} for Color Key removal.`,
+      });
+      return;
+    }
+
+    // Brush stroke start — save undo snapshot
+    undoStackRef.current = [...undoStackRef.current.slice(-9), new Uint8ClampedArray(cur.data)];
+    setCanUndo(true);
+    isDrawingRef.current = true;
+    setCanvasView("cutout");
+    e.currentTarget.setPointerCapture(e.pointerId);
+
+    const scale = width / Math.max(1, e.currentTarget.getBoundingClientRect().width);
+    applyBrushStroke(cur.data, src.data, width, height, pos.x, pos.y, brushSize * scale * 0.5, tool);
+    commitCurrentToCanvasAndPreview(false);
+  }
+
+  function handlePointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (!isDrawingRef.current || (tool !== "restore" && tool !== "erase")) return;
+    const src = sourceDataRef.current;
+    const cur = currentDataRef.current;
+    const { width, height } = workDimsRef.current;
+    if (!src || !cur || !width || !height) return;
+    const pos = getCanvasCoords(e);
+    if (!pos) return;
+    const scale = width / Math.max(1, e.currentTarget.getBoundingClientRect().width);
+    applyBrushStroke(cur.data, src.data, width, height, pos.x, pos.y, brushSize * scale * 0.5, tool);
+    // Paint directly for smooth 60fps feedback; export DataURL on pointerUp
+    const viewCanvas = editorCanvasRef.current;
+    viewCanvas?.getContext("2d")?.putImageData(cur, 0, 0);
+  }
+
+  function handlePointerUp() {
+    if (!isDrawingRef.current) return;
+    isDrawingRef.current = false;
+    commitCurrentToCanvasAndPreview(false);
+  }
+
+  function handleUndo() {
+    const prev = undoStackRef.current.pop();
+    const { width, height } = workDimsRef.current;
+    if (!prev || !width || !height) return;
+    currentDataRef.current = new ImageData(new Uint8ClampedArray(prev), width, height);
+    setCanUndo(undoStackRef.current.length > 0);
+    commitCurrentToCanvasAndPreview(false);
+  }
 
   function handleSelectProduct(p: AdminProductOption) {
     setSelectedProductId(p.id);
     const primary = p.images.find((i) => i.isPrimary) ?? p.images[0];
-    if (primary) setSelectedImageUrl(primary.url);
+    if (primary) {
+      setIsUploadedLocal(false);
+      setSelectedImageUrl(primary.url);
+    }
     setConfig((prev) => ({
       ...prev,
       productId: p.id,
@@ -260,65 +527,23 @@ export default function AdminHeroPage() {
     setMsg(null);
   }
 
-  function handleSelectImage(url: string) {
-    setSelectedImageUrl(url);
-    setConfig((prev) => ({ ...prev, sourceImageUrl: url }));
-  }
-
-  function handleCanvasClick(e: React.MouseEvent<HTMLCanvasElement>) {
-    const src = sourceDataRef.current;
-    const { width, height } = workDimsRef.current;
-    const canvas = editorCanvasRef.current;
-    if (!src || !canvas || !width || !height) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = Math.max(0, Math.min(width - 1, Math.floor(((e.clientX - rect.left) / rect.width) * width)));
-    const y = Math.max(0, Math.min(height - 1, Math.floor(((e.clientY - rect.top) / rect.height) * height)));
-    const idx = (y * width + x) * 4;
-    const picked: RgbColor = {
-      r: src.data[idx] ?? 255,
-      g: src.data[idx + 1] ?? 255,
-      b: src.data[idx + 2] ?? 255,
-    };
-    if (pickTarget === "primary") {
-      setPrimaryBgColor(picked);
-      setSkipBgRemoval(false);
-    } else {
-      setExtraBgColors((prev) => (prev.length >= 4 ? [...prev.slice(1), picked] : [...prev, picked]));
-      setSkipBgRemoval(false);
-    }
-    setMsg({
-      kind: "ok",
-      text: `Sampled ${rgbToHex(picked).toUpperCase()} as ${
-        pickTarget === "primary" ? "primary" : "extra"
-      } background color to remove.`,
-    });
-  }
-
-  function handleAutoDetect() {
-    if (!detected) return;
-    setPrimaryBgColor(detected.primary);
-    setExtraBgColors([]);
-    setTolerance(detected.suggestedTolerance);
-    setFeather(14);
-    setErode(1);
-    setBgMode("edge-flood");
-    setSkipBgRemoval(false);
-  }
-
   async function handleSave(enable: boolean) {
     if (enable && !selectedImageUrl && !cutoutDataUrl) {
-      setMsg({ kind: "err", text: "Choose a product and select an image first." });
+      setMsg({ kind: "err", text: "Choose a product photo or upload an image first." });
       return;
     }
     setSaving(true);
     setMsg(null);
     try {
+      const processedToSave =
+        engine === "original" && !isUploadedLocal ? null : cutoutDataUrl;
+      const sourceToSave = isUploadedLocal ? null : selectedImageUrl;
       const payload = {
         ...config,
         enabled: enable,
         productId: selectedProductId,
-        sourceImageUrl: selectedImageUrl,
-        processedImageDataUrl: skipBgRemoval ? null : cutoutDataUrl,
+        sourceImageUrl: sourceToSave,
+        processedImageDataUrl: processedToSave,
       };
       const res = await fetch("/api/admin/hero", {
         method: "PUT",
@@ -355,8 +580,6 @@ export default function AdminHeroPage() {
           kind: "ok",
           text: "Custom hero disabled. Storefront reverted to the default split hero.",
         });
-      } else {
-        setMsg({ kind: "err", text: "Could not disable hero banner." });
       }
     } finally {
       setSaving(false);
@@ -364,9 +587,13 @@ export default function AdminHeroPage() {
   }
 
   const effectivePreviewImage =
-    (!skipBgRemoval && cutoutDataUrl) || selectedImageUrl || config.processedImageDataUrl || config.sourceImageUrl;
+    (engine !== "original" || isUploadedLocal ? cutoutDataUrl : null) ||
+    selectedImageUrl ||
+    config.processedImageDataUrl ||
+    config.sourceImageUrl;
   const resolvedTone = resolveHeroTextTone(config.bgColor, config.textTone);
   const isLightText = resolvedTone === "light";
+  const scrimAlpha = Math.min(0.85, Math.max(0, config.overlayOpacity) / 100);
 
   const alignClass =
     config.imageAlign === "left"
@@ -380,12 +607,12 @@ export default function AdminHeroPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <span className="bg-[#efeae1] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#2b241d]">
+          <span className="border border-[#c9bfae] bg-[#efeae1] px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase text-[#2b241d]">
             {config.enabled ? "LIVE ON STOREFRONT" : "USING DEFAULT SPLIT HERO"}
           </span>
           <h1 className="mt-2 text-2xl font-bold tracking-tight">Hero Banner Studio</h1>
           <p className="mt-1 text-xs text-[#635a52]">
-            Pick any product photo, remove its background intelligently (with full manual sliders &amp; eyedropper), choose your hero background color, and preview live before publishing.
+            Upload any photo or pick a product image, cut out the background cleanly with <strong>AI Subject Segmentation</strong>, refine edges with the <strong>Restore / Erase Brush</strong>, and publish live.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -422,7 +649,7 @@ export default function AdminHeroPage() {
         <div
           className={`flex items-center justify-between gap-3 border px-4 py-2.5 text-xs ${
             msg.kind === "err"
-              ? "border-[#8b1e24] bg-[#f3e3e4] text-[#8b1e24]"
+              ? "border-[#8b1e24] bg-[#f7f0ef] text-[#8b1e24]"
               : "border-[#2b241d] bg-[#efeae1] text-[#2b241d]"
           }`}
         >
@@ -433,14 +660,12 @@ export default function AdminHeroPage() {
         </div>
       )}
 
-      {/* Live Storefront Hero Preview */}
+      {/* Live Preview (solid scrim card, zero gradients, full uncut framing) */}
       <div className="space-y-3 border border-[#161311] bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Eye className="h-4 w-4 text-[#8e6e3f]" />
-            <h2 className="text-xs font-semibold uppercase tracking-[0.14em]">
-              Live Hero Preview
-            </h2>
+            <h2 className="text-xs font-semibold uppercase tracking-[0.14em]">Live Hero Preview</h2>
           </div>
           <div className="flex items-center gap-1 border border-[#d6cec2] p-0.5 text-[10px] font-semibold uppercase">
             <button
@@ -467,17 +692,14 @@ export default function AdminHeroPage() {
         <div className="flex justify-center bg-[#ede8df] p-3 sm:p-5">
           <div
             className={`relative w-full overflow-hidden border border-[#d6cec2] transition-all ${
-              previewDevice === "mobile"
-                ? "max-w-[390px] min-h-[520px]"
-                : "min-h-[420px] sm:min-h-[480px]"
+              previewDevice === "mobile" ? "max-w-[390px] min-h-[520px]" : "min-h-[420px] sm:min-h-[480px]"
             }`}
             style={{ backgroundColor: config.bgColor }}
           >
-            {/* Background Cutout Image */}
             {effectivePreviewImage && (
               <div
                 className={`pointer-events-none absolute inset-0 flex ${
-                  previewDevice === "mobile" ? "items-start justify-center" : `items-end ${alignClass}`
+                  previewDevice === "mobile" ? "items-start justify-center pt-4" : `items-end ${alignClass}`
                 }`}
               >
                 <img
@@ -488,7 +710,7 @@ export default function AdminHeroPage() {
                     config.imageFit === "cover"
                       ? "h-full w-full object-cover object-top"
                       : previewDevice === "mobile"
-                      ? "h-[62%] w-auto max-w-full object-contain object-top"
+                      ? "h-[60%] w-auto max-w-full object-contain object-top"
                       : "h-[96%] w-auto max-w-[64%] object-contain object-bottom"
                   }
                   style={{
@@ -499,27 +721,10 @@ export default function AdminHeroPage() {
               </div>
             )}
 
-            {/* Readability Scrim */}
-            <div
-              className="pointer-events-none absolute inset-0"
-              style={{
-                background: isLightText
-                  ? `linear-gradient(${previewDevice === "mobile" ? "to top" : config.imageAlign === "left" ? "to left" : "to right"}, rgba(12,10,9,${Math.max(
-                      0.15,
-                      config.overlayOpacity / 100 + (previewDevice === "mobile" ? 0.35 : 0.25)
-                    )}) 0%, rgba(12,10,9,${config.overlayOpacity / 100}) 55%, rgba(12,10,9,0) 100%)`
-                  : `linear-gradient(${previewDevice === "mobile" ? "to top" : config.imageAlign === "left" ? "to left" : "to right"}, rgba(247,244,239,${Math.max(
-                      0.15,
-                      config.overlayOpacity / 100 + (previewDevice === "mobile" ? 0.45 : 0.3)
-                    )}) 0%, rgba(247,244,239,${config.overlayOpacity / 100}) 55%, rgba(247,244,239,0) 100%)`,
-              }}
-            />
-
-            {/* Foreground Copy */}
             <div
               className={`relative z-10 flex h-full flex-col ${
                 previewDevice === "mobile"
-                  ? "min-h-[520px] justify-end p-6"
+                  ? "min-h-[520px] justify-end p-5"
                   : config.imageAlign === "left"
                   ? "min-h-[480px] items-end justify-center p-10 text-right lg:p-14"
                   : config.imageAlign === "center"
@@ -527,7 +732,18 @@ export default function AdminHeroPage() {
                   : "min-h-[480px] items-start justify-center p-10 text-left lg:p-14"
               }`}
             >
-              <div className={previewDevice === "mobile" ? "w-full" : "max-w-lg"}>
+              <div
+                className={`${previewDevice === "mobile" ? "w-full p-5" : "max-w-lg p-6"}`}
+                style={
+                  scrimAlpha > 0
+                    ? {
+                        backgroundColor: isLightText
+                          ? `rgba(22, 19, 17, ${scrimAlpha})`
+                          : `rgba(251, 249, 246, ${scrimAlpha})`,
+                      }
+                    : undefined
+                }
+              >
                 {config.eyebrow && (
                   <p
                     className={`mb-3 text-[10px] font-medium uppercase tracking-[0.26em] ${
@@ -571,17 +787,15 @@ export default function AdminHeroPage() {
                   }`}
                 >
                   <span
-                    className={`inline-block px-6 py-3 text-center text-[10px] font-semibold uppercase tracking-[0.2em] ${
-                      isLightText
-                        ? "bg-[#a83823] text-[#fbf9f6]"
-                        : "bg-[#161311] text-[#fbf9f6]"
+                    className={`inline-block px-6 py-3 text-center text-[10px] font-medium uppercase tracking-[0.2em] ${
+                      isLightText ? "bg-[#a83823] text-[#fbf9f6]" : "bg-[#161311] text-[#fbf9f6]"
                     }`}
                   >
                     {config.primaryCtaLabel || "Shop Collection"}
                   </span>
                   {config.secondaryCtaLabel && (
                     <span
-                      className={`inline-block border px-6 py-3 text-center text-[10px] font-semibold uppercase tracking-[0.2em] ${
+                      className={`inline-block border px-6 py-3 text-center text-[10px] font-medium uppercase tracking-[0.2em] ${
                         isLightText
                           ? "border-[#f7f4ef]/60 text-[#fbf9f6]"
                           : "border-[#161311]/60 text-[#161311]"
@@ -599,15 +813,29 @@ export default function AdminHeroPage() {
 
       {/* Main Studio Grid */}
       <div className="grid gap-6 xl:grid-cols-12">
-        {/* Step 1: Product & Image Picker */}
+        {/* Step 1: Upload or Pick Image */}
         <div className="space-y-4 border border-[#d6cec2] bg-white p-5 xl:col-span-4">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#a83823]">
-              Step 1
-            </p>
-            <h2 className="text-sm font-bold uppercase tracking-[0.1em]">
-              Select Product &amp; Image
-            </h2>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#a83823]">Step 1</p>
+              <h2 className="text-sm font-bold uppercase tracking-[0.1em]">Image Source</h2>
+            </div>
+            <div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={handleUploadLocalImage}
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 border border-[#161311] bg-[#f7f4ef] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] hover:bg-[#161311] hover:text-white"
+              >
+                <Upload className="h-3 w-3" /> Upload Photo
+              </button>
+            </div>
           </div>
 
           <div className="flex items-center border border-[#b5aa9a] bg-[#f7f4ef] px-3 py-1.5">
@@ -616,7 +844,7 @@ export default function AdminHeroPage() {
               type="search"
               value={productSearch}
               onChange={(e) => setProductSearch(e.target.value)}
-              placeholder="Search products by title, SKU, category..."
+              placeholder="Or pick a product by title, SKU..."
               className="w-full bg-transparent text-xs focus:outline-none"
             />
           </div>
@@ -624,7 +852,7 @@ export default function AdminHeroPage() {
           {loading ? (
             <p className="py-6 text-center text-xs text-[#635a52]">Loading products...</p>
           ) : (
-            <div className="max-h-64 divide-y divide-[#ede8df] overflow-y-auto border border-[#d6cec2]">
+            <div className="max-h-60 divide-y divide-[#ede8df] overflow-y-auto border border-[#d6cec2]">
               {filteredProducts.map((p) => {
                 const active = p.id === selectedProductId;
                 const thumb = p.images[0]?.url;
@@ -667,12 +895,16 @@ export default function AdminHeroPage() {
               </p>
               <div className="grid grid-cols-4 gap-2">
                 {selectedProduct.images.map((img) => {
-                  const chosen = img.url === selectedImageUrl;
+                  const chosen = img.url === selectedImageUrl && !isUploadedLocal;
                   return (
                     <button
                       key={img.id}
                       type="button"
-                      onClick={() => handleSelectImage(img.url)}
+                      onClick={() => {
+                        setIsUploadedLocal(false);
+                        setSelectedImageUrl(img.url);
+                        setConfig((prev) => ({ ...prev, sourceImageUrl: img.url }));
+                      }}
                       className={`aspect-[3/4] overflow-hidden border transition ${
                         chosen
                           ? "border-[#a83823] ring-2 ring-[#a83823]"
@@ -693,45 +925,136 @@ export default function AdminHeroPage() {
           )}
         </div>
 
-        {/* Step 2: Intelligent Background Removal Studio */}
+        {/* Step 2: AI Cutout + Touch-Up Brush Studio */}
         <div className="space-y-4 border border-[#d6cec2] bg-white p-5 xl:col-span-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#a83823]">
-                Step 2
-              </p>
-              <h2 className="text-sm font-bold uppercase tracking-[0.1em]">
-                Remove Image Background
-              </h2>
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#a83823]">Step 2</p>
+              <h2 className="text-sm font-bold uppercase tracking-[0.1em]">Smart Background Remover</h2>
             </div>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-[#635a52]">
-              <input
-                type="checkbox"
-                checked={skipBgRemoval}
-                onChange={(e) => setSkipBgRemoval(e.target.checked)}
-              />
-              Keep Original
-            </label>
+            <button
+              type="button"
+              disabled={!canUndo}
+              onClick={handleUndo}
+              className="inline-flex items-center gap-1 border border-[#d6cec2] px-2 py-1 text-[10px] font-semibold uppercase hover:border-[#161311] disabled:opacity-40"
+            >
+              <Undo2 className="h-3 w-3" /> Undo
+            </button>
           </div>
 
-          {/* Interactive Editor Canvas */}
+          {/* Primary AI Cutout Button */}
+          <button
+            type="button"
+            disabled={!selectedImageUrl || imageLoading || aiBusy}
+            onClick={() => void handleRunAiCutout()}
+            className="flex w-full items-center justify-center gap-2 bg-[#161311] px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#f7f4ef] transition hover:bg-[#a83823] disabled:opacity-50"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            {aiBusy
+              ? "Removing Background..."
+              : cloudAiConfigured
+              ? "AI Remove Background (Cloud)"
+              : "AI Remove Background (Free)"}
+          </button>
+
+          {aiProgress && (
+            <div className="space-y-1 border border-[#d6cec2] bg-[#f7f4ef] p-2.5 text-[11px]">
+              <div className="flex justify-between">
+                <span className="truncate pr-2 text-[#3f3833]">{aiProgress.label}</span>
+                <span className="font-mono">{aiProgress.percent}%</span>
+              </div>
+              <div className="h-1.5 w-full bg-[#e3dcd0]">
+                <div
+                  className="h-full bg-[#a83823] transition-all duration-200"
+                  style={{ width: `${aiProgress.percent}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Mode Tabs */}
+          <div className="grid grid-cols-3 gap-1 border border-[#d6cec2] p-0.5 text-[10px] font-semibold uppercase">
+            {(
+              [
+                { id: "ai", label: "AI Cutout" },
+                { id: "color", label: "Color Key" },
+                { id: "original", label: "Original" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setEngine(tab.id)}
+                className={`py-1.5 ${
+                  engine === tab.id ? "bg-[#161311] text-[#f7f4ef]" : "text-[#635a52]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Interactive Brush & Eyedropper Toolbar */}
+          <div className="space-y-2 border border-[#ede8df] bg-[#faf7f2] p-2.5 text-[10px]">
+            <div className="grid grid-cols-3 gap-1 font-semibold uppercase">
+              <button
+                type="button"
+                onClick={() => setTool("restore")}
+                className={`inline-flex items-center justify-center gap-1 border py-1.5 ${
+                  tool === "restore" ? "border-[#161311] bg-[#efeae1] text-[#161311]" : "border-[#d6cec2] bg-white text-[#635a52]"
+                }`}
+              >
+                <Paintbrush className="h-3 w-3" /> Restore
+              </button>
+              <button
+                type="button"
+                onClick={() => setTool("erase")}
+                className={`inline-flex items-center justify-center gap-1 border py-1.5 ${
+                  tool === "erase" ? "border-[#a83823] bg-[#a83823] text-white" : "border-[#d6cec2] bg-white text-[#635a52]"
+                }`}
+              >
+                <Eraser className="h-3 w-3" /> Erase
+              </button>
+              <button
+                type="button"
+                onClick={() => setTool("eyedropper")}
+                className={`inline-flex items-center justify-center gap-1 border py-1.5 ${
+                  tool === "eyedropper" ? "border-[#161311] bg-[#161311] text-white" : "border-[#d6cec2] bg-white text-[#635a52]"
+                }`}
+              >
+                <Pipette className="h-3 w-3" /> Pick BG
+              </button>
+            </div>
+            {tool !== "eyedropper" && (
+              <label className="flex items-center gap-2 text-[11px] text-[#635a52]">
+                <span>Brush</span>
+                <input
+                  type="range"
+                  min={8}
+                  max={80}
+                  value={brushSize}
+                  onChange={(e) => setBrushSize(Number(e.target.value))}
+                  className="flex-1 accent-[#a83823]"
+                />
+                <span className="w-9 text-right font-mono">{brushSize}px</span>
+              </label>
+            )}
+          </div>
+
+          {/* Canvas Preview */}
           <div className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase">
             <div className="flex gap-1 border border-[#d6cec2] p-0.5">
               <button
                 type="button"
                 onClick={() => setCanvasView("cutout")}
-                className={`px-2 py-1 ${
-                  canvasView === "cutout" ? "bg-[#161311] text-[#f7f4ef]" : "text-[#635a52]"
-                }`}
+                className={`px-2 py-1 ${canvasView === "cutout" ? "bg-[#161311] text-[#f7f4ef]" : "text-[#635a52]"}`}
               >
                 Cutout
               </button>
               <button
                 type="button"
                 onClick={() => setCanvasView("original")}
-                className={`px-2 py-1 ${
-                  canvasView === "original" ? "bg-[#161311] text-[#f7f4ef]" : "text-[#635a52]"
-                }`}
+                className={`px-2 py-1 ${canvasView === "original" ? "bg-[#161311] text-[#f7f4ef]" : "text-[#635a52]"}`}
               >
                 Original
               </button>
@@ -746,229 +1069,169 @@ export default function AdminHeroPage() {
           </div>
 
           <div
-            className="relative flex aspect-[3/4] w-full items-center justify-center overflow-hidden border border-[#d6cec2]"
+            className="relative flex aspect-[3/4] w-full touch-none items-center justify-center overflow-hidden border border-[#d6cec2]"
             style={
               showChecker
                 ? {
+                    backgroundColor: "#f7f4ef",
                     backgroundImage:
-                      "repeating-conic-gradient(#e6e1d9 0% 25%, #f7f4ef 0% 50%) 50% / 18px 18px",
+                      "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Crect width='8' height='8' fill='%23e6e0d6'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%23e6e0d6'/%3E%3C/svg%3E\")",
+                    backgroundSize: "16px 16px",
                   }
                 : { backgroundColor: config.bgColor }
             }
           >
             {imageLoading && (
               <p className="absolute inset-0 z-10 flex items-center justify-center bg-[#f7f4ef]/85 text-xs text-[#161311]">
-                Loading image &amp; analyzing edges...
+                Loading image...
               </p>
             )}
-            {imageError && (
-              <p className="p-4 text-center text-xs text-[#8b1e24]">{imageError}</p>
-            )}
+            {imageError && <p className="p-4 text-center text-xs text-[#8b1e24]">{imageError}</p>}
             {!selectedImageUrl && !imageLoading && (
-              <p className="p-6 text-center text-xs text-[#a89f96]">
-                Select a product on the left to load its image into the cutout tool.
+              <p className="p-6 text-center text-xs text-[#8a7f74]">
+                Upload a photo or choose a product image on the left.
               </p>
             )}
             <canvas
               ref={editorCanvasRef}
-              onClick={handleCanvasClick}
-              title="Click anywhere on the image to sample a background color"
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+              title={
+                tool === "restore"
+                  ? "Drag over missing areas to bring the subject back"
+                  : tool === "erase"
+                  ? "Drag over unwanted background spots to erase them"
+                  : "Click to sample a background color for Color Key"
+              }
               className={`max-h-full max-w-full cursor-crosshair object-contain ${
                 !selectedImageUrl || imageError ? "hidden" : ""
               }`}
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#635a52]">
-            <span className="inline-flex items-center gap-1">
-              <Pipette className="h-3 w-3 text-[#a83823]" />
-              Tap image to pick {pickTarget === "primary" ? "primary" : "extra"} BG color
+          <div className="flex items-center justify-between text-[10px] text-[#635a52]">
+            <span>
+              {tool === "restore"
+                ? "Drag to restore missing parts of the dress/hair"
+                : tool === "erase"
+                ? "Drag to erase leftover background spots"
+                : "Click image to pick a color to remove"}
             </span>
-            {cutoutSizeKb !== null && !skipBgRemoval && (
-              <span className="font-mono text-[10px]">Cutout ~{cutoutSizeKb} KB</span>
+            {cutoutSizeKb !== null && engine !== "original" && (
+              <span className="font-mono">~{cutoutSizeKb} KB</span>
             )}
           </div>
 
-          {/* Detected Palette & Manual Eyedropper Mode */}
-          <div className="space-y-3 border-t border-[#d6cec2] pt-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#635a52]">
-                Removal Target Color
-              </span>
-              <button
-                type="button"
-                disabled={!detected}
-                onClick={handleAutoDetect}
-                className="inline-flex items-center gap-1 border border-[#161311] px-2 py-0.5 text-[10px] font-semibold uppercase hover:bg-[#161311] hover:text-white disabled:opacity-40"
-              >
-                <RotateCcw className="h-2.5 w-2.5" /> Auto-Detect BG
-              </button>
-            </div>
-
-            {detected && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[10px] text-[#635a52]">Suggested:</span>
-                {detected.palette.map((item) => (
-                  <button
-                    key={item.hex}
-                    type="button"
-                    title={`${item.hex.toUpperCase()} (${Math.round(item.share * 100)}% of border)`}
-                    onClick={() => {
-                      setPrimaryBgColor(item.color);
-                      setSkipBgRemoval(false);
-                    }}
-                    className={`inline-flex items-center gap-1 border px-1.5 py-0.5 font-mono text-[10px] ${
-                      rgbToHex(primaryBgColor) === item.hex
-                        ? "border-[#a83823] ring-1 ring-[#a83823]"
-                        : "border-[#d6cec2]"
-                    }`}
-                  >
-                    <span
-                      className="h-3 w-3 border border-[#b5aa9a]"
-                      style={{ backgroundColor: item.hex }}
-                    />
-                    {item.hex.toUpperCase()}
-                  </button>
-                ))}
+          {/* Color Key Controls (shown when Color Key active) */}
+          {engine === "color" && (
+            <div className="space-y-3 border-t border-[#d6cec2] pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#635a52]">
+                  Color Key Tuning
+                </span>
+                <button
+                  type="button"
+                  disabled={!detected}
+                  onClick={() => {
+                    if (!detected) return;
+                    setPrimaryBgColor(detected.primary);
+                    setExtraBgColors([]);
+                    setTolerance(detected.suggestedTolerance);
+                    setFeather(8);
+                    setErode(0);
+                    setBgMode("edge-flood");
+                  }}
+                  className="inline-flex items-center gap-1 border border-[#161311] px-2 py-0.5 text-[10px] font-semibold uppercase"
+                >
+                  <RotateCcw className="h-2.5 w-2.5" /> Reset
+                </button>
               </div>
-            )}
-
-            <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase">
-              <button
-                type="button"
-                onClick={() => setPickTarget("primary")}
-                className={`border px-2.5 py-1 ${
-                  pickTarget === "primary"
-                    ? "border-[#161311] bg-[#161311] text-white"
-                    : "border-[#d6cec2] text-[#635a52]"
-                }`}
-              >
-                Set Primary ({rgbToHex(primaryBgColor).toUpperCase()})
-              </button>
-              <button
-                type="button"
-                onClick={() => setPickTarget("extra")}
-                className={`border px-2.5 py-1 ${
-                  pickTarget === "extra"
-                    ? "border-[#a83823] bg-[#a83823] text-white"
-                    : "border-[#d6cec2] text-[#635a52]"
-                }`}
-              >
-                + Add Extra Spot ({extraBgColors.length}/4)
-              </button>
-            </div>
-
-            {extraBgColors.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {extraBgColors.map((c, idx) => (
-                  <button
-                    key={`${rgbToHex(c)}-${idx}`}
-                    type="button"
-                    onClick={() =>
-                      setExtraBgColors((prev) => prev.filter((_, i) => i !== idx))
-                    }
-                    className="inline-flex items-center gap-1 border border-[#d6cec2] bg-[#f7f4ef] px-1.5 py-0.5 font-mono text-[10px]"
-                    title="Click to remove this sampled color"
-                  >
-                    <span
-                      className="h-3 w-3 border border-[#b5aa9a]"
-                      style={{ backgroundColor: rgbToHex(c) }}
-                    />
-                    <X className="h-2.5 w-2.5" />
-                  </button>
-                ))}
+              <div className="grid grid-cols-2 gap-1.5 text-[10px] font-semibold uppercase">
+                <button
+                  type="button"
+                  onClick={() => setBgMode("edge-flood")}
+                  className={`border py-1.5 ${
+                    bgMode === "edge-flood" ? "border-[#161311] bg-[#efeae1]" : "border-[#d6cec2] text-[#635a52]"
+                  }`}
+                >
+                  Edge Flood
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBgMode("global")}
+                  className={`border py-1.5 ${
+                    bgMode === "global" ? "border-[#161311] bg-[#efeae1]" : "border-[#d6cec2] text-[#635a52]"
+                  }`}
+                >
+                  Global Key
+                </button>
               </div>
-            )}
-
-            {/* Mode Toggle */}
-            <div className="grid grid-cols-2 gap-1.5 text-[10px] font-semibold uppercase">
-              <button
-                type="button"
-                onClick={() => setBgMode("edge-flood")}
-                className={`border px-2 py-2 ${
-                  bgMode === "edge-flood"
-                    ? "border-[#161311] bg-[#efeae1] text-[#161311]"
-                    : "border-[#d6cec2] text-[#635a52]"
-                }`}
-              >
-                Smart Edge Flood
-              </button>
-              <button
-                type="button"
-                onClick={() => setBgMode("global")}
-                className={`border px-2 py-2 ${
-                  bgMode === "global"
-                    ? "border-[#161311] bg-[#efeae1] text-[#161311]"
-                    : "border-[#d6cec2] text-[#635a52]"
-                }`}
-              >
-                Global Color Key
-              </button>
+              <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold uppercase">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPickTarget("primary");
+                    setTool("eyedropper");
+                  }}
+                  className={`border px-2 py-1 ${
+                    pickTarget === "primary" && tool === "eyedropper"
+                      ? "border-[#161311] bg-[#161311] text-white"
+                      : "border-[#d6cec2]"
+                  }`}
+                >
+                  Primary ({rgbToHex(primaryBgColor).toUpperCase()})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPickTarget("extra");
+                    setTool("eyedropper");
+                  }}
+                  className={`border px-2 py-1 ${
+                    pickTarget === "extra" && tool === "eyedropper"
+                      ? "border-[#a83823] bg-[#a83823] text-white"
+                      : "border-[#d6cec2]"
+                  }`}
+                >
+                  + Spot ({extraBgColors.length}/4)
+                </button>
+              </div>
+              <div className="space-y-2 text-[11px]">
+                <label className="block">
+                  <div className="flex justify-between">
+                    <span>Tolerance</span>
+                    <span className="font-mono">{tolerance}</span>
+                  </div>
+                  <input type="range" min={5} max={90} value={tolerance} onChange={(e) => setTolerance(Number(e.target.value))} className="w-full accent-[#a83823]" />
+                </label>
+                <label className="block">
+                  <div className="flex justify-between">
+                    <span>Edge Softness</span>
+                    <span className="font-mono">{feather}</span>
+                  </div>
+                  <input type="range" min={0} max={32} value={feather} onChange={(e) => setFeather(Number(e.target.value))} className="w-full accent-[#a83823]" />
+                </label>
+                <label className="block">
+                  <div className="flex justify-between">
+                    <span>Trim Halo (Erode)</span>
+                    <span className="font-mono">{erode}px</span>
+                  </div>
+                  <input type="range" min={0} max={3} step={1} value={erode} onChange={(e) => setErode(Number(e.target.value))} className="w-full accent-[#a83823]" />
+                </label>
+              </div>
             </div>
-
-            {/* Sliders */}
-            <div className="space-y-2.5 text-xs">
-              <label className="block">
-                <div className="flex justify-between text-[11px]">
-                  <span>Tolerance / Sensitivity</span>
-                  <span className="font-mono">{tolerance}</span>
-                </div>
-                <input
-                  type="range"
-                  min={5}
-                  max={110}
-                  value={tolerance}
-                  onChange={(e) => setTolerance(Number(e.target.value))}
-                  className="w-full accent-[#a83823]"
-                />
-              </label>
-
-              <label className="block">
-                <div className="flex justify-between text-[11px]">
-                  <span>Edge Feather / Softness</span>
-                  <span className="font-mono">{feather}</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={40}
-                  value={feather}
-                  onChange={(e) => setFeather(Number(e.target.value))}
-                  className="w-full accent-[#a83823]"
-                />
-              </label>
-
-              <label className="block">
-                <div className="flex justify-between text-[11px]">
-                  <span>Remove White Halo (Erode)</span>
-                  <span className="font-mono">{erode}px</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={3}
-                  step={1}
-                  value={erode}
-                  onChange={(e) => setErode(Number(e.target.value))}
-                  className="w-full accent-[#a83823]"
-                />
-              </label>
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Step 3: Background Color, Positioning & Hero Copy */}
         <div className="space-y-5 border border-[#d6cec2] bg-white p-5 xl:col-span-4">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#a83823]">
-              Step 3
-            </p>
-            <h2 className="text-sm font-bold uppercase tracking-[0.1em]">
-              Hero Background &amp; Copy
-            </h2>
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#a83823]">Step 3</p>
+            <h2 className="text-sm font-bold uppercase tracking-[0.1em]">Hero Background &amp; Copy</h2>
           </div>
 
-          {/* Background Color Presets + Custom Picker */}
           <div className="space-y-2.5">
             <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[#635a52]">
               Hero Background Color
@@ -985,10 +1248,7 @@ export default function AdminHeroPage() {
                       : "border-[#d6cec2]"
                   }`}
                 >
-                  <span
-                    className="h-3.5 w-3.5 border border-[#b5aa9a]"
-                    style={{ backgroundColor: preset.hex }}
-                  />
+                  <span className="h-3.5 w-3.5 border border-[#b5aa9a]" style={{ backgroundColor: preset.hex }} />
                   {preset.label}
                 </button>
               ))}
@@ -998,27 +1258,22 @@ export default function AdminHeroPage() {
                 type="color"
                 value={hexToRgb(config.bgColor) ? config.bgColor : "#161311"}
                 onChange={(e) => setConfig((prev) => ({ ...prev, bgColor: e.target.value }))}
-                aria-label="Custom hero background color"
                 className="h-9 w-12 cursor-pointer border border-[#b5aa9a] bg-white p-0.5"
               />
               <input
                 value={config.bgColor}
                 onChange={(e) => setConfig((prev) => ({ ...prev, bgColor: e.target.value }))}
-                placeholder="#161311"
                 className="flex-1 border border-[#b5aa9a] px-3 py-1.5 font-mono text-xs"
               />
             </div>
           </div>
 
-          {/* Placement & Contrast */}
           <div className="grid grid-cols-3 gap-2 text-xs">
             <label className="block">
               <span className="text-[10px] font-semibold uppercase text-[#635a52]">Align</span>
               <select
                 value={config.imageAlign}
-                onChange={(e) =>
-                  setConfig((prev) => ({ ...prev, imageAlign: e.target.value as HeroImageAlign }))
-                }
+                onChange={(e) => setConfig((prev) => ({ ...prev, imageAlign: e.target.value as HeroImageAlign }))}
                 className="mt-1 w-full border border-[#b5aa9a] bg-white px-2 py-1.5 text-xs"
               >
                 <option value="right">Right</option>
@@ -1030,9 +1285,7 @@ export default function AdminHeroPage() {
               <span className="text-[10px] font-semibold uppercase text-[#635a52]">Fit</span>
               <select
                 value={config.imageFit}
-                onChange={(e) =>
-                  setConfig((prev) => ({ ...prev, imageFit: e.target.value as HeroImageFit }))
-                }
+                onChange={(e) => setConfig((prev) => ({ ...prev, imageFit: e.target.value as HeroImageFit }))}
                 className="mt-1 w-full border border-[#b5aa9a] bg-white px-2 py-1.5 text-xs"
               >
                 <option value="contain">Contain</option>
@@ -1043,9 +1296,7 @@ export default function AdminHeroPage() {
               <span className="text-[10px] font-semibold uppercase text-[#635a52]">Text</span>
               <select
                 value={config.textTone}
-                onChange={(e) =>
-                  setConfig((prev) => ({ ...prev, textTone: e.target.value as HeroTextTone }))
-                }
+                onChange={(e) => setConfig((prev) => ({ ...prev, textTone: e.target.value as HeroTextTone }))}
                 className="mt-1 w-full border border-[#b5aa9a] bg-white px-2 py-1.5 text-xs"
               >
                 <option value="auto">Auto</option>
@@ -1063,12 +1314,10 @@ export default function AdminHeroPage() {
               </div>
               <input
                 type="range"
-                min={75}
+                min={70}
                 max={145}
                 value={Math.round(config.imageScale * 100)}
-                onChange={(e) =>
-                  setConfig((prev) => ({ ...prev, imageScale: Number(e.target.value) / 100 }))
-                }
+                onChange={(e) => setConfig((prev) => ({ ...prev, imageScale: Number(e.target.value) / 100 }))}
                 className="w-full accent-[#a83823]"
               />
             </label>
@@ -1083,9 +1332,7 @@ export default function AdminHeroPage() {
                   min={-35}
                   max={35}
                   value={config.imageOffsetX}
-                  onChange={(e) =>
-                    setConfig((prev) => ({ ...prev, imageOffsetX: Number(e.target.value) }))
-                  }
+                  onChange={(e) => setConfig((prev) => ({ ...prev, imageOffsetX: Number(e.target.value) }))}
                   className="w-full accent-[#a83823]"
                 />
               </label>
@@ -1099,134 +1346,66 @@ export default function AdminHeroPage() {
                   min={-25}
                   max={25}
                   value={config.imageOffsetY}
-                  onChange={(e) =>
-                    setConfig((prev) => ({ ...prev, imageOffsetY: Number(e.target.value) }))
-                  }
+                  onChange={(e) => setConfig((prev) => ({ ...prev, imageOffsetY: Number(e.target.value) }))}
                   className="w-full accent-[#a83823]"
                 />
               </label>
             </div>
             <label className="block">
               <div className="flex justify-between text-[11px]">
-                <span>Readability Scrim</span>
+                <span>Text Backdrop Opacity</span>
                 <span className="font-mono">{config.overlayOpacity}%</span>
               </div>
               <input
                 type="range"
                 min={0}
-                max={75}
+                max={85}
                 value={config.overlayOpacity}
-                onChange={(e) =>
-                  setConfig((prev) => ({ ...prev, overlayOpacity: Number(e.target.value) }))
-                }
+                onChange={(e) => setConfig((prev) => ({ ...prev, overlayOpacity: Number(e.target.value) }))}
                 className="w-full accent-[#a83823]"
               />
             </label>
           </div>
 
-          {/* Copy Controls */}
           <div className="space-y-2.5 border-t border-[#d6cec2] pt-3 text-xs">
             <label className="block">
               <span className="text-[10px] font-semibold uppercase text-[#635a52]">Eyebrow</span>
-              <input
-                value={config.eyebrow}
-                onChange={(e) => setConfig((prev) => ({ ...prev, eyebrow: e.target.value }))}
-                className="mt-1 w-full border border-[#b5aa9a] px-2.5 py-1.5"
-              />
+              <input value={config.eyebrow} onChange={(e) => setConfig((prev) => ({ ...prev, eyebrow: e.target.value }))} className="mt-1 w-full border border-[#b5aa9a] px-2.5 py-1.5" />
             </label>
             <label className="block">
               <span className="text-[10px] font-semibold uppercase text-[#635a52]">Headline</span>
-              <input
-                value={config.headlineBefore}
-                onChange={(e) =>
-                  setConfig((prev) => ({ ...prev, headlineBefore: e.target.value }))
-                }
-                className="mt-1 w-full border border-[#b5aa9a] px-2.5 py-1.5"
-              />
+              <input value={config.headlineBefore} onChange={(e) => setConfig((prev) => ({ ...prev, headlineBefore: e.target.value }))} className="mt-1 w-full border border-[#b5aa9a] px-2.5 py-1.5" />
             </label>
             <div className="grid grid-cols-2 gap-2">
               <label className="block">
-                <span className="text-[10px] font-semibold uppercase text-[#635a52]">
-                  Accent Word
-                </span>
-                <input
-                  value={config.headlineAccent}
-                  onChange={(e) =>
-                    setConfig((prev) => ({ ...prev, headlineAccent: e.target.value }))
-                  }
-                  className="mt-1 w-full border border-[#b5aa9a] px-2.5 py-1.5"
-                />
+                <span className="text-[10px] font-semibold uppercase text-[#635a52]">Accent Word</span>
+                <input value={config.headlineAccent} onChange={(e) => setConfig((prev) => ({ ...prev, headlineAccent: e.target.value }))} className="mt-1 w-full border border-[#b5aa9a] px-2.5 py-1.5" />
               </label>
               <label className="block">
                 <span className="text-[10px] font-semibold uppercase text-[#635a52]">After</span>
-                <input
-                  value={config.headlineAfter}
-                  onChange={(e) =>
-                    setConfig((prev) => ({ ...prev, headlineAfter: e.target.value }))
-                  }
-                  className="mt-1 w-full border border-[#b5aa9a] px-2.5 py-1.5"
-                />
+                <input value={config.headlineAfter} onChange={(e) => setConfig((prev) => ({ ...prev, headlineAfter: e.target.value }))} className="mt-1 w-full border border-[#b5aa9a] px-2.5 py-1.5" />
               </label>
             </div>
             <label className="block">
-              <span className="text-[10px] font-semibold uppercase text-[#635a52]">
-                Subheadline
-              </span>
-              <textarea
-                rows={2}
-                value={config.subheadline}
-                onChange={(e) => setConfig((prev) => ({ ...prev, subheadline: e.target.value }))}
-                className="mt-1 w-full border border-[#b5aa9a] px-2.5 py-1.5"
-              />
+              <span className="text-[10px] font-semibold uppercase text-[#635a52]">Subheadline</span>
+              <textarea rows={2} value={config.subheadline} onChange={(e) => setConfig((prev) => ({ ...prev, subheadline: e.target.value }))} className="mt-1 w-full border border-[#b5aa9a] px-2.5 py-1.5" />
             </label>
             <div className="grid grid-cols-2 gap-2">
               <label className="block">
-                <span className="text-[10px] font-semibold uppercase text-[#635a52]">
-                  Primary Button
-                </span>
-                <input
-                  value={config.primaryCtaLabel}
-                  onChange={(e) =>
-                    setConfig((prev) => ({ ...prev, primaryCtaLabel: e.target.value }))
-                  }
-                  className="mt-1 w-full border border-[#b5aa9a] px-2.5 py-1.5"
-                />
+                <span className="text-[10px] font-semibold uppercase text-[#635a52]">Primary Button</span>
+                <input value={config.primaryCtaLabel} onChange={(e) => setConfig((prev) => ({ ...prev, primaryCtaLabel: e.target.value }))} className="mt-1 w-full border border-[#b5aa9a] px-2.5 py-1.5" />
               </label>
               <label className="block">
-                <span className="text-[10px] font-semibold uppercase text-[#635a52]">
-                  Primary Link
-                </span>
-                <input
-                  value={config.primaryCtaHref}
-                  onChange={(e) =>
-                    setConfig((prev) => ({ ...prev, primaryCtaHref: e.target.value }))
-                  }
-                  className="mt-1 w-full border border-[#b5aa9a] px-2.5 py-1.5 font-mono text-[11px]"
-                />
+                <span className="text-[10px] font-semibold uppercase text-[#635a52]">Primary Link</span>
+                <input value={config.primaryCtaHref} onChange={(e) => setConfig((prev) => ({ ...prev, primaryCtaHref: e.target.value }))} className="mt-1 w-full border border-[#b5aa9a] px-2.5 py-1.5 font-mono text-[11px]" />
               </label>
               <label className="block">
-                <span className="text-[10px] font-semibold uppercase text-[#635a52]">
-                  Secondary Button
-                </span>
-                <input
-                  value={config.secondaryCtaLabel}
-                  onChange={(e) =>
-                    setConfig((prev) => ({ ...prev, secondaryCtaLabel: e.target.value }))
-                  }
-                  className="mt-1 w-full border border-[#b5aa9a] px-2.5 py-1.5"
-                />
+                <span className="text-[10px] font-semibold uppercase text-[#635a52]">Secondary Button</span>
+                <input value={config.secondaryCtaLabel} onChange={(e) => setConfig((prev) => ({ ...prev, secondaryCtaLabel: e.target.value }))} className="mt-1 w-full border border-[#b5aa9a] px-2.5 py-1.5" />
               </label>
               <label className="block">
-                <span className="text-[10px] font-semibold uppercase text-[#635a52]">
-                  Secondary Link
-                </span>
-                <input
-                  value={config.secondaryCtaHref}
-                  onChange={(e) =>
-                    setConfig((prev) => ({ ...prev, secondaryCtaHref: e.target.value }))
-                  }
-                  className="mt-1 w-full border border-[#b5aa9a] px-2.5 py-1.5 font-mono text-[11px]"
-                />
+                <span className="text-[10px] font-semibold uppercase text-[#635a52]">Secondary Link</span>
+                <input value={config.secondaryCtaHref} onChange={(e) => setConfig((prev) => ({ ...prev, secondaryCtaHref: e.target.value }))} className="mt-1 w-full border border-[#b5aa9a] px-2.5 py-1.5 font-mono text-[11px]" />
               </label>
             </div>
           </div>
