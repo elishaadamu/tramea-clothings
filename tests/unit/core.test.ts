@@ -4,6 +4,7 @@ import {
   applyPriceRounding,
   assertCustomerOrderTransition,
   assertSupplierOrderTransition,
+  calculateOrderTax,
   canTransitionCustomerOrder,
   canTransitionSupplierOrder,
   formatMoney,
@@ -356,5 +357,23 @@ describe("AliExpressPlaceholder & Payment Webhook Security", () => {
     expect(demo.verifyWebhookSignature(body, sig)).toBe(true);
     expect(demo.verifyWebhookSignature(body, "bad-sig")).toBe(false);
     expect(() => new PaystackSandboxProvider("sk_live_forbidden")).toThrow(/blocked/i);
+  });
+
+  it("calculates country-aware tax without charging foreign VAT before registration", () => {
+    const ng = calculateOrderTax("Nigeria", "100.00", "7.50");
+    expect(ng.collectedAtCheckout).toBe(true);
+    expect(ng.taxAmount).toBe("7.50");
+
+    const uk = calculateOrderTax("United Kingdom", "100.00", "7.50");
+    expect(uk.collectedAtCheckout).toBe(false);
+    expect(uk.taxAmount).toBe("0.00");
+
+    const us = calculateOrderTax("United States", "100.00", "7.50");
+    expect(us.collectedAtCheckout).toBe(false);
+    expect(us.taxAmount).toBe("0.00");
+
+    const other = calculateOrderTax("Kenya", "100.00", "7.50");
+    expect(other.collectedAtCheckout).toBe(false);
+    expect(other.taxAmount).toBe("0.00");
   });
 });

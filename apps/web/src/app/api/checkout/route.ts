@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@tramea/database";
 import { checkoutSchema } from "@tramea/validation";
-import { addMoney, AppError, compareMoney, multiplyMoneyByInt, percentageOfMoney, subtractMoney } from "@tramea/shared";
+import { addMoney, AppError, calculateOrderTax, compareMoney, multiplyMoneyByInt, subtractMoney } from "@tramea/shared";
 import { getPaymentProvider } from "@tramea/payments";
 import { getSessionContext } from "@/lib/auth";
 import { getDefaultStore } from "@/lib/audit";
@@ -100,8 +100,12 @@ export async function POST(req: Request) {
         : stdRate;
 
     const discountedSub = subtractMoney(subtotal, couponRes.discount);
-    const taxRate = settings?.taxRatePercent.toString() ?? "7.50";
-    const taxAmount = percentageOfMoney(discountedSub, taxRate);
+    const taxCalc = calculateOrderTax(
+      data.shippingAddress.country,
+      discountedSub,
+      settings?.taxRatePercent.toString() ?? "7.50"
+    );
+    const taxAmount = taxCalc.taxAmount;
     const totalAmount = addMoney(discountedSub, shippingAmount, taxAmount);
 
     // Ensure requested payment provider is allowed/configured
@@ -203,6 +207,51 @@ export async function POST(req: Request) {
 
       // Clear cart after pending order created so double-click won't re-add
       await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
+
+      // Automatically save new delivery address & phone to signed-in user's account for future orders
+      if (session?.userId && (body as { saveAddress?: boolean }).saveAddress !== false) {
+        const existingAddresses = await tx.address.findMany({
+          where: { userId: session.userId },
+          select: { id: true, line1: true, city: true, country: true, isDefaultShipping: true },
+        });
+        const norm = (s: string) => s.trim().toLowerCase();
+        const duplicate = existingAddresses.find(
+          (a) =>
+            norm(a.line1) === norm(data.shippingAddress.line1) &&
+            norm(a.city) === norm(data.shippingAddress.city) &&
+            norm(a.country) === norm(data.shippingAddress.country)
+        );
+        if (!duplicate) {
+          const isFirst = existingAddresses.length === 0;
+          await tx.address.create({
+            data: {
+              userId: session.userId,
+              label: isFirst ? "Primary Home" : `Saved (${data.shippingAddress.city})`,
+              recipientName: data.customerName,
+              phone: data.customerPhone,
+              line1: data.shippingAddress.line1,
+              line2: data.shippingAddress.line2 || null,
+              city: data.shippingAddress.city,
+              state: data.shippingAddress.state,
+              postalCode: data.shippingAddress.postalCode || null,
+              country: data.shippingAddress.country,
+              isDefaultShipping: isFirst,
+              isDefaultBilling: isFirst,
+            },
+          });
+        }
+        const userRec = await tx.user.findUnique({
+          where: { id: session.userId },
+          select: { phone: true },
+        });
+        if (!userRec?.phone && data.customerPhone.trim()) {
+          await tx.user.update({
+            where: { id: session.userId },
+            data: { phone: data.customerPhone.trim() },
+          });
+        }
+      }
+
       return order;
     });
 

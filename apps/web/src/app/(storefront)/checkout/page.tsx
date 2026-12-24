@@ -1,15 +1,40 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Lock, ShieldAlert } from "lucide-react";
-import { addMoney, formatMoney, percentageOfMoney, subtractMoney } from "@tramea/shared";
+import { Lock, MapPin, Plus, ShieldAlert } from "lucide-react";
+import {
+  addMoney,
+  calculateOrderTax,
+  formatMoney,
+  subtractMoney,
+  SUPPORTED_COUNTRIES,
+} from "@tramea/shared";
 import { useCart } from "@/components/cart-provider";
+
+interface SavedAddress {
+  id: string;
+  label: string;
+  recipientName: string;
+  phone: string;
+  line1: string;
+  line2: string | null;
+  city: string;
+  state: string;
+  postalCode: string | null;
+  country: string;
+  isDefaultShipping: boolean;
+}
 
 export default function CheckoutPage() {
   const { cart, refreshCart } = useCart();
   const router = useRouter();
+  const [signedIn, setSignedIn] = useState(false);
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState<string>("NEW");
+  const [saveAddress, setSaveAddress] = useState(true);
+
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -18,7 +43,9 @@ export default function CheckoutPage() {
   const [city, setCity] = useState("");
   const [state, setState] = useState("");
   const [postalCode, setPostalCode] = useState("");
-  const [country, setCountry] = useState("Nigeria");
+  const [countrySelect, setCountrySelect] = useState("Nigeria");
+  const [customCountry, setCustomCountry] = useState("");
+
   const [shippingMethod, setShippingMethod] = useState<"STANDARD" | "EXPRESS">("STANDARD");
   const [paymentProvider, setPaymentProvider] = useState<"DEMO_SANDBOX" | "PAYSTACK" | "FLUTTERWAVE">("DEMO_SANDBOX");
   const [couponInput, setCouponInput] = useState("");
@@ -33,13 +60,72 @@ export default function CheckoutPage() {
     []
   );
 
+  function applySavedAddress(addr: SavedAddress) {
+    setSelectedAddressId(addr.id);
+    setCustomerName((prev) => addr.recipientName || prev);
+    setCustomerPhone((prev) => addr.phone || prev);
+    setLine1(addr.line1);
+    setLine2(addr.line2 ?? "");
+    setCity(addr.city);
+    setState(addr.state);
+    setPostalCode(addr.postalCode ?? "");
+    const known = SUPPORTED_COUNTRIES.some(
+      (c) => c.name.toLowerCase() === addr.country.trim().toLowerCase()
+    );
+    if (known) {
+      const match = SUPPORTED_COUNTRIES.find(
+        (c) => c.name.toLowerCase() === addr.country.trim().toLowerCase()
+      )!;
+      setCountrySelect(match.name);
+      setCustomCountry("");
+    } else {
+      setCountrySelect("OTHER");
+      setCustomCountry(addr.country);
+    }
+  }
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const [profRes, addrRes] = await Promise.all([
+          fetch("/api/account/profile"),
+          fetch("/api/account/addresses"),
+        ]);
+        if (profRes.ok) {
+          const pData = (await profRes.json()) as {
+            user?: { name?: string; email?: string; phone?: string | null };
+          };
+          if (pData.user) {
+            setSignedIn(true);
+            setCustomerName((prev) => prev || pData.user?.name || "");
+            setCustomerEmail((prev) => prev || pData.user?.email || "");
+            setCustomerPhone((prev) => prev || pData.user?.phone || "");
+          }
+        }
+        if (addrRes.ok) {
+          const aData = (await addrRes.json()) as { addresses?: SavedAddress[] };
+          const list = aData.addresses ?? [];
+          setSavedAddresses(list);
+          if (list.length > 0) {
+            const def = list.find((a) => a.isDefaultShipping) ?? list[0]!;
+            applySavedAddress(def);
+          }
+        }
+      } catch {
+        // Guest checkout remains available
+      }
+    })();
+  }, []);
+
+  const effectiveCountry = countrySelect === "OTHER" ? customCountry.trim() : countrySelect;
+
   const discountAmt = appliedCoupon?.discount ?? "0.00";
   const shippingAmt =
     shippingMethod === "EXPRESS" ? "28.00" : Number(cart.subtotal) >= 180 ? "0.00" : "12.00";
   const afterDiscount = subtractMoney(cart.subtotal, discountAmt);
   const safeSub = Number(afterDiscount) > 0 ? afterDiscount : "0.00";
-  const taxAmt = percentageOfMoney(safeSub, "7.50");
-  const totalAmt = addMoney(safeSub, shippingAmt, taxAmt);
+  const taxInfo = calculateOrderTax(effectiveCountry, safeSub, "7.50");
+  const totalAmt = addMoney(safeSub, shippingAmt, taxInfo.taxAmount);
 
   async function applyCoupon() {
     setCouponMsg(null);
@@ -60,6 +146,10 @@ export default function CheckoutPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!effectiveCountry) {
+      setError("Please select or enter a delivery country.");
+      return;
+    }
     setError(null);
     setBusy(true);
     try {
@@ -70,11 +160,12 @@ export default function CheckoutPage() {
           customerName,
           customerEmail,
           customerPhone,
-          shippingAddress: { line1, line2, city, state, postalCode, country },
+          shippingAddress: { line1, line2, city, state, postalCode, country: effectiveCountry },
           shippingMethod,
           paymentProvider,
           couponCode: appliedCoupon?.code ?? "",
           notes,
+          saveAddress: signedIn && saveAddress,
           idempotencyKey,
         }),
       });
@@ -141,6 +232,15 @@ export default function CheckoutPage() {
             <legend className="px-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6e542e]">
               1. Client Details
             </legend>
+            {!signedIn && (
+              <p className="mb-3 text-xs text-[#635a52]">
+                Have an account?{" "}
+                <Link href="/login?next=/checkout" className="font-semibold text-[#a83823] underline">
+                  Sign in
+                </Link>{" "}
+                to auto-fill and save unlimited delivery addresses.
+              </p>
+            )}
             <div className="mt-2 grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <label className="text-xs font-medium">Full Name *</label>
@@ -161,6 +261,65 @@ export default function CheckoutPage() {
             <legend className="px-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6e542e]">
               2. Delivery Address
             </legend>
+
+            {savedAddresses.length > 0 && (
+              <div className="mb-5 space-y-2.5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#635a52]">
+                  Your Saved Addresses
+                </p>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {savedAddresses.map((addr) => {
+                    const active = selectedAddressId === addr.id;
+                    return (
+                      <button
+                        key={addr.id}
+                        type="button"
+                        onClick={() => applySavedAddress(addr)}
+                        className={`border p-3 text-left text-xs transition ${
+                          active
+                            ? "border-[#161311] bg-[#ede8df] ring-1 ring-[#a83823]"
+                            : "border-[#d6cec2] bg-white hover:border-[#161311]"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-[0.1em] text-[#a83823]">
+                            <MapPin className="h-3 w-3" /> {addr.label}
+                          </span>
+                          {addr.isDefaultShipping && (
+                            <span className="bg-[#161311] px-1.5 py-0.5 text-[9px] uppercase text-[#f7f4ef]">
+                              Default
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 font-medium text-[#161311]">{addr.line1}</p>
+                        <p className="text-[#635a52]">
+                          {addr.city}, {addr.state}, {addr.country}
+                        </p>
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedAddressId("NEW");
+                      setLine1("");
+                      setLine2("");
+                      setCity("");
+                      setState("");
+                      setPostalCode("");
+                    }}
+                    className={`flex items-center justify-center gap-1.5 border p-3 text-xs font-semibold uppercase tracking-[0.1em] ${
+                      selectedAddressId === "NEW"
+                        ? "border-[#161311] bg-[#ede8df]"
+                        : "border-dashed border-[#b5aa9a] text-[#635a52] hover:border-[#161311]"
+                    }`}
+                  >
+                    <Plus className="h-3.5 w-3.5" /> New Address
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="mt-2 grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <label className="text-xs font-medium">Street Address *</label>
@@ -184,9 +343,43 @@ export default function CheckoutPage() {
               </div>
               <div>
                 <label className="text-xs font-medium">Country *</label>
-                <input required value={country} onChange={(e) => setCountry(e.target.value)} className="mt-1 w-full border border-[#b5aa9a] px-3 py-2.5 text-sm" />
+                <select
+                  value={countrySelect}
+                  onChange={(e) => setCountrySelect(e.target.value)}
+                  className="mt-1 w-full border border-[#b5aa9a] bg-white px-3 py-2.5 text-sm"
+                >
+                  {SUPPORTED_COUNTRIES.map((c) => (
+                    <option key={c.code} value={c.name}>
+                      {c.name}
+                    </option>
+                  ))}
+                  <option value="OTHER">Other Country</option>
+                </select>
               </div>
+              {countrySelect === "OTHER" && (
+                <div className="sm:col-span-2">
+                  <label className="text-xs font-medium">Enter Country Name *</label>
+                  <input
+                    required
+                    value={customCountry}
+                    onChange={(e) => setCustomCountry(e.target.value)}
+                    placeholder="e.g. Sweden, Kenya, Brazil"
+                    className="mt-1 w-full border border-[#b5aa9a] px-3 py-2.5 text-sm"
+                  />
+                </div>
+              )}
             </div>
+
+            {signedIn && selectedAddressId === "NEW" && (
+              <label className="mt-4 inline-flex cursor-pointer items-center gap-2 text-xs text-[#3f3833]">
+                <input
+                  type="checkbox"
+                  checked={saveAddress}
+                  onChange={(e) => setSaveAddress(e.target.checked)}
+                />
+                Save this address to my account for faster checkout next time
+              </label>
+            )}
           </fieldset>
 
           <fieldset className="border border-[#d6cec2] bg-white p-6">
@@ -238,6 +431,9 @@ export default function CheckoutPage() {
                 </label>
               ))}
             </div>
+            <p className="mt-3 border border-[#d6cec2] bg-[#f7f4ef] px-3 py-2 text-[11px] text-[#635a52]">
+              <strong>Card security (PCI-DSS):</strong> TRAMÉA never stores raw card numbers or CVVs on our servers. When live Paystack or Flutterwave checkout is activated, returning cards are tokenized securely by the payment provider.
+            </p>
             <textarea
               rows={2}
               value={notes}
@@ -254,7 +450,7 @@ export default function CheckoutPage() {
           <ul className="mt-5 space-y-3 border-b border-[#d6cec2] pb-5">
             {cart.items.map((item) => (
               <li key={item.id} className="flex items-center gap-3 text-xs">
-                <img src={item.imageUrl} alt={item.title} className="h-14 w-11 object-cover bg-white" />
+                <img src={item.imageUrl} alt={item.title} referrerPolicy="no-referrer" className="h-14 w-11 bg-white object-cover" />
                 <div className="flex-1">
                   <p className="font-medium text-[#161311]">{item.title}</p>
                   <p className="text-[#635a52]">{item.variantTitle} × {item.quantity}</p>
@@ -290,7 +486,11 @@ export default function CheckoutPage() {
               <div className="flex justify-between text-[#2f5d46]"><span>Discount ({appliedCoupon?.code})</span><span className="font-mono">-{formatMoney(discountAmt, "USD")}</span></div>
             )}
             <div className="flex justify-between"><span className="text-[#635a52]">Shipping</span><span className="font-mono">{formatMoney(shippingAmt, "USD")}</span></div>
-            <div className="flex justify-between"><span className="text-[#635a52]">Estimated Tax (7.5%)</span><span className="font-mono">{formatMoney(taxAmt, "USD")}</span></div>
+            <div className="flex justify-between">
+              <span className="text-[#635a52]">{taxInfo.label}</span>
+              <span className="font-mono">{formatMoney(taxInfo.taxAmount, "USD")}</span>
+            </div>
+            <p className="text-[11px] leading-snug text-[#635a52]">{taxInfo.note}</p>
             <div className="flex justify-between border-t border-[#161311] pt-3 text-base font-bold">
               <span>Total</span>
               <span className="font-mono tabular-nums">{formatMoney(totalAmt, "USD")}</span>

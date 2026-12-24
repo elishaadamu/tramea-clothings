@@ -1,5 +1,6 @@
 export * from "./brand";
 export * from "./money";
+export * from "./tax";
 export * from "./order-state";
 export * from "./rbac";
 export * from "./errors";

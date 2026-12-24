@@ -52,6 +52,70 @@ export async function POST(req: Request) {
   }
 }
 
+export async function PATCH(req: Request) {
+  try {
+    const session = await requireSessionApi();
+    const body = (await req.json()) as {
+      id?: string;
+      label?: string;
+      recipientName?: string;
+      phone?: string;
+      line1?: string;
+      line2?: string | null;
+      city?: string;
+      state?: string;
+      postalCode?: string | null;
+      country?: string;
+      isDefaultShipping?: boolean;
+      isDefaultBilling?: boolean;
+    };
+    if (!body.id) return NextResponse.json({ error: "Address ID required" }, { status: 422 });
+
+    const existing = await db.address.findFirst({
+      where: { id: body.id, userId: session.userId },
+    });
+    if (!existing) return NextResponse.json({ error: "Address not found" }, { status: 404 });
+
+    if (body.isDefaultShipping) {
+      await db.address.updateMany({
+        where: { userId: session.userId },
+        data: { isDefaultShipping: false },
+      });
+    }
+    if (body.isDefaultBilling) {
+      await db.address.updateMany({
+        where: { userId: session.userId },
+        data: { isDefaultBilling: false },
+      });
+    }
+
+    const updated = await db.address.update({
+      where: { id: existing.id },
+      data: {
+        ...(body.label?.trim() ? { label: body.label.trim() } : {}),
+        ...(body.recipientName?.trim() ? { recipientName: body.recipientName.trim() } : {}),
+        ...(body.phone?.trim() ? { phone: body.phone.trim() } : {}),
+        ...(body.line1?.trim() ? { line1: body.line1.trim() } : {}),
+        ...(body.line2 !== undefined ? { line2: body.line2?.trim() || null } : {}),
+        ...(body.city?.trim() ? { city: body.city.trim() } : {}),
+        ...(body.state?.trim() ? { state: body.state.trim() } : {}),
+        ...(body.postalCode !== undefined ? { postalCode: body.postalCode?.trim() || null } : {}),
+        ...(body.country?.trim() ? { country: body.country.trim() } : {}),
+        ...(typeof body.isDefaultShipping === "boolean"
+          ? { isDefaultShipping: body.isDefaultShipping }
+          : {}),
+        ...(typeof body.isDefaultBilling === "boolean"
+          ? { isDefaultBilling: body.isDefaultBilling }
+          : {}),
+      },
+    });
+    return NextResponse.json({ address: updated });
+  } catch (err) {
+    if (err instanceof AppError) return NextResponse.json({ error: err.message }, { status: err.statusCode });
+    return NextResponse.json({ error: "Failed to update address" }, { status: 500 });
+  }
+}
+
 export async function DELETE(req: Request) {
   try {
     const session = await requireSessionApi();
