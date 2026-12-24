@@ -281,6 +281,9 @@ export function normalizeAliExpressProductResponse(
     ? detailHtml
         .replace(/<[^>]+>/g, " ")
         .replace(/\b(ali\s*express|aliexpress)\b/gi, "")
+        .replace(/\b(place\s+of\s+origin|country\s+of\s+origin|origin)\s*[:\-]\s*mainland\s+china\.?/gi, "")
+        .replace(/\bmainland\s+china\b/gi, "")
+        .replace(/\bcn\s*\(\s*origin\s*\)/gi, "")
         .replace(/\s+/g, " ")
         .trim()
         .slice(0, 1200)
@@ -311,7 +314,14 @@ export function normalizeAliExpressProductResponse(
   for (const prop of propsList.slice(0, 10)) {
     const k = String(prop.attr_name ?? "").trim();
     const v = String(prop.attr_value ?? "").trim();
-    if (k && v && !/aliexpress/i.test(k) && !/aliexpress/i.test(v)) {
+    if (
+      k &&
+      v &&
+      !/aliexpress/i.test(k) &&
+      !/aliexpress/i.test(v) &&
+      !/origin/i.test(k) &&
+      !/mainland\s+china|cn\s*\(\s*origin\s*\)/i.test(v)
+    ) {
       specifications[k] = v;
     }
   }
