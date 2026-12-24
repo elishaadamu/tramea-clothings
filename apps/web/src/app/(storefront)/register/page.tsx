@@ -45,7 +45,21 @@ export default function RegisterPage() {
         setError(res.error.message ?? "Could not create account.");
         return;
       }
-      router.push("/account");
+      let sandboxFlag = "";
+      try {
+        const otpRes = await fetch("/api/auth/otp/send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: email.trim() }),
+        });
+        if (otpRes.ok) {
+          const otpData = (await otpRes.json()) as { sandboxMode?: boolean };
+          if (otpData.sandboxMode) sandboxFlag = "&sandbox=1";
+        }
+      } catch {
+        // User can resend from /verify-email
+      }
+      router.push(`/verify-email?email=${encodeURIComponent(email.trim())}${sandboxFlag}`);
       router.refresh();
     } catch {
       setError("Registration failed — please try again.");

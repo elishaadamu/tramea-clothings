@@ -41,3 +41,34 @@ body {
   outline: 2px solid var(--color-accent-primary);
   outline-offset: 2px;
 }
+
+/* Smooth modern editorial marquee (zero JS frame loop, pauses on hover, accessible) */
+@keyframes tramea-marquee-scroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.tramea-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: tramea-marquee-scroll var(--marquee-duration, 32s) linear infinite;
+  will-change: transform;
+}
+
+.tramea-marquee-reverse {
+  animation-direction: reverse;
+}
+
+.tramea-marquee:hover .tramea-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tramea-marquee-track {
+    animation: none;
+  }
+}

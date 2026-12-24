@@ -21,7 +21,7 @@ export default async function AccountDashboardPage() {
   const [userRecord, orders, addressCount, defaultAddress, wishlist] = await Promise.all([
     db.user.findUnique({
       where: { id: session.userId },
-      select: { name: true, email: true, phone: true, image: true, createdAt: true },
+      select: { name: true, email: true, phone: true, image: true, emailVerified: true, createdAt: true },
     }),
     db.order.findMany({
       where: { userId: session.userId },
@@ -72,9 +72,21 @@ export default async function AccountDashboardPage() {
             <h1 className="mt-1 font-serif text-3xl font-medium sm:text-4xl">
               Welcome, {displayName}
             </h1>
-            <p className="mt-0.5 font-mono text-xs text-[#635a52]">
-              {userRecord?.email ?? session.email}
-              {userRecord?.phone ? ` · ${userRecord.phone}` : ""}
+            <p className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-xs text-[#635a52]">
+              <span>{userRecord?.email ?? session.email}</span>
+              {userRecord?.emailVerified ? (
+                <span className="bg-[#e5ece7] px-1.5 py-0.5 text-[9px] font-semibold uppercase text-[#2f5d46]">
+                  Verified
+                </span>
+              ) : (
+                <Link
+                  href={`/verify-email?email=${encodeURIComponent(userRecord?.email ?? session.email)}`}
+                  className="bg-[#f5ebdc] px-1.5 py-0.5 text-[9px] font-semibold uppercase text-[#7c4f0b] underline hover:text-[#161311]"
+                >
+                  Verify Email
+                </Link>
+              )}
+              {userRecord?.phone ? <span>· {userRecord.phone}</span> : null}
             </p>
           </div>
         </div>

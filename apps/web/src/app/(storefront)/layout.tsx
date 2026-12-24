@@ -1,6 +1,7 @@
 import React from "react";
 import { StoreHeader } from "@/components/store-header";
 import { StoreFooter } from "@/components/store-footer";
+import { NewsletterModal } from "@/components/newsletter-modal";
 import { getStoreSettings } from "@/lib/store-data";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ export default async function StorefrontLayout({ children }: { children: React.R
       <StoreHeader announcementText={announcement} />
       <main className="flex-1">{children}</main>
       <StoreFooter />
+      <NewsletterModal />
     </div>
   );
 }

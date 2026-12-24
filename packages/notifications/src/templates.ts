@@ -286,6 +286,99 @@ export function renderPasswordResetEmail(input: { name: string; resetUrl: string
   };
 }
 
+export function renderEmailOtpEmail(input: {
+  name: string;
+  otpCode: string;
+  expiresMinutes?: number;
+  appUrl?: string;
+}) {
+  const mins = input.expiresMinutes ?? 15;
+  const spaced = input.otpCode.split("").join(" ");
+  const html = wrapEmailLayout({
+    title: "Verify your TRAMÉA email",
+    preheader: `Your verification code is ${input.otpCode}. It expires in ${mins} minutes.`,
+    appUrl: input.appUrl,
+    bodyHtml: `
+      <div style="font-size:11px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;color:${PALETTE.accentPrimary};margin-bottom:10px;">
+        Account Verification
+      </div>
+      <h1 style="font-family:Georgia,'Times New Roman',serif;font-size:30px;font-weight:500;margin:0 0 12px 0;">
+        Confirm your email address
+      </h1>
+      <p style="font-size:14px;line-height:1.65;color:${PALETTE.textMuted};margin:0 0 24px 0;">
+        Welcome to ${BRAND.name}, ${escapeHtml(input.name)}. Enter the 6-digit verification code below to confirm your email and unlock full client benefits.
+      </p>
+      <div style="background-color:${PALETTE.bgSecondary};border:1px solid ${PALETTE.borderStrong};padding:22px 24px;text-align:center;margin:0 0 24px 0;">
+        <div style="font-family:'Courier New',Courier,monospace;font-size:34px;font-weight:700;letter-spacing:8px;color:${PALETTE.textPrimary};">
+          ${escapeHtml(spaced)}
+        </div>
+        <div style="margin-top:8px;font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:${PALETTE.textMuted};">
+          Expires in ${mins} minutes
+        </div>
+      </div>
+      <p style="font-size:12px;line-height:1.6;color:${PALETTE.textMuted};margin:0;">
+        If you did not create a ${BRAND.name} account, you can safely disregard this email.
+      </p>
+    `,
+  });
+
+  return {
+    subject: `${input.otpCode} — Your ${BRAND.name} verification code`,
+    html,
+  };
+}
+
+export function renderNewProductEmail(input: {
+  title: string;
+  categoryName: string;
+  price: string;
+  currency?: string;
+  imageUrl?: string | null;
+  excerpt?: string;
+  productUrl: string;
+  unsubscribeUrl: string;
+  appUrl?: string;
+}) {
+  const priceLabel = formatMoney(input.price, input.currency ?? "USD");
+  const cleanExcerpt = (input.excerpt ?? "").trim().slice(0, 220);
+  const imgBlock = input.imageUrl
+    ? `<div style="margin:0 0 22px 0;background-color:${PALETTE.bgSecondary};border:1px solid ${PALETTE.border};text-align:center;">
+         <img src="${escapeHtml(input.imageUrl)}" alt="${escapeHtml(input.title)}" style="max-width:100%;max-height:360px;display:block;margin:0 auto;" />
+       </div>`
+    : "";
+
+  const html = wrapEmailLayout({
+    title: `New Arrival: ${input.title}`,
+    preheader: `Just added to ${input.categoryName} at ${priceLabel}.`,
+    appUrl: input.appUrl,
+    bodyHtml: `
+      <div style="font-size:11px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;color:${PALETTE.accentPrimary};margin-bottom:8px;">
+        New Arrival · ${escapeHtml(input.categoryName)}
+      </div>
+      <h1 style="font-family:Georgia,'Times New Roman',serif;font-size:30px;font-weight:500;margin:0 0 16px 0;line-height:1.2;">
+        ${escapeHtml(input.title)}
+      </h1>
+      ${imgBlock}
+      <p style="font-family:'Courier New',Courier,monospace;font-size:18px;font-weight:700;color:${PALETTE.textPrimary};margin:0 0 12px 0;">
+        From ${escapeHtml(priceLabel)}
+      </p>
+      ${cleanExcerpt ? `<p style="font-size:14px;line-height:1.65;color:${PALETTE.textMuted};margin:0 0 24px 0;">${escapeHtml(cleanExcerpt)}${input.excerpt && input.excerpt.length > 220 ? "..." : ""}</p>` : ""}
+      <a href="${escapeHtml(input.productUrl)}" style="display:inline-block;background-color:${PALETTE.bgDark};color:${PALETTE.textInverse};text-decoration:none;padding:14px 30px;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;">
+        Explore Piece
+      </a>
+      <p style="margin:28px 0 0 0;padding-top:16px;border-top:1px solid ${PALETTE.border};font-size:11px;color:${PALETTE.textMuted};">
+        You received this dispatch because you subscribed to new listing alerts.
+        <a href="${escapeHtml(input.unsubscribeUrl)}" style="color:${PALETTE.textPrimary};text-decoration:underline;">Unsubscribe</a>.
+      </p>
+    `,
+  });
+
+  return {
+    subject: `New Arrival: ${input.title} | ${BRAND.name}`,
+    html,
+  };
+}
+
 export function renderAdminAlertEmail(input: { title: string; message: string; adminUrl: string }) {
   const html = wrapEmailLayout({
     title: input.title,

@@ -10,6 +10,7 @@ import {
 import { ProductCard } from "@/components/product-card";
 import { NewsletterForm } from "@/components/newsletter-form";
 import { Price } from "@/components/currency-provider";
+import { EditorialMarquee } from "@/components/editorial-marquee";
 
 export const dynamic = "force-dynamic";
 
@@ -267,7 +268,21 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <FacetDivider topColor="#efece6" bottomColor="#f7f4ef" accent />
+      <EditorialMarquee
+        tone="obsidian"
+        durationSeconds={36}
+        items={[
+          "Edition 04 Now Live",
+          "Ready-to-Wear",
+          "Chantilly Silk Intimates",
+          "100% Virgin Human Hair",
+          "Architectural Jewelry",
+          "Fashion Accessories",
+          "Tracked Worldwide Dispatch",
+        ]}
+      />
+
+      <FacetDivider topColor="#161311" bottomColor="#f7f4ef" accent />
 
       {/* 4. SHOP BY CATEGORY */}
       <section className="mx-auto max-w-[1400px] px-6 py-20 lg:px-10">
@@ -530,6 +545,21 @@ export default async function HomePage() {
           </section>
         </>
       )}
+
+      {/* KINETIC EDITORIAL RIBBON */}
+      <EditorialMarquee
+        tone="cinnabar"
+        durationSeconds={40}
+        reverse
+        items={[
+          "Complimentary Shipping Over $180",
+          "14-Day Returns",
+          "Live Multi-Currency Pricing",
+          "Verified Client Reviews",
+          "Private Drop Alerts",
+          "Matte Obsidian Packaging",
+        ]}
+      />
 
       {/* 11. NEWSLETTER BAND */}
       <section className="border-y border-[#d6cec2] bg-[#f7f4ef]">

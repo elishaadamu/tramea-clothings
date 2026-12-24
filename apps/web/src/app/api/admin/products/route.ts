@@ -4,6 +4,7 @@ import { productCreateSchema } from "@tramea/validation";
 import { AppError, slugify } from "@tramea/shared";
 import { requireAdminApi } from "@/lib/auth";
 import { getDefaultStore, logAuditEvent } from "@/lib/audit";
+import { notifySubscribersOfNewProduct } from "@/lib/newsletter-alerts";
 
 export async function GET() {
   try {
@@ -113,6 +114,10 @@ export async function POST(req: Request) {
       entityId: product.id,
       after: { sku: product.sku, title: product.title, status: product.status },
     });
+
+    if (product.status === "ACTIVE") {
+      void notifySubscribersOfNewProduct(product.id).catch(() => {});
+    }
 
     return NextResponse.json({ product }, { status: 201 });
   } catch (err) {
@@ -313,6 +318,11 @@ export async function PATCH(req: Request) {
         isNewArrival: updated.isNewArrival,
       },
     });
+
+    if (before.status !== "ACTIVE" && updated.status === "ACTIVE") {
+      void notifySubscribersOfNewProduct(updated.id).catch(() => {});
+    }
+
     return NextResponse.json({ product: updated });
   } catch (err) {
     if (err instanceof AppError) return NextResponse.json({ error: err.message }, { status: err.statusCode });

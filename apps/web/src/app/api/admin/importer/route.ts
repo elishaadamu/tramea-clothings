@@ -21,6 +21,7 @@ import {
 import { safeDecryptCredentials } from "@/lib/integrations";
 import { inferSizeGuideType, type SizeGuideType } from "@/lib/size-guide";
 import { ensureCoreCategories } from "@/lib/core-categories";
+import { notifySubscribersOfNewProduct } from "@/lib/newsletter-alerts";
 
 async function resolveProviderForSupplier(
   storeId: string,
@@ -424,6 +425,10 @@ export async function POST(req: Request) {
         },
       });
 
+      if (product.status === "ACTIVE") {
+        void notifySubscribersOfNewProduct(product.id).catch(() => {});
+      }
+
       return NextResponse.json({ product, pricing: basePricing }, { status: 201 });
     }
 
@@ -691,6 +696,10 @@ export async function POST(req: Request) {
         entityId: product.id,
         after: { sourceId: catalogItem.externalProductId, basePrice: productBasePrice, variantCount: stagedVariants.length },
       });
+
+      if (product.status === "ACTIVE") {
+        void notifySubscribersOfNewProduct(product.id).catch(() => {});
+      }
 
       return NextResponse.json(
         {
