@@ -67,7 +67,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
   }
 
   return (
-    <article className="group flex flex-col">
+    <article className="group flex min-w-0 flex-col">
       <Link
         href={productHref}
         className="relative aspect-[3/4] w-full overflow-hidden bg-[#f0ece5]"

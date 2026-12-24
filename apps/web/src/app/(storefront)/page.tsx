@@ -115,7 +115,7 @@ export default async function HomePage() {
         <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-8 sm:py-12 lg:px-12 lg:py-14">
           <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12 lg:gap-8">
             {/* Left Column: Calm Editorial Story */}
-            <div className="flex flex-col justify-between border border-[#e5ded3] bg-[#fbf9f6] p-8 sm:p-12 lg:col-span-5 lg:p-14">
+            <div className="flex min-w-0 flex-col justify-between border border-[#e5ded3] bg-[#fbf9f6] p-8 sm:p-12 lg:col-span-5 lg:p-14">
               <div>
                 <div className="mb-8 flex items-center gap-3 sm:mb-10">
                   <span className="h-px w-8 bg-[#8e6e3f]" aria-hidden="true" />
@@ -173,7 +173,7 @@ export default async function HomePage() {
             </div>
 
             {/* Right Column: Clean Dynamic Editorial Showcase */}
-            <div className="border border-[#2e2925] bg-[#181412] p-4 text-[#fbf9f6] sm:p-6 lg:col-span-7">
+            <div className="min-w-0 border border-[#2e2925] bg-[#181412] p-4 text-[#fbf9f6] sm:p-6 lg:col-span-7">
               {!heroPrimary ? (
                 <div className="flex h-full min-h-[420px] flex-col items-center justify-center border border-[#2e2925] bg-[#211d1a] px-8 text-center">
                   <p className="text-[10px] font-normal uppercase tracking-[0.28em] text-[#b89a6a]">
@@ -226,7 +226,7 @@ export default async function HomePage() {
                   {/* Primary Featured Piece */}
                   <Link
                     href={`/product/${heroPrimary.slug}`}
-                    className="group flex flex-col overflow-hidden border border-[#2e2925] bg-[#241f1c] transition-colors duration-300 hover:border-[#8e6e3f] md:col-span-7"
+                    className="group flex min-w-0 flex-col overflow-hidden border border-[#2e2925] bg-[#241f1c] transition-colors duration-300 hover:border-[#8e6e3f] md:col-span-7"
                   >
                     <div className="relative flex min-h-[290px] flex-1 items-center justify-center overflow-hidden bg-[#fbf9f6] p-4 sm:min-h-[360px]">
                       <img
@@ -263,12 +263,12 @@ export default async function HomePage() {
                   </Link>
 
                   {/* Stacked Secondary Pieces */}
-                  <div className="flex flex-col gap-4 sm:gap-5 md:col-span-5">
+                  <div className="flex min-w-0 flex-col gap-4 sm:gap-5 md:col-span-5">
                     {heroSecondary.map((item) => (
                       <Link
                         key={item.id}
                         href={`/product/${item.slug}`}
-                        className="group flex flex-1 flex-col overflow-hidden border border-[#2e2925] bg-[#241f1c] transition-colors duration-300 hover:border-[#8e6e3f]"
+                        className="group flex min-w-0 flex-1 flex-col overflow-hidden border border-[#2e2925] bg-[#241f1c] transition-colors duration-300 hover:border-[#8e6e3f]"
                       >
                         <div className="relative flex h-44 items-center justify-center overflow-hidden bg-[#fbf9f6] p-3 sm:h-48 md:h-auto md:flex-1">
                           <img
@@ -278,8 +278,8 @@ export default async function HomePage() {
                             className="h-full max-h-[190px] w-full object-contain transition-transform duration-700 ease-out group-hover:scale-[1.03]"
                           />
                         </div>
-                        <div className="flex items-center justify-between gap-3 p-4">
-                          <h3 className="truncate font-serif text-lg font-normal text-[#fbf9f6]">
+                        <div className="flex min-w-0 items-center justify-between gap-3 p-4">
+                          <h3 className="min-w-0 flex-1 truncate font-serif text-lg font-normal text-[#fbf9f6]">
                             {item.title}
                           </h3>
                           <Price
@@ -420,8 +420,8 @@ export default async function HomePage() {
       {/* 5. FEATURED CAPSULE SPLIT */}
       {featuredHeroProduct && (
         <section className="mx-auto max-w-[1400px] px-6 pb-20 lg:px-10">
-          <div className="grid border border-[#e5ded3] bg-[#fbf9f6] lg:grid-cols-12">
-            <div className="flex min-h-[380px] items-center justify-center bg-[#f1ede6] p-6 lg:col-span-7 lg:p-10">
+          <div className="grid overflow-hidden border border-[#e5ded3] bg-[#fbf9f6] lg:grid-cols-12">
+            <div className="flex min-h-[280px] min-w-0 items-center justify-center bg-[#f1ede6] p-6 sm:min-h-[380px] lg:col-span-7 lg:p-10">
               <div className="flex aspect-square max-h-[460px] w-full items-center justify-center border border-[#e5ded3] bg-white p-4">
                 <img
                   src={featuredHeroProduct.primaryImage}
@@ -431,7 +431,7 @@ export default async function HomePage() {
                 />
               </div>
             </div>
-            <div className="flex flex-col justify-center p-8 sm:p-12 lg:col-span-5">
+            <div className="flex min-w-0 flex-col justify-center p-6 sm:p-12 lg:col-span-5">
               <span className="inline-flex w-fit border border-[#e2dbd0] bg-[#f7f4ef] px-3 py-1 text-[10px] font-normal uppercase tracking-[0.22em] text-[#8e6e3f]">
                 Curated Edit
               </span>
@@ -446,9 +446,9 @@ export default async function HomePage() {
                   <Link
                     key={p.id}
                     href={`/product/${p.slug}`}
-                    className="flex items-center justify-between gap-4 text-sm font-light text-[#161311] transition hover:text-[#a83823]"
+                    className="flex min-w-0 items-center justify-between gap-4 text-sm font-light text-[#161311] transition hover:text-[#a83823]"
                   >
-                    <span className="truncate">{p.title}</span>
+                    <span className="min-w-0 flex-1 truncate">{p.title}</span>
                     <Price
                       amount={p.basePrice}
                       from={p.currency}
@@ -509,7 +509,7 @@ export default async function HomePage() {
       {hairCollection.items.length > 0 && (
         <section className="mx-auto max-w-[1400px] px-6 py-20 lg:px-10">
           <div className="grid gap-10 lg:grid-cols-12">
-            <div className="flex flex-col justify-between lg:col-span-5">
+            <div className="flex min-w-0 flex-col justify-between lg:col-span-5">
               <div>
                 <p className="text-[10px] font-normal uppercase tracking-[0.26em] text-[#a83823]">
                   Virgin Human Hair
@@ -548,7 +548,7 @@ export default async function HomePage() {
                 </div>
               )}
             </div>
-            <div className="grid gap-6 sm:grid-cols-2 lg:col-span-7">
+            <div className="grid min-w-0 gap-6 sm:grid-cols-2 lg:col-span-7">
               {hairCollection.items.map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}

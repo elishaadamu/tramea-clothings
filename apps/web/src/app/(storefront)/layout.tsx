@@ -17,9 +17,9 @@ export default async function StorefrontLayout({ children }: { children: React.R
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f7f4ef]">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-[#f7f4ef]">
       <StoreHeader announcementText={announcement} />
-      <main className="flex-1">{children}</main>
+      <main className="min-w-0 flex-1">{children}</main>
       <StoreFooter />
       <NewsletterModal />
       <PromoModal />
