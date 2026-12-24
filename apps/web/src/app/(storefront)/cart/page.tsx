@@ -7,6 +7,7 @@ import { EmptyBagArtwork } from "@tramea/ui";
 import { useCart } from "@/components/cart-provider";
 import { useCurrency } from "@/components/currency-provider";
 import { PriceSkeleton } from "@/components/skeleton";
+import { PersonalizedShelf } from "@/components/personalized-shelf";
 
 export default function CartPage() {
   const { cart, loading, updateQuantity, removeItem } = useCart();
@@ -136,6 +137,16 @@ export default function CartPage() {
           </aside>
         </div>
       )}
+
+      <div className="mt-14">
+        <PersonalizedShelf
+          eyebrow="Picked For You"
+          heading="Pieces You Recently Explored"
+          limit={4}
+          compact
+          surfaceClassName="border-t border-[#e5ded3] bg-transparent"
+        />
+      </div>
     </div>
   );
 }

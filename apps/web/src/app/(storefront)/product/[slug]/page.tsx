@@ -4,7 +4,7 @@ import { db } from "@tramea/database";
 import { getSessionContext } from "@/lib/auth";
 import { getProductBySlug, queryStorefrontProducts } from "@/lib/store-data";
 import { ProductDetailClient } from "@/components/product-detail-client";
-import { ProductCard } from "@/components/product-card";
+import { PersonalizedShelf } from "@/components/personalized-shelf";
 
 export const dynamic = "force-dynamic";
 
@@ -141,21 +141,14 @@ export default async function ProductDetailPage({
         }}
       />
 
-      {relatedFiltered.length > 0 && (
-        <section className="border-t border-[#d6cec2] bg-[#ede8df]">
-          <div className="mx-auto max-w-[1400px] px-6 py-16 lg:px-10">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6e542e]">
-              Complete the Silhouette
-            </p>
-            <h2 className="mt-2 font-serif text-3xl font-medium">You May Also Like</h2>
-            <div className="mt-8 grid grid-cols-2 gap-x-3.5 gap-y-7 sm:gap-6 lg:grid-cols-4">
-              {relatedFiltered.map((p) => (
-                <ProductCard key={p.id} product={p} />
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
+      <PersonalizedShelf
+        eyebrow="Complete the Silhouette"
+        heading="You May Also Like"
+        excludeIds={[product.id]}
+        fallbackItems={relatedFiltered}
+        limit={4}
+        surfaceClassName="border-t border-[#d6cec2] bg-[#ede8df]"
+      />
     </>
   );
 }

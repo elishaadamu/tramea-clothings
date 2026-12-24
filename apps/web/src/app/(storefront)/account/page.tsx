@@ -6,6 +6,7 @@ import { requireCustomerPage } from "@/lib/auth";
 import { SignOutButton } from "@/components/sign-out-button";
 import { AccountCurrencyPanel } from "@/components/account-currency-panel";
 import { NewsletterPreferenceCard } from "@/components/newsletter-preference-card";
+import { PersonalizedShelf } from "@/components/personalized-shelf";
 
 export const dynamic = "force-dynamic";
 
@@ -220,6 +221,16 @@ export default async function AccountDashboardPage() {
           </div>
         )}
       </section>
+
+      <div className="mt-12">
+        <PersonalizedShelf
+          eyebrow="Picked For You"
+          heading="Pieces You Recently Explored"
+          limit={4}
+          compact
+          surfaceClassName="border-t border-[#e5ded3] bg-transparent"
+        />
+      </div>
     </div>
   );
 }

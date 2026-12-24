@@ -6,6 +6,7 @@ import { EmptyWishlistArtwork } from "@tramea/ui";
 import { useCart } from "@/components/cart-provider";
 import { useCurrency } from "@/components/currency-provider";
 import { PriceSkeleton, ProductGridSkeleton } from "@/components/skeleton";
+import { PersonalizedShelf } from "@/components/personalized-shelf";
 
 interface WishItem {
   id: string;
@@ -118,6 +119,17 @@ export default function WishlistPage() {
           ))}
         </div>
       )}
+
+      <div className="mt-14">
+        <PersonalizedShelf
+          eyebrow="Picked For You"
+          heading="Based on Your Recent Views"
+          excludeIds={items.map((it) => it.productId)}
+          limit={4}
+          compact
+          surfaceClassName="border-t border-[#e5ded3] bg-transparent"
+        />
+      </div>
     </div>
   );
 }

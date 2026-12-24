@@ -43,6 +43,16 @@ import {
   normalizeHeroBannerConfig,
   resolveHeroTextTone,
 } from "../../apps/web/src/lib/hero-banner";
+import {
+  createEmptyAffinityState,
+  decayValue,
+  getTopAffinityCategories,
+  getTopAffinityProductIds,
+  hasAffinitySignals,
+  parseAffinityState,
+  rankProductsByAffinity,
+  recordAffinitySignal,
+} from "../../apps/web/src/lib/affinity-store";
 
 describe("Decimal-safe money math", () => {
   it("avoids IEEE-754 floating-point drift (0.10 + 0.20 = 0.30)", () => {
@@ -513,5 +523,60 @@ describe("Hero Banner Studio & Background Remover", () => {
     expect(cfg.imageScale).toBe(1.5);
     expect(cfg.primaryCtaHref).toBe("/shop");
     expect(cfg.sourceImageUrl).toBe("https://ae01.alicdn.com/kf/sample.jpg");
+  });
+});
+
+describe("Impression Affinity Recommendation Engine", () => {
+  it("weights deeper interactions higher, propagates category affinity, and decays over time", () => {
+    const t0 = 1_700_000_000_000;
+    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+
+    let state = createEmptyAffinityState();
+    expect(hasAffinitySignals(state, t0)).toBe(false);
+
+    state = recordAffinitySignal(state, "swatch", { id: "p-hat", categorySlug: "accessories" }, t0);
+    state = recordAffinitySignal(state, "view", { id: "p-dress", categorySlug: "womens-clothing" }, t0);
+    state = recordAffinitySignal(state, "cart_add", { id: "p-ring", categorySlug: "jewelry" }, t0);
+
+    expect(hasAffinitySignals(state, t0)).toBe(true);
+    expect(getTopAffinityProductIds(state, 3, t0)).toEqual(["p-ring", "p-dress", "p-hat"]);
+    expect(getTopAffinityCategories(state, 3, t0)).toEqual([
+      "jewelry",
+      "womens-clothing",
+      "accessories",
+    ]);
+
+    // Half-life decay after 7 days cuts score in half
+    const decayed = decayValue(state.products["p-ring"]!.score, t0, t0 + sevenDaysMs);
+    expect(decayed).toBeCloseTo(state.products["p-ring"]!.score / 2, 3);
+  });
+
+  it("ranks most-interacted products first, then category siblings, preserving order with zero signals", () => {
+    const now = 1_700_000_000_000;
+    const catalog = [
+      { id: "p-1", categorySlug: "womens-clothing" },
+      { id: "p-2", categorySlug: "jewelry" },
+      { id: "p-3", categorySlug: "hair-extensions" },
+      { id: "p-4", categorySlug: "jewelry" },
+    ];
+
+    // No signals yet -> original order untouched
+    expect(rankProductsByAffinity(catalog, createEmptyAffinityState(), { now }).map((p) => p.id)).toEqual([
+      "p-1",
+      "p-2",
+      "p-3",
+      "p-4",
+    ]);
+
+    let state = createEmptyAffinityState();
+    state = recordAffinitySignal(state, "card_click", { id: "p-4", categorySlug: "jewelry" }, now);
+    state = recordAffinitySignal(state, "view", { id: "p-4", categorySlug: "jewelry" }, now);
+
+    // p-4 (direct views + clicks) leads, p-2 (same jewelry category) follows, then original ties
+    const ranked = rankProductsByAffinity(catalog, state, { now });
+    expect(ranked.map((p) => p.id)).toEqual(["p-4", "p-2", "p-1", "p-3"]);
+
+    // Handles malformed stored JSON safely
+    expect(parseAffinityState("{bad json")).toEqual(createEmptyAffinityState());
   });
 });

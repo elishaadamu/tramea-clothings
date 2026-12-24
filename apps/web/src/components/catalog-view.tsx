@@ -1,8 +1,9 @@
 import React from "react";
 import Link from "next/link";
 import { getStorefrontCategories, queryStorefrontProducts } from "@/lib/store-data";
-import { ProductCard } from "@/components/product-card";
 import { CatalogSearchBar } from "@/components/catalog-search-bar";
+import { CatalogGridClient } from "@/components/catalog-grid-client";
+import { PersonalizedShelf } from "@/components/personalized-shelf";
 
 export async function CatalogView({
   title,
@@ -20,39 +21,24 @@ export async function CatalogView({
   const page = Number(searchParams.page ?? "1") || 1;
   const minPrice = searchParams.min ? Number(searchParams.min) : undefined;
   const maxPrice = searchParams.max ? Number(searchParams.max) : undefined;
+  const effectiveSort =
+    searchParams.sort === "recommended" || !searchParams.sort ? undefined : searchParams.sort;
 
   const [categories, result] = await Promise.all([
     getStorefrontCategories(),
     queryStorefrontProducts({
       categorySlug,
       query: searchParams.q,
-      sort: searchParams.sort,
+      sort: effectiveSort,
       minPrice,
       maxPrice,
       inStockOnly: searchParams.stock === "1",
-      page,
-      pageSize: 12,
+      page: 1,
+      pageSize: 240,
     }),
   ]);
 
   const basePath = categorySlug ? `/category/${categorySlug}` : searchParams.q ? `/search` : `/shop`;
-
-  function buildUrl(overrides: Record<string, string | undefined>) {
-    const merged = new URLSearchParams();
-    const cur: Record<string, string | undefined> = {
-      q: searchParams.q,
-      sort: searchParams.sort,
-      min: searchParams.min,
-      max: searchParams.max,
-      stock: searchParams.stock,
-      ...overrides,
-    };
-    for (const [k, v] of Object.entries(cur)) {
-      if (v) merged.set(k, v);
-    }
-    const qs = merged.toString();
-    return qs ? `${basePath}?${qs}` : basePath;
-  }
 
   return (
     <div>
@@ -139,10 +125,11 @@ export async function CatalogView({
             {searchParams.q && <input type="hidden" name="q" value={searchParams.q} />}
             <select
               name="sort"
-              defaultValue={searchParams.sort ?? "newest"}
+              defaultValue={searchParams.sort ?? "recommended"}
               aria-label="Sort products"
               className="col-span-2 border border-[#b5aa9a] bg-white px-3 py-2 text-xs text-[#161311] sm:col-span-1"
             >
+              <option value="recommended">Recommended</option>
               <option value="newest">Newest</option>
               <option value="bestseller">Bestsellers</option>
               <option value="price-asc">Price: Low to High</option>
@@ -176,7 +163,7 @@ export async function CatalogView({
           </form>
         </div>
 
-        {/* Grid */}
+        {/* Grid + Desktop-only 20/page pagination */}
         {result.items.length === 0 ? (
           <div className="py-20 text-center">
             <p className="font-serif text-3xl font-medium">No pieces matched your filters</p>
@@ -189,32 +176,22 @@ export async function CatalogView({
             </Link>
           </div>
         ) : (
-          <div className="mt-8 grid grid-cols-2 gap-x-3.5 gap-y-7 sm:mt-10 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-4">
-            {result.items.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
-        )}
-
-        {/* Pagination */}
-        {result.totalPages > 1 && (
-          <div className="mt-12 flex flex-wrap items-center justify-center gap-2 sm:mt-14">
-            {Array.from({ length: result.totalPages }, (_, i) => i + 1).map((pNum) => (
-              <Link
-                key={pNum}
-                href={buildUrl({ page: String(pNum) })}
-                className={`inline-flex h-10 w-10 items-center justify-center border font-mono text-xs ${
-                  pNum === result.page
-                    ? "border-[#161311] bg-[#161311] text-[#f7f4ef]"
-                    : "border-[#d6cec2] text-[#161311] hover:border-[#161311]"
-                }`}
-              >
-                {pNum}
-              </Link>
-            ))}
-          </div>
+          <CatalogGridClient
+            products={result.items}
+            activeSort={effectiveSort}
+            categorySlug={categorySlug}
+            initialPage={page}
+          />
         )}
       </div>
+
+      {/* Cross-page personalized recommendations based on shopper impressions */}
+      <PersonalizedShelf
+        eyebrow="Because You Explored"
+        heading="More From Your Recent Views"
+        limit={4}
+        surfaceClassName="border-t border-[#e5ded3] bg-[#f1ede6]"
+      />
     </div>
   );
 }

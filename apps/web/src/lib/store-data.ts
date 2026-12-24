@@ -77,6 +77,86 @@ export async function getAllStorefrontProducts() {
   return result.items;
 }
 
+export const PRODUCT_CARD_INCLUDE = {
+  category: true,
+  images: { orderBy: { sortOrder: "asc" as const }, select: { url: true, variantColor: true } },
+  variants: {
+    where: { isActive: true },
+    orderBy: { price: "asc" as const },
+    include: { inventory: true },
+  },
+  reviews: { where: { status: "APPROVED" as const }, select: { rating: true } },
+};
+
+type ProductCardSource = {
+  id: string;
+  slug: string;
+  sku: string;
+  title: string;
+  subtitle: string | null;
+  basePrice: { toString(): string };
+  compareAtPrice: { toString(): string } | null;
+  baseCurrency: string;
+  isNewArrival: boolean;
+  isBestseller: boolean;
+  isFeatured: boolean;
+  category: { name: string; slug: string };
+  images: Array<{ url: string; variantColor: string | null }>;
+  variants: Array<{
+    price: { toString(): string };
+    color: string | null;
+    colorHex: string | null;
+    availabilityStatus: string;
+  }>;
+  reviews: Array<{ rating: number }>;
+};
+
+export function mapProductToCard(p: ProductCardSource) {
+  const avgRating =
+    p.reviews.length > 0
+      ? p.reviews.reduce((sum, r) => sum + r.rating, 0) / p.reviews.length
+      : 5;
+  const variantPrices = p.variants
+    .map((v) => Number(v.price.toString()))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  const baseNum = Number(p.basePrice.toString());
+  const minPriceVal = variantPrices.length > 0 ? Math.min(...variantPrices) : baseNum;
+  const maxPriceVal = variantPrices.length > 0 ? Math.max(...variantPrices) : baseNum;
+  return {
+    id: p.id,
+    slug: p.slug,
+    sku: p.sku,
+    title: p.title,
+    subtitle: sanitizeCustomerSubtitle(p.subtitle),
+    categoryName: p.category.name,
+    categorySlug: p.category.slug,
+    basePrice: minPriceVal.toFixed(2),
+    maxPrice: maxPriceVal > minPriceVal ? maxPriceVal.toFixed(2) : null,
+    compareAtPrice: p.compareAtPrice?.toString() ?? null,
+    currency: p.baseCurrency,
+    isNewArrival: p.isNewArrival,
+    isBestseller: p.isBestseller,
+    isFeatured: p.isFeatured,
+    primaryImage: p.images[0]?.url ?? "/images/cat-clothing.jpg",
+    secondaryImage: p.images[1]?.url ?? p.images[0]?.url ?? "/images/cat-clothing.jpg",
+    colorImages: Object.fromEntries(
+      p.images
+        .filter((img) => img.variantColor)
+        .map((img) => [img.variantColor!.toLowerCase(), img.url])
+    ),
+    colors: Array.from(
+      new Map(
+        p.variants
+          .filter((v) => v.color)
+          .map((v) => [v.color!, { name: v.color!, hex: resolveColorHex(v.color, v.colorHex) }])
+      ).values()
+    ).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })),
+    inStock: p.variants.some((v) => v.availabilityStatus !== "OUT_OF_STOCK"),
+    reviewCount: p.reviews.length,
+    avgRating: Number(avgRating.toFixed(1)),
+  };
+}
+
 export async function queryStorefrontProducts(params: ProductFilterParams = {}) {
   const page = Math.max(1, params.page ?? 1);
   const pageSize = Math.min(240, Math.max(1, params.pageSize ?? 12));
@@ -131,62 +211,12 @@ export async function queryStorefrontProducts(params: ProductFilterParams = {}) 
       orderBy,
       skip: (page - 1) * pageSize,
       take: pageSize,
-      include: {
-        category: true,
-        images: { orderBy: { sortOrder: "asc" }, select: { url: true, variantColor: true } },
-        variants: {
-          where: { isActive: true },
-          orderBy: { price: "asc" },
-          include: { inventory: true },
-        },
-        reviews: { where: { status: "APPROVED" }, select: { rating: true } },
-      },
+      include: PRODUCT_CARD_INCLUDE,
     }),
   ]);
 
   return {
-    items: items.map((p) => {
-      const avgRating =
-        p.reviews.length > 0
-          ? p.reviews.reduce((sum, r) => sum + r.rating, 0) / p.reviews.length
-          : 5;
-      const variantPrices = p.variants.map((v) => Number(v.price)).filter((n) => Number.isFinite(n) && n > 0);
-      const minPriceVal = variantPrices.length > 0 ? Math.min(...variantPrices) : Number(p.basePrice);
-      const maxPriceVal = variantPrices.length > 0 ? Math.max(...variantPrices) : Number(p.basePrice);
-      return {
-        id: p.id,
-        slug: p.slug,
-        sku: p.sku,
-        title: p.title,
-        subtitle: sanitizeCustomerSubtitle(p.subtitle),
-        categoryName: p.category.name,
-        categorySlug: p.category.slug,
-        basePrice: minPriceVal.toFixed(2),
-        maxPrice: maxPriceVal > minPriceVal ? maxPriceVal.toFixed(2) : null,
-        compareAtPrice: p.compareAtPrice?.toString() ?? null,
-        currency: p.baseCurrency,
-        isNewArrival: p.isNewArrival,
-        isBestseller: p.isBestseller,
-        isFeatured: p.isFeatured,
-        primaryImage: p.images[0]?.url ?? "/images/cat-clothing.jpg",
-        secondaryImage: p.images[1]?.url ?? p.images[0]?.url ?? "/images/cat-clothing.jpg",
-        colorImages: Object.fromEntries(
-          p.images
-            .filter((img) => img.variantColor)
-            .map((img) => [img.variantColor!.toLowerCase(), img.url])
-        ),
-        colors: Array.from(
-          new Map(
-            p.variants
-              .filter((v) => v.color)
-              .map((v) => [v.color!, { name: v.color!, hex: resolveColorHex(v.color, v.colorHex) }])
-          ).values()
-        ).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })),
-        inStock: p.variants.some((v) => v.availabilityStatus !== "OUT_OF_STOCK"),
-        reviewCount: p.reviews.length,
-        avgRating: Number(avgRating.toFixed(1)),
-      };
-    }),
+    items: items.map(mapProductToCard),
     total,
     page,
     pageSize,

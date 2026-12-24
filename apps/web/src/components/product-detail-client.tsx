@@ -6,6 +6,7 @@ import { Check, Heart, Minus, Plus, Ruler, ShieldCheck, Star, Truck, X, ZoomIn }
 import { formatMoney } from "@tramea/shared";
 import { useCart } from "./cart-provider";
 import { useCurrency } from "./currency-provider";
+import { useAffinity } from "./affinity-provider";
 import { PriceSkeleton } from "./skeleton";
 import { isLightSwatch, resolveColorHex } from "@/lib/color-swatches";
 import { resolveSizeGuide } from "@/lib/size-guide";
@@ -58,6 +59,7 @@ interface ProductDetailProps {
 export function ProductDetailClient({ product }: ProductDetailProps) {
   const { addToCart, showToast } = useCart();
   const { currency, format, refreshing } = useCurrency();
+  const { track } = useAffinity();
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [magnify, setMagnify] = useState<{ active: boolean; x: number; y: number }>({
@@ -149,8 +151,18 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
     if (matchIdx >= 0) setActiveImageIdx(matchIdx);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Record product view impression and subtle 10-second dwell bonus
+  React.useEffect(() => {
+    track("view", { id: product.id, categorySlug: product.categorySlug });
+    const dwellTimer = window.setTimeout(() => {
+      track("dwell", { id: product.id, categorySlug: product.categorySlug });
+    }, 10000);
+    return () => window.clearTimeout(dwellTimer);
+  }, [product.id, product.categorySlug, track]);
+
   function handleSelectColor(colorName: string) {
     setSelectedColor(colorName);
+    track("variant_select", { id: product.id, categorySlug: product.categorySlug });
 
     const variantsForColor = product.variants.filter((v) => v.color === colorName);
     const currentSizeStillValid = variantsForColor.find(
@@ -180,6 +192,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
 
   function handleSelectSize(sz: string) {
     setSelectedSize(sz);
+    track("variant_select", { id: product.id, categorySlug: product.categorySlug });
     const candidate = product.variants.find(
       (v) =>
         (!selectedColor || v.color === selectedColor) &&
@@ -238,6 +251,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
     if (!activeVariant || !inStock) return;
     setAdding(true);
     try {
+      track("cart_add", { id: product.id, categorySlug: product.categorySlug });
       await addToCart(activeVariant.id, qty);
     } finally {
       setAdding(false);
@@ -257,6 +271,9 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
     if (res.ok) {
       const data = (await res.json()) as { saved: boolean };
       setWishlisted(data.saved);
+      if (data.saved) {
+        track("wishlist", { id: product.id, categorySlug: product.categorySlug });
+      }
       showToast(data.saved ? "Saved to wishlist" : "Removed from wishlist");
     }
   }

@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import { ProductCard, type ProductCardData } from "./product-card";
+import { DESKTOP_PAGE_SIZE, DesktopPagination } from "./desktop-pagination";
+import { useAffinity } from "./affinity-provider";
 
 export interface HomeCategoryOption {
   id: string;
@@ -12,7 +14,7 @@ export interface HomeCategoryOption {
 }
 
 type CollectionFilter = "ALL" | "NEW" | "BESTSELLER" | "FEATURED";
-type SortOption = "newest" | "bestseller" | "price-asc" | "price-desc" | "title-asc";
+type SortOption = "recommended" | "newest" | "bestseller" | "price-asc" | "price-desc" | "title-asc";
 
 export function HomeCatalogExplorer({
   products,
@@ -21,14 +23,17 @@ export function HomeCatalogExplorer({
   products: ProductCardData[];
   categories: HomeCategoryOption[];
 }) {
+  const { hydrated, hasSignals, rank, clear } = useAffinity();
+  const sectionRef = useRef<HTMLElement | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [collection, setCollection] = useState<CollectionFilter>("ALL");
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<SortOption>("newest");
+  const [sort, setSort] = useState<SortOption>("recommended");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [inStockOnly, setInStockOnly] = useState(false);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const counts = useMemo(() => {
     const byCat = new Map<string, number>();
@@ -73,6 +78,12 @@ export function HomeCatalogExplorer({
 
     const sorted = [...list];
     switch (sort) {
+      case "recommended":
+        return hydrated && hasSignals
+          ? rank(sorted, {
+              boostCategory: selectedCategory !== "ALL" ? selectedCategory : undefined,
+            })
+          : sorted;
       case "price-asc":
         sorted.sort((a, b) => Number(a.basePrice) - Number(b.basePrice));
         break;
@@ -89,7 +100,34 @@ export function HomeCatalogExplorer({
         break;
     }
     return sorted;
-  }, [products, selectedCategory, collection, query, sort, minPrice, maxPrice, inStockOnly]);
+  }, [
+    products,
+    selectedCategory,
+    collection,
+    query,
+    sort,
+    minPrice,
+    maxPrice,
+    inStockOnly,
+    hydrated,
+    hasSignals,
+    rank,
+  ]);
+
+  // Reset to page 1 whenever filters, search, or sort change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedCategory, collection, query, sort, minPrice, maxPrice, inStockOnly]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / DESKTOP_PAGE_SIZE));
+  const safePage = Math.min(Math.max(1, currentPage), totalPages);
+  const startIdx = (safePage - 1) * DESKTOP_PAGE_SIZE;
+  const endIdx = startIdx + DESKTOP_PAGE_SIZE;
+
+  function handlePageChange(nextPage: number) {
+    setCurrentPage(nextPage);
+    sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   const activeFilterCount =
     (selectedCategory !== "ALL" ? 1 : 0) +
@@ -103,10 +141,11 @@ export function HomeCatalogExplorer({
     setSelectedCategory("ALL");
     setCollection("ALL");
     setQuery("");
-    setSort("newest");
+    setSort("recommended");
     setMinPrice("");
     setMaxPrice("");
     setInStockOnly(false);
+    setCurrentPage(1);
   }
 
   const sidebarContent = (
@@ -266,8 +305,9 @@ export function HomeCatalogExplorer({
 
   return (
     <section
+      ref={sectionRef}
       id="collection"
-      className="mx-auto max-w-[1440px] px-4 py-12 sm:px-6 sm:py-16 lg:px-10"
+      className="mx-auto max-w-[1440px] scroll-mt-20 px-4 py-12 sm:px-6 sm:py-16 lg:px-10"
     >
       {/* Section Heading */}
       <div className="flex flex-col justify-between gap-4 border-b border-[#e5ded3] pb-6 sm:flex-row sm:items-end">
@@ -278,10 +318,30 @@ export function HomeCatalogExplorer({
           <h2 className="mt-1.5 font-serif text-3xl font-normal text-[#161311] sm:text-4xl">
             {selectedCategoryName}
           </h2>
-          <p className="mt-1 text-xs font-light text-[#635a52]">
-            Showing {filteredProducts.length} of {products.length}{" "}
-            {products.length === 1 ? "piece" : "pieces"} — filter by category, collection, or price.
-          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-light text-[#635a52]">
+            <span className="lg:hidden">
+              Showing {filteredProducts.length} of {products.length}{" "}
+              {products.length === 1 ? "piece" : "pieces"} — filter by category, collection, or price.
+            </span>
+            <span className="hidden lg:inline">
+              {filteredProducts.length === 0
+                ? `Showing 0 of ${products.length} pieces`
+                : `Showing ${startIdx + 1}–${Math.min(endIdx, filteredProducts.length)} of ${filteredProducts.length} ${filteredProducts.length === 1 ? "piece" : "pieces"}`}
+              {hydrated && hasSignals && sort === "recommended"
+                ? " · tailored to your browsing."
+                : " — filter by category, collection, or price."}
+            </span>
+            {hydrated && hasSignals && sort === "recommended" && (
+              <button
+                type="button"
+                onClick={clear}
+                className="inline-flex items-center gap-1 text-[10px] font-normal uppercase tracking-[0.14em] text-[#8e6e3f] underline underline-offset-2 hover:text-[#161311]"
+              >
+                <RotateCcw className="h-2.5 w-2.5" strokeWidth={1.5} />
+                Reset picks
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Live Search & Sort */}
@@ -324,6 +384,7 @@ export function HomeCatalogExplorer({
               aria-label="Sort products"
               className="border border-[#d6cec2] bg-white px-3 py-2 text-xs font-normal text-[#161311] focus:border-[#161311] focus:outline-none"
             >
+              <option value="recommended">Sort: Recommended</option>
               <option value="newest">Sort: Newest</option>
               <option value="bestseller">Sort: Bestsellers</option>
               <option value="price-asc">Price: Low to High</option>
@@ -395,11 +456,26 @@ export function HomeCatalogExplorer({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-x-3.5 gap-y-8 sm:gap-x-5 sm:gap-y-10 md:grid-cols-3 xl:grid-cols-4">
-              {filteredProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
+            <>
+              <div className="grid grid-cols-2 gap-x-3.5 gap-y-8 sm:gap-x-5 sm:gap-y-10 md:grid-cols-3 xl:grid-cols-4">
+                {filteredProducts.map((product, idx) => {
+                  const visibleOnDesktop = idx >= startIdx && idx < endIdx;
+                  return (
+                    <div key={product.id} className={visibleOnDesktop ? "" : "lg:hidden"}>
+                      <ProductCard product={product} />
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop-only pagination: 20 products per page; mobile & tablet show all items */}
+              <DesktopPagination
+                currentPage={safePage}
+                totalItems={filteredProducts.length}
+                pageSize={DESKTOP_PAGE_SIZE}
+                onPageChange={handlePageChange}
+              />
+            </>
           )}
         </div>
       </div>

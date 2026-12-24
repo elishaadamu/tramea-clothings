@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Heart } from "lucide-react";
 import { useCart } from "./cart-provider";
 import { useCurrency } from "./currency-provider";
+import { useAffinity } from "./affinity-provider";
 import { PriceSkeleton } from "./skeleton";
 import { isLightSwatch, resolveColorHex } from "@/lib/color-swatches";
 
@@ -33,6 +34,7 @@ export interface ProductCardData {
 export function ProductCard({ product }: { product: ProductCardData }) {
   const { showToast } = useCart();
   const { format, formatRange, currency, refreshing } = useCurrency();
+  const { track } = useAffinity();
   const priceLabel = formatRange(product.basePrice, product.maxPrice, product.currency);
   const compareLabel = product.compareAtPrice
     ? format(product.compareAtPrice, product.currency)
@@ -63,14 +65,22 @@ export function ProductCard({ product }: { product: ProductCardData }) {
     if (res.ok) {
       const data = (await res.json()) as { saved: boolean };
       setSaved(data.saved);
+      if (data.saved) {
+        track("wishlist", { id: product.id, categorySlug: product.categorySlug });
+      }
       showToast(data.saved ? "Saved to wishlist" : "Removed from wishlist");
     }
+  }
+
+  function handleCardOpen() {
+    track("card_click", { id: product.id, categorySlug: product.categorySlug });
   }
 
   return (
     <article className="group flex min-w-0 flex-col">
       <Link
         href={productHref}
+        onClick={handleCardOpen}
         className="relative flex aspect-[4/5] w-full items-center justify-center overflow-hidden border border-[#ece6dc] bg-white p-2.5"
       >
         <img
@@ -129,6 +139,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
           </p>
           <Link
             href={productHref}
+            onClick={handleCardOpen}
             className="mt-1 line-clamp-2 text-[12px] font-normal leading-snug text-[#161311] transition group-hover:text-[#a83823] sm:text-[13px]"
           >
             {product.title}
@@ -166,9 +177,16 @@ export function ProductCard({ product }: { product: ProductCardData }) {
                   href={`/product/${product.slug}?color=${encodeURIComponent(c.name)}`}
                   title={`View in ${c.name}`}
                   aria-label={`View ${product.title} in ${c.name}`}
-                  onMouseEnter={() => setPreviewColor(c.name)}
+                  onClick={handleCardOpen}
+                  onMouseEnter={() => {
+                    setPreviewColor(c.name);
+                    track("swatch", { id: product.id, categorySlug: product.categorySlug });
+                  }}
                   onMouseLeave={() => setPreviewColor(null)}
-                  onFocus={() => setPreviewColor(c.name)}
+                  onFocus={() => {
+                    setPreviewColor(c.name);
+                    track("swatch", { id: product.id, categorySlug: product.categorySlug });
+                  }}
                   onBlur={() => setPreviewColor(null)}
                   className={`h-3.5 w-3.5 overflow-hidden border transition ${
                     isPreviewed
