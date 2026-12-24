@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { getStorefrontCategories, queryStorefrontProducts } from "@/lib/store-data";
 import { ProductCard } from "@/components/product-card";
+import { CatalogSearchBar } from "@/components/catalog-search-bar";
 
 export async function CatalogView({
   title,
@@ -80,6 +81,29 @@ export async function CatalogView({
 
       {/* Filter & Sort Controls */}
       <div className="mx-auto max-w-[1400px] px-6 py-10 lg:px-10">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <CatalogSearchBar
+            basePath={basePath}
+            initialQuery={searchParams.q ?? ""}
+            currentParams={{
+              sort: searchParams.sort,
+              min: searchParams.min,
+              max: searchParams.max,
+              stock: searchParams.stock,
+            }}
+            placeholder={
+              categorySlug
+                ? `Search in ${title}...`
+                : "Search dresses, lingerie, hair, jewelry..."
+            }
+          />
+          {searchParams.q?.trim() && (
+            <p className="text-xs text-[#635a52]">
+              Live results for <strong className="text-[#161311]">&ldquo;{searchParams.q.trim()}&rdquo;</strong>
+            </p>
+          )}
+        </div>
+
         <div className="flex flex-col justify-between gap-5 border-b border-[#d6cec2] pb-6 lg:flex-row lg:items-center">
           <div className="flex flex-wrap items-center gap-2">
             <Link

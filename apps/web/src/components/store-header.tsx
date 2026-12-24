@@ -1,11 +1,24 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Heart, Menu, Search, ShoppingBag, User, X } from "lucide-react";
+import { ArrowRight, Heart, Menu, Search, ShoppingBag, User, X } from "lucide-react";
+import { formatMoney } from "@tramea/shared";
 import { TrameaIcon } from "@tramea/ui";
 import { useCart } from "./cart-provider";
+
+interface LiveSearchItem {
+  id: string;
+  slug: string;
+  title: string;
+  categoryName: string;
+  basePrice: string;
+  maxPrice: string | null;
+  currency: string;
+  primaryImage: string;
+  inStock: boolean;
+}
 
 const NAV_LINKS = [
   { href: "/shop", label: "Shop All" },
@@ -26,6 +39,50 @@ export function StoreHeader({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<LiveSearchItem[]>([]);
+  const [searchTotal, setSearchTotal] = useState(0);
+  const [searchLoading, setSearchLoading] = useState(false);
+
+  useEffect(() => {
+    if (!searchOpen) return;
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setSearchResults([]);
+      setSearchTotal(0);
+      setSearchLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setSearchLoading(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/search?q=${encodeURIComponent(trimmed)}&limit=6`,
+          { signal: controller.signal }
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          total?: number;
+          items?: LiveSearchItem[];
+        };
+        setSearchResults(data.items ?? []);
+        setSearchTotal(data.total ?? 0);
+      } catch (err) {
+        if ((err as { name?: string }).name !== "AbortError") {
+          setSearchResults([]);
+          setSearchTotal(0);
+        }
+      } finally {
+        if (!controller.signal.aborted) setSearchLoading(false);
+      }
+    }, 220);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, searchOpen]);
 
   function submitSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -117,26 +174,112 @@ export function StoreHeader({
         </div>
       </div>
 
-      {/* Expandable Search Bar */}
+      {/* Expandable Live Search Bar */}
       {searchOpen && (
         <div className="border-t border-[#d6cec2] bg-[#ede8df] px-4 py-4">
-          <form onSubmit={submitSearch} className="mx-auto flex max-w-2xl items-center gap-3">
-            <Search className="h-4 w-4 text-[#635a52]" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search dresses, silk lingerie, HD lace wigs, brass cuffs..."
-              className="flex-1 border-b border-[#161311] bg-transparent py-2 text-sm text-[#161311] placeholder:text-[#635a52] focus:outline-none"
-              autoFocus
-            />
-            <button
-              type="submit"
-              className="bg-[#161311] px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#f7f4ef] hover:bg-[#a83823]"
-            >
-              Search
-            </button>
-          </form>
+          <div className="mx-auto max-w-2xl">
+            <form onSubmit={submitSearch} className="flex items-center gap-3">
+              <Search className="h-4 w-4 shrink-0 text-[#635a52]" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setSearchOpen(false);
+                }}
+                placeholder="Search dresses, silk lingerie, HD lace wigs, jewelry..."
+                className="flex-1 border-b border-[#161311] bg-transparent py-2 text-sm text-[#161311] placeholder:text-[#635a52] focus:outline-none"
+                autoFocus
+              />
+              {query && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setQuery("")}
+                  className="p-1 text-[#635a52] hover:text-[#161311]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+              <button
+                type="submit"
+                className="bg-[#161311] px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#f7f4ef] hover:bg-[#a83823]"
+              >
+                Search
+              </button>
+            </form>
+
+            {query.trim().length > 0 && (
+              <div className="mt-3 border border-[#d6cec2] bg-[#fbf9f6]">
+                {searchLoading && searchResults.length === 0 ? (
+                  <p className="px-4 py-4 text-xs text-[#635a52]">Searching collection...</p>
+                ) : searchResults.length === 0 ? (
+                  <p className="px-4 py-4 text-xs text-[#635a52]">
+                    No pieces found for &ldquo;{query.trim()}&rdquo;.
+                  </p>
+                ) : (
+                  <>
+                    <ul className="max-h-80 divide-y divide-[#ddd7ce] overflow-y-auto">
+                      {searchResults.map((item) => (
+                        <li key={item.id}>
+                          <Link
+                            href={`/product/${item.slug}`}
+                            onClick={() => {
+                              setSearchOpen(false);
+                              setMobileOpen(false);
+                            }}
+                            className="flex items-center gap-3 px-4 py-2.5 transition hover:bg-[#ede8df]"
+                          >
+                            <div className="flex h-12 w-10 shrink-0 items-center justify-center overflow-hidden border border-[#d6cec2] bg-white p-0.5">
+                              <img
+                                src={item.primaryImage}
+                                alt={item.title}
+                                referrerPolicy="no-referrer"
+                                className="h-full w-full object-contain"
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-medium text-[#161311]">
+                                {item.title}
+                              </p>
+                              <p className="text-[11px] text-[#635a52]">
+                                {item.categoryName}
+                                {!item.inStock && (
+                                  <span className="ml-2 font-medium text-[#8b1e24]">
+                                    Out of stock
+                                  </span>
+                                )}
+                              </p>
+                            </div>
+                            <span className="shrink-0 font-mono text-xs font-semibold text-[#161311]">
+                              {item.maxPrice
+                                ? `${formatMoney(item.basePrice, item.currency)} – ${formatMoney(item.maxPrice, item.currency)}`
+                                : formatMoney(item.basePrice, item.currency)}
+                            </span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="flex items-center justify-between border-t border-[#d6cec2] bg-[#f7f4ef] px-4 py-2.5 text-[11px]">
+                      <span className="text-[#635a52]">
+                        {searchLoading ? "Updating..." : `${searchTotal} match${searchTotal === 1 ? "" : "es"}`}
+                      </span>
+                      <Link
+                        href={`/search?q=${encodeURIComponent(query.trim())}`}
+                        onClick={() => {
+                          setSearchOpen(false);
+                          setMobileOpen(false);
+                        }}
+                        className="inline-flex items-center gap-1 font-semibold uppercase tracking-[0.12em] text-[#a83823] hover:underline"
+                      >
+                        View all results <ArrowRight className="h-3 w-3" />
+                      </Link>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

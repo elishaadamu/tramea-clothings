@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ExternalLink, Pencil, Plus, Sparkles, Star, Trash2, X } from "lucide-react";
+import { AlertTriangle, ExternalLink, Pencil, Plus, Search, Sparkles, Star, Trash2, X } from "lucide-react";
 import { formatMoney } from "@tramea/shared";
 import { SIZE_GUIDE_OPTIONS, type SizeGuideType } from "@/lib/size-guide";
 
@@ -58,6 +58,7 @@ export default function AdminProductsPage() {
   const [demoSupplierProductCount, setDemoSupplierProductCount] = useState(0);
   const [categories, setCategories] = useState<Array<{ id: string; name: string }>>([]);
   const [filter, setFilter] = useState<"ALL" | "LIVE" | "FEATURED" | "DEMO">("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
   const [openCreate, setOpenCreate] = useState(false);
   const [title, setTitle] = useState("");
   const [sku, setSku] = useState("");
@@ -112,6 +113,8 @@ export default function AdminProductsPage() {
   }
 
   useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q) setSearchQuery(q);
     void load();
     void fetch("/api/admin/categories-list").then(async (r) => {
       if (r.ok) {
@@ -128,11 +131,34 @@ export default function AdminProductsPage() {
   const featuredProducts = useMemo(() => products.filter((p) => p.isFeatured), [products]);
 
   const filteredProducts = useMemo(() => {
-    if (filter === "LIVE") return liveProducts;
-    if (filter === "DEMO") return demoProducts;
-    if (filter === "FEATURED") return featuredProducts;
-    return products;
-  }, [filter, products, liveProducts, demoProducts, featuredProducts]);
+    const base =
+      filter === "LIVE"
+        ? liveProducts
+        : filter === "DEMO"
+        ? demoProducts
+        : filter === "FEATURED"
+        ? featuredProducts
+        : products;
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter((p) => {
+      if (
+        p.title.toLowerCase().includes(q) ||
+        p.sku.toLowerCase().includes(q) ||
+        p.slug.toLowerCase().includes(q) ||
+        p.category.name.toLowerCase().includes(q)
+      ) {
+        return true;
+      }
+      return p.variants.some(
+        (v) =>
+          v.sku.toLowerCase().includes(q) ||
+          (v.color?.toLowerCase().includes(q) ?? false) ||
+          (v.size?.toLowerCase().includes(q) ?? false) ||
+          (v.length?.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [filter, searchQuery, products, liveProducts, demoProducts, featuredProducts]);
 
   const demoLinkedOrderEstimate = useMemo(
     () => demoProducts.reduce((sum, p) => sum + (p.demoOrderCount > 0 ? 1 : 0), 0),
@@ -524,8 +550,9 @@ export default function AdminProductsPage() {
         </div>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Filter Tabs & Live Search */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
         {(["ALL", "FEATURED", "LIVE", "DEMO"] as const).map((tab) => {
           const count =
             tab === "ALL"
@@ -560,6 +587,35 @@ export default function AdminProductsPage() {
             </button>
           );
         })}
+        </div>
+
+        <div className="flex w-full max-w-xs items-center border border-[#b5aa9a] bg-white px-3 py-1.5">
+          <Search className="mr-2 h-3.5 w-3.5 shrink-0 text-[#635a52]" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setSelectedIds([]);
+            }}
+            placeholder="Filter by title, SKU, category..."
+            aria-label="Live search products"
+            className="w-full bg-transparent text-xs text-[#161311] placeholder:text-[#635a52] focus:outline-none"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              aria-label="Clear product search"
+              onClick={() => {
+                setSearchQuery("");
+                setSelectedIds([]);
+              }}
+              className="ml-1.5 text-[#635a52] hover:text-[#161311]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
       </div>
 
       {msg && (
