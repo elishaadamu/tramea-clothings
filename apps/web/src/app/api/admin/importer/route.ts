@@ -90,7 +90,7 @@ export async function POST(req: Request) {
     const session = await requireAdminApi("suppliers:manage");
     ensureSuppliersRegistered();
     const body = (await req.json()) as {
-      mode?: "preview" | "stage" | "publish" | "search" | "hot";
+      mode?: "preview" | "stage" | "publish" | "search" | "hot" | "quick-import";
       supplierId?: string;
       sourceUrl?: string;
       query?: string;
@@ -275,7 +275,7 @@ export async function POST(req: Request) {
           ? Math.min(...allPrices).toFixed(2)
           : normalizePriceString(body.retailPrice, basePricing.roundedSellingPrice);
 
-      const uniqueSuffix = Date.now().toString(36).toUpperCase().slice(-4);
+      const uniqueSuffix = `${Date.now().toString(36).slice(-4)}${Math.random().toString(36).slice(2, 4)}`.toUpperCase();
       const storeSku = `TRM-IMP-${uniqueSuffix}`;
       const slug = `${slugify(title)}-${uniqueSuffix.toLowerCase()}`;
 
@@ -361,10 +361,12 @@ export async function POST(req: Request) {
         await db.productImage.createMany({ data: imageRows });
       }
 
+      let vIdx = 0;
       for (const sv of sp.variants) {
+        vIdx++;
         const attrs = sv.attributes as { size?: string; color?: string; colorHex?: string; length?: string };
         const label = `${attrs.color ?? "Default"} / ${attrs.length ?? attrs.size ?? "Standard"}`;
-        const varSku = `${storeSku}-${sv.sku.slice(-6)}`;
+        const varSku = `${storeSku}-${String(vIdx).padStart(2, "0")}-${sv.sku.replace(/[^A-Z0-9]/gi, "").slice(-4) || "V"}`;
         const resolvedHex = attrs.color ? resolveColorHex(attrs.color, attrs.colorHex) : null;
         const variantSellPrice = resolvedVariantPrices.get(sv.id) ?? productBasePrice;
         const variant = await db.productVariant.create({
@@ -421,6 +423,286 @@ export async function POST(req: Request) {
       });
 
       return NextResponse.json({ product, pricing: basePricing }, { status: 201 });
+    }
+
+    // One-step Quick Import (used by "Import 10 Products" batch button — avoids serverless timeouts)
+    if (body.mode === "quick-import") {
+      const parsedQuick = importProductUrlSchema.safeParse(body);
+      if (!parsedQuick.success) {
+        return NextResponse.json(
+          { error: parsedQuick.error.issues[0]?.message ?? "Invalid import URL" },
+          { status: 422 }
+        );
+      }
+      const supplier = await db.supplier.findUnique({ where: { id: parsedQuick.data.supplierId } });
+      if (!supplier) return NextResponse.json({ error: "Supplier not found" }, { status: 404 });
+
+      const provider = await resolveProviderForSupplier(store.id, supplier.adapterKey);
+      const catalogItem = await provider.getProduct(parsedQuick.data.sourceUrl);
+
+      // Deduplicate against already-imported live Product
+      const existingSp = await db.supplierProduct.findUnique({
+        where: {
+          supplierId_externalProductId: {
+            supplierId: supplier.id,
+            externalProductId: catalogItem.externalProductId,
+          },
+        },
+        select: { id: true, importedProductId: true },
+      });
+      if (existingSp?.importedProductId) {
+        const alive = await db.product.findUnique({
+          where: { id: existingSp.importedProductId },
+          select: { id: true, slug: true, sku: true },
+        });
+        if (alive) {
+          return NextResponse.json({
+            skipped: true,
+            reason: "Already imported",
+            product: alive,
+            externalProductId: catalogItem.externalProductId,
+          });
+        }
+      }
+
+      const colorImageMap = new Map<string, string>();
+      for (const v of catalogItem.variants) {
+        if (v.attributes.color && v.imageUrl && !colorImageMap.has(v.attributes.color)) {
+          colorImageMap.set(v.attributes.color, v.imageUrl);
+        }
+      }
+      const colorImages = Array.from(colorImageMap.entries()).map(([color, url]) => ({ color, url }));
+
+      const staged = await db.supplierProduct.upsert({
+        where: {
+          supplierId_externalProductId: {
+            supplierId: supplier.id,
+            externalProductId: catalogItem.externalProductId,
+          },
+        },
+        update: {
+          title: catalogItem.title,
+          description: catalogItem.description,
+          images: catalogItem.images,
+          rawPayload: { adapter: supplier.adapterKey, isDemo: provider.isDemo, colorImages },
+          baseCost: catalogItem.baseCost,
+          shippingCost: catalogItem.shippingCost,
+          lastSyncedAt: new Date(),
+        },
+        create: {
+          supplierId: supplier.id,
+          externalProductId: catalogItem.externalProductId,
+          sourceUrl: catalogItem.sourceUrl,
+          title: catalogItem.title,
+          subtitle: catalogItem.subtitle,
+          description: catalogItem.description,
+          categoryHint: catalogItem.categoryHint,
+          images: catalogItem.images,
+          specifications: catalogItem.specifications,
+          rawPayload: { adapter: supplier.adapterKey, isDemo: provider.isDemo, colorImages },
+          currency: catalogItem.currency,
+          baseCost: catalogItem.baseCost,
+          shippingCost: catalogItem.shippingCost,
+          importStatus: "STAGED",
+          lastSyncedAt: new Date(),
+        },
+      });
+
+      const stagedVariants = await Promise.all(
+        catalogItem.variants.map((v) =>
+          db.supplierVariant.upsert({
+            where: {
+              supplierProductId_externalVariantId: {
+                supplierProductId: staged.id,
+                externalVariantId: v.externalVariantId,
+              },
+            },
+            update: { stockQuantity: v.stockQuantity, costPrice: v.costPrice, lastSyncedAt: new Date() },
+            create: {
+              supplierProductId: staged.id,
+              externalVariantId: v.externalVariantId,
+              sku: v.sku,
+              attributes: v.attributes,
+              costPrice: v.costPrice,
+              shippingCost: v.shippingCost,
+              currency: v.currency,
+              stockQuantity: v.stockQuantity,
+              isAvailable: v.isAvailable,
+              lastSyncedAt: new Date(),
+            },
+          })
+        )
+      );
+
+      const targetCategorySlug = body.categorySlug ?? catalogItem.categoryHint ?? "womens-clothing";
+      const category = await db.category.findFirst({ where: { storeId: store.id, slug: targetCategorySlug } });
+      const fallbackCat = category ?? (await db.category.findFirst({ where: { storeId: store.id } }));
+      if (!fallbackCat) return NextResponse.json({ error: "No store category exists" }, { status: 400 });
+
+      const title = catalogItem.title.replace(/^\[DEMO\]\s*/i, "");
+      const description = sanitizeCustomerDescription(catalogItem.description);
+      const cleanSpecs = sanitizeCustomerSpecs(catalogItem.specifications);
+      const { config: ruleConfig } = await resolvePricingRuleConfig(store.id, fallbackCat.slug);
+
+      const priceMap = new Map<string, string>();
+      for (const sv of stagedVariants) {
+        const vp = calculateTieredSellingPrice(sv.costPrice.toString(), sv.shippingCost.toString(), {
+          includeShipping: ruleConfig.includeShipping,
+          currencyConversionRate: ruleConfig.currencyConversionRate,
+          paymentFeePercent: ruleConfig.paymentFeePercent,
+          paymentFeeFixed: ruleConfig.paymentFeeFixed,
+          roundingRule: ruleConfig.roundingRule,
+        });
+        priceMap.set(sv.id, vp.roundedSellingPrice);
+      }
+      const nums = Array.from(priceMap.values()).map(Number).filter((n) => n > 0);
+      const productBasePrice = nums.length > 0 ? Math.min(...nums).toFixed(2) : "0.00";
+
+      const uniqueSuffix = `${Date.now().toString(36).slice(-4)}${Math.random().toString(36).slice(2, 4)}`.toUpperCase();
+      const storeSku = `TRM-IMP-${uniqueSuffix}`;
+      const slug = `${slugify(title)}-${uniqueSuffix.toLowerCase()}`;
+      const variantSizes = stagedVariants
+        .map((sv) => {
+          const a = sv.attributes as { size?: string; length?: string };
+          return a.length ?? a.size ?? "";
+        })
+        .filter(Boolean);
+      const sizeGuideType = inferSizeGuideType(fallbackCat.slug, title, variantSizes);
+
+      const product = await db.product.create({
+        data: {
+          storeId: store.id,
+          categoryId: fallbackCat.id,
+          sku: storeSku,
+          slug,
+          title,
+          subtitle: null,
+          description,
+          specifications: cleanSpecs as object,
+          sizeGuideType,
+          status: body.publishNow !== false ? "ACTIVE" : "DRAFT",
+          isFeatured: false,
+          isBestseller: false,
+          isNewArrival: true,
+          basePrice: productBasePrice,
+          baseCurrency: "USD",
+          isDemo: supplier.isDemo,
+        },
+      });
+
+      const seenUrls = new Set<string>();
+      const colorByUrl = new Map<string, string>();
+      for (const ci of colorImages) {
+        if (!colorByUrl.has(ci.url)) colorByUrl.set(ci.url, ci.color);
+      }
+      const imageRows: Array<{
+        productId: string;
+        url: string;
+        altText: string;
+        sortOrder: number;
+        isPrimary: boolean;
+        variantColor: string | null;
+      }> = [];
+      for (const url of catalogItem.images) {
+        if (!url || seenUrls.has(url)) continue;
+        seenUrls.add(url);
+        imageRows.push({
+          productId: product.id,
+          url,
+          altText: `${title} image ${imageRows.length + 1}`,
+          sortOrder: imageRows.length,
+          isPrimary: imageRows.length === 0,
+          variantColor: colorByUrl.get(url) ?? null,
+        });
+      }
+      for (const ci of colorImages) {
+        if (!ci.url || seenUrls.has(ci.url)) continue;
+        seenUrls.add(ci.url);
+        imageRows.push({
+          productId: product.id,
+          url: ci.url,
+          altText: `${title} — ${ci.color}`,
+          sortOrder: imageRows.length,
+          isPrimary: imageRows.length === 0,
+          variantColor: ci.color,
+        });
+      }
+      if (imageRows.length > 0) {
+        await db.productImage.createMany({ data: imageRows });
+      }
+
+      for (let i = 0; i < stagedVariants.length; i++) {
+        const sv = stagedVariants[i]!;
+        const attrs = sv.attributes as { size?: string; color?: string; colorHex?: string; length?: string };
+        const label = `${attrs.color ?? "Default"} / ${attrs.length ?? attrs.size ?? "Standard"}`;
+        const varSku = `${storeSku}-${String(i + 1).padStart(2, "0")}-${sv.sku.replace(/[^A-Z0-9]/gi, "").slice(-4) || "V"}`;
+        const variant = await db.productVariant.create({
+          data: {
+            productId: product.id,
+            sku: varSku,
+            title: label,
+            size: attrs.size ?? null,
+            color: attrs.color ?? null,
+            colorHex: attrs.color ? resolveColorHex(attrs.color, attrs.colorHex) : null,
+            length: attrs.length ?? null,
+            price: priceMap.get(sv.id) ?? productBasePrice,
+            currency: "USD",
+            availabilityStatus: sv.stockQuantity > 0 ? "IN_STOCK" : "OUT_OF_STOCK",
+          },
+        });
+        await db.inventory.create({
+          data: {
+            variantId: variant.id,
+            localStock: sv.stockQuantity,
+            supplierStock: sv.stockQuantity,
+            lastSyncedAt: new Date(),
+          },
+        });
+        await db.productMapping.create({
+          data: {
+            storeVariantId: variant.id,
+            supplierVariantId: sv.id,
+            supplierId: supplier.id,
+            isPrimary: true,
+            mappingStatus: "MAPPED",
+            verifiedBy: session.userId,
+            verifiedAt: new Date(),
+          },
+        });
+      }
+
+      await db.supplierProduct.update({
+        where: { id: staged.id },
+        data: {
+          importStatus: body.publishNow !== false ? "PUBLISHED" : "DRAFT_CREATED",
+          importedProductId: product.id,
+        },
+      });
+
+      await logAuditEvent({
+        storeId: store.id,
+        actorId: session.userId,
+        actorEmail: session.email,
+        action: body.publishNow !== false ? "SUPPLIER_PRODUCT_BULK_PUBLISHED" : "SUPPLIER_PRODUCT_BULK_DRAFTED",
+        entityType: "Product",
+        entityId: product.id,
+        after: { sourceId: catalogItem.externalProductId, basePrice: productBasePrice, variantCount: stagedVariants.length },
+      });
+
+      return NextResponse.json(
+        {
+          product,
+          skipped: false,
+          needsAiDescription: description.trim().length < 24,
+          categoryName: fallbackCat.name,
+          existingDescription: description,
+          specs: cleanSpecs,
+          variantLabels: stagedVariants
+            .slice(0, 12)
+            .map((sv) => Object.values(sv.attributes as Record<string, string>).filter(Boolean).join(" / ")),
+        },
+        { status: 201 }
+      );
     }
 
     // Preview / Stage URL import

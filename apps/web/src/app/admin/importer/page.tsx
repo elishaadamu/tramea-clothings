@@ -70,6 +70,19 @@ export default function AdminImporterPage() {
     firstId: string | null;
   } | null>(null);
   const [searchResults, setSearchResults] = useState<PreviewProduct[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkPublishNow, setBulkPublishNow] = useState(true);
+  const [bulkRunning, setBulkRunning] = useState(false);
+  const [bulkItems, setBulkItems] = useState<
+    Array<{
+      externalProductId: string;
+      title: string;
+      status: "QUEUED" | "IMPORTING" | "IMPORTED" | "SKIPPED" | "FAILED";
+      aiStatus?: "IDLE" | "WRITING" | "DONE" | "SKIPPED" | "FAILED";
+      slug?: string;
+      note?: string;
+    }>
+  >([]);
   const [availableFeeds, setAvailableFeeds] = useState<string[]>([]);
   const [resultsLabel, setResultsLabel] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
@@ -369,6 +382,7 @@ export default function AdminImporterPage() {
     }
     setActiveMode("search");
     setActiveFeedName(undefined);
+    if (!append) setSelectedIds([]);
     setSearching(true);
     setMsg(null);
     try {
@@ -483,6 +497,177 @@ export default function AdminImporterPage() {
     } finally {
       setSearching(false);
     }
+  }
+
+  function toggleSelect(externalId: string) {
+    setSelectedIds((prev) =>
+      prev.includes(externalId)
+        ? prev.filter((id) => id !== externalId)
+        : prev.length >= 10
+        ? prev
+        : [...prev, externalId]
+    );
+  }
+
+  async function runBulkImport() {
+    if (bulkRunning || searchResults.length === 0) return;
+    const targets =
+      selectedIds.length > 0
+        ? searchResults.filter((it) => selectedIds.includes(it.externalProductId)).slice(0, 10)
+        : searchResults.slice(0, 10);
+
+    if (targets.length === 0) return;
+
+    setBulkRunning(true);
+    setMsg(null);
+    setBulkItems(
+      targets.map((t) => ({
+        externalProductId: t.externalProductId,
+        title: t.title,
+        status: "QUEUED",
+        aiStatus: "IDLE",
+      }))
+    );
+
+    const aiQueue: Array<{
+      externalProductId: string;
+      productId: string;
+      title: string;
+      categoryName: string;
+      existingDescription: string;
+      specs: Record<string, string>;
+      variantLabels: string[];
+    }> = [];
+
+    const patchItem = (
+      extId: string,
+      patch: Partial<{
+        status: "QUEUED" | "IMPORTING" | "IMPORTED" | "SKIPPED" | "FAILED";
+        aiStatus: "IDLE" | "WRITING" | "DONE" | "SKIPPED" | "FAILED";
+        slug: string;
+        note: string;
+      }>
+    ) => {
+      setBulkItems((prev) =>
+        prev.map((row) => (row.externalProductId === extId ? { ...row, ...patch } : row))
+      );
+    };
+
+    // Kick off non-blocking background Gemini enrichment (max 2 concurrent)
+    let activeAiWorkers = 0;
+    const aiPromises: Array<Promise<void>> = [];
+    const pumpAiQueue = () => {
+      while (activeAiWorkers < 2 && aiQueue.length > 0) {
+        const job = aiQueue.shift()!;
+        activeAiWorkers++;
+        patchItem(job.externalProductId, { aiStatus: "WRITING" });
+        const p = fetch("/api/admin/ai/description", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            productId: job.productId,
+            title: job.title,
+            category: job.categoryName,
+            existingDescription: job.existingDescription,
+            specifications: job.specs,
+            variants: job.variantLabels,
+            saveToProduct: true,
+          }),
+        })
+          .then(async (r) => {
+            if (!r.ok) {
+              const d = (await r.json().catch(() => ({}))) as { error?: string };
+              patchItem(job.externalProductId, {
+                aiStatus: "FAILED",
+                note: d.error?.includes("GEMINI_API_KEY")
+                  ? "Imported (set GEMINI_API_KEY in Vercel for AI copy)"
+                  : "Imported (AI copy skipped)",
+              });
+              return;
+            }
+            patchItem(job.externalProductId, { aiStatus: "DONE" });
+          })
+          .catch(() => {
+            patchItem(job.externalProductId, { aiStatus: "FAILED" });
+          })
+          .finally(() => {
+            activeAiWorkers--;
+            pumpAiQueue();
+          });
+        aiPromises.push(p);
+      }
+    };
+
+    // Process imports one-by-one (fast, resilient, zero serverless timeouts)
+    for (const item of targets) {
+      patchItem(item.externalProductId, { status: "IMPORTING" });
+      try {
+        const res = await fetch("/api/admin/importer", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode: "quick-import",
+            supplierId,
+            sourceUrl: item.sourceUrl,
+            publishNow: bulkPublishNow,
+          }),
+        });
+        const data = (await res.json()) as {
+          skipped?: boolean;
+          reason?: string;
+          error?: string;
+          product?: { id: string; slug: string; sku: string };
+          needsAiDescription?: boolean;
+          categoryName?: string;
+          existingDescription?: string;
+          specs?: Record<string, string>;
+          variantLabels?: string[];
+        };
+        if (!res.ok) {
+          patchItem(item.externalProductId, {
+            status: "FAILED",
+            note: data.error ?? "Import failed",
+          });
+          continue;
+        }
+        if (data.skipped) {
+          patchItem(item.externalProductId, {
+            status: "SKIPPED",
+            slug: data.product?.slug,
+            note: data.reason ?? "Already imported",
+          });
+          continue;
+        }
+        patchItem(item.externalProductId, {
+          status: "IMPORTED",
+          slug: data.product?.slug,
+          aiStatus: data.needsAiDescription ? "IDLE" : "SKIPPED",
+          note: data.needsAiDescription ? "Queued for AI description" : "Has description",
+        });
+        if (data.needsAiDescription && data.product?.id) {
+          aiQueue.push({
+            externalProductId: item.externalProductId,
+            productId: data.product.id,
+            title: item.title,
+            categoryName: data.categoryName ?? "",
+            existingDescription: data.existingDescription ?? "",
+            specs: data.specs ?? {},
+            variantLabels: data.variantLabels ?? [],
+          });
+          pumpAiQueue();
+        }
+      } catch {
+        patchItem(item.externalProductId, {
+          status: "FAILED",
+          note: "Network error during import",
+        });
+      }
+    }
+
+    setSelectedIds([]);
+    setBulkRunning(false);
+    // Let background AI calls settle cleanly while keeping the UI responsive
+    await Promise.allSettled(aiPromises);
   }
 
   const activeSupplier = suppliers.find((s) => s.id === supplierId);
@@ -678,11 +863,51 @@ export default function AdminImporterPage() {
         )}
 
         {resultsLabel && searchResults.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-            <p className="font-mono text-[11px] text-[#635a52]">
-              {resultsLabel} · Showing {searchResults.length}
-              {totalCount !== null ? ` of ${totalCount.toLocaleString()}` : ""} items · Page {currentPage}
-            </p>
+          <div className="space-y-3 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="font-mono text-[11px] text-[#635a52]">
+                {resultsLabel} · Showing {searchResults.length}
+                {totalCount !== null ? ` of ${totalCount.toLocaleString()}` : ""} items · Page {currentPage}
+              </p>
+
+              {/* Batch Import Controls */}
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={bulkPublishNow ? "ACTIVE" : "DRAFT"}
+                  onChange={(e) => setBulkPublishNow(e.target.value === "ACTIVE")}
+                  disabled={bulkRunning}
+                  aria-label="Bulk import status"
+                  className="border border-[#b5aa9a] bg-white px-2.5 py-1.5 text-[11px]"
+                >
+                  <option value="ACTIVE">Publish Live</option>
+                  <option value="DRAFT">Save as Draft</option>
+                </select>
+                {selectedIds.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={bulkRunning}
+                    onClick={() => setSelectedIds([])}
+                    className="border border-[#d6cec2] px-2.5 py-1.5 text-[10px] font-semibold uppercase text-[#635a52]"
+                  >
+                    Clear ({selectedIds.length})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={bulkRunning}
+                  onClick={() => void runBulkImport()}
+                  className="inline-flex items-center gap-1.5 bg-[#a83823] px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#8c2d1b] disabled:opacity-60"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {bulkRunning
+                    ? "Importing..."
+                    : selectedIds.length > 0
+                    ? `Import Selected (${selectedIds.length})`
+                    : `Import ${Math.min(10, searchResults.length)} Products`}
+                </button>
+              </div>
+            </div>
+
             {searchDebug && (
               <details className="text-[10px] text-[#635a52]">
                 <summary className="cursor-pointer font-mono uppercase hover:text-[#161311]">
@@ -697,13 +922,110 @@ export default function AdminImporterPage() {
           </div>
         )}
 
+        {/* Live Bulk Import & Background AI Progress Panel */}
+        {bulkItems.length > 0 && (
+          <div className="border border-[#161311] bg-[#f7f4ef] p-4 space-y-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#d6cec2] pb-2">
+              <p className="font-semibold uppercase tracking-[0.1em]">
+                Batch Import Progress ·{" "}
+                <span className="font-mono text-[#2f5d46]">
+                  {bulkItems.filter((i) => i.status === "IMPORTED").length} imported
+                </span>
+                {bulkItems.some((i) => i.status === "SKIPPED") && (
+                  <span className="ml-2 font-mono text-[#7c4f0b]">
+                    {bulkItems.filter((i) => i.status === "SKIPPED").length} skipped
+                  </span>
+                )}
+                {bulkItems.some((i) => i.status === "FAILED") && (
+                  <span className="ml-2 font-mono text-[#8b1e24]">
+                    {bulkItems.filter((i) => i.status === "FAILED").length} failed
+                  </span>
+                )}
+                {bulkItems.some((i) => i.aiStatus === "WRITING") && (
+                  <span className="ml-2 font-mono text-[#a83823]">
+                    AI writing {bulkItems.filter((i) => i.aiStatus === "WRITING").length}...
+                  </span>
+                )}
+                {bulkItems.some((i) => i.aiStatus === "DONE") && (
+                  <span className="ml-2 font-mono text-[#2f5d46]">
+                    {bulkItems.filter((i) => i.aiStatus === "DONE").length} AI descriptions ready
+                  </span>
+                )}
+              </p>
+              {!bulkRunning && !bulkItems.some((i) => i.aiStatus === "WRITING") && (
+                <button
+                  type="button"
+                  onClick={() => setBulkItems([])}
+                  className="text-[10px] font-semibold uppercase text-[#635a52] underline"
+                >
+                  Dismiss
+                </button>
+              )}
+            </div>
+            <ul className="max-h-56 divide-y divide-[#d6cec2] overflow-y-auto">
+              {bulkItems.map((row) => (
+                <li key={row.externalProductId} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                  <span className="max-w-md truncate font-medium">{row.title}</span>
+                  <div className="flex items-center gap-2 font-mono text-[10px]">
+                    <span
+                      className={`px-1.5 py-0.5 uppercase ${
+                        row.status === "IMPORTED"
+                          ? "bg-[#e5ece7] text-[#2f5d46]"
+                          : row.status === "IMPORTING"
+                          ? "bg-[#161311] text-white"
+                          : row.status === "SKIPPED"
+                          ? "bg-[#f5ebdc] text-[#7c4f0b]"
+                          : row.status === "FAILED"
+                          ? "bg-[#f3e3e4] text-[#8b1e24]"
+                          : "bg-[#ede8df] text-[#635a52]"
+                      }`}
+                    >
+                      {row.status}
+                    </span>
+                    {row.aiStatus === "WRITING" && (
+                      <span className="bg-[#f2e4e0] px-1.5 py-0.5 uppercase text-[#a83823]">
+                        AI Writing
+                      </span>
+                    )}
+                    {row.aiStatus === "DONE" && (
+                      <span className="bg-[#e5ece7] px-1.5 py-0.5 uppercase text-[#2f5d46]">
+                        AI Copy Ready
+                      </span>
+                    )}
+                    {row.slug && row.status === "IMPORTED" && (
+                      <Link href={`/product/${row.slug}`} className="underline text-[#161311]">
+                        View
+                      </Link>
+                    )}
+                    {row.note && (row.status !== "IMPORTED" || row.aiStatus === "FAILED") && (
+                      <span className="text-[#635a52]">{row.note}</span>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {searchResults.length > 0 && (
           <div className="grid gap-4 pt-2 sm:grid-cols-2 lg:grid-cols-4">
-            {searchResults.map((item) => (
+            {searchResults.map((item) => {
+              const isSelected = selectedIds.includes(item.externalProductId);
+              return (
               <div
                 key={item.externalProductId}
-                className="flex flex-col justify-between border border-[#d6cec2] bg-[#f7f4ef] p-3 text-xs"
+                className={`relative flex flex-col justify-between border p-3 text-xs transition ${
+                  isSelected ? "border-[#a83823] bg-[#fdfaf8] ring-1 ring-[#a83823]" : "border-[#d6cec2] bg-[#f7f4ef]"
+                }`}
               >
+                <label className="absolute left-5 top-5 z-10 inline-flex cursor-pointer items-center bg-white/95 p-1 border border-[#161311]">
+                  <input
+                    type="checkbox"
+                    checked={isSelected}
+                    onChange={() => toggleSelect(item.externalProductId)}
+                    aria-label={`Select ${item.title}`}
+                  />
+                </label>
                 <div>
                   {item.images[0] ? (
                     <img
@@ -745,7 +1067,8 @@ export default function AdminImporterPage() {
                   Preview &amp; Publish
                 </button>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
