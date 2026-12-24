@@ -18,6 +18,7 @@ import {
 import { PriceSkeleton } from "./skeleton";
 
 const STORAGE_KEY = "tramea_currency";
+const MANUAL_OVERRIDE_KEY = "tramea_currency_manual";
 
 export interface FxRateInfo {
   source: string;
@@ -31,6 +32,10 @@ export interface FxRateInfo {
 interface CurrencyContextValue {
   currency: DisplayCurrency;
   setCurrency: (next: DisplayCurrency) => void;
+  resetToAutoCurrency: () => void;
+  detectedCountry: string | null;
+  detectedCurrency: DisplayCurrency;
+  isAutoDetected: boolean;
   currencies: readonly DisplayCurrency[];
   rates: Record<DisplayCurrency, string> | null;
   ratesLoaded: boolean;
@@ -62,8 +67,19 @@ function isDisplayCurrency(val: string | null | undefined): val is DisplayCurren
 
 const CurrencyContext = createContext<CurrencyContextValue | null>(null);
 
+function hasManualOverride(): boolean {
+  try {
+    return window.localStorage.getItem(MANUAL_OVERRIDE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function CurrencyProvider({ children }: { children: React.ReactNode }) {
   const [currency, setCurrencyState] = useState<DisplayCurrency>("USD");
+  const [detectedCountry, setDetectedCountry] = useState<string | null>(null);
+  const [detectedCurrency, setDetectedCurrency] = useState<DisplayCurrency>("USD");
+  const [isAutoDetected, setIsAutoDetected] = useState(true);
   const [rates, setRates] = useState<Record<DisplayCurrency, string> | null>(null);
   const [ratesLoaded, setRatesLoaded] = useState(false);
   const [rateInfo, setRateInfo] = useState<FxRateInfo>({
@@ -78,29 +94,46 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
+      if (!hasManualOverride()) return;
       const saved = window.localStorage.getItem(STORAGE_KEY);
       if (isDisplayCurrency(saved)) {
         setCurrencyState(saved.toUpperCase() as DisplayCurrency);
+        setIsAutoDetected(false);
         return;
       }
       const match = document.cookie.match(/(?:^|;\s*)tramea_currency=([A-Z]{3})/);
       if (match && isDisplayCurrency(match[1])) {
         setCurrencyState(match[1].toUpperCase() as DisplayCurrency);
+        setIsAutoDetected(false);
       }
     } catch {
-      // Storage unavailable — default cleanly to USD
+      // Storage unavailable — auto-detection will run via /api/fx-rates
     }
   }, []);
 
   const setCurrency = useCallback((next: DisplayCurrency) => {
     setCurrencyState(next);
+    setIsAutoDetected(false);
     try {
       window.localStorage.setItem(STORAGE_KEY, next);
+      window.localStorage.setItem(MANUAL_OVERRIDE_KEY, "1");
       document.cookie = `tramea_currency=${next}; path=/; max-age=31536000; SameSite=Lax`;
     } catch {
       // Ignore storage errors
     }
   }, []);
+
+  const resetToAutoCurrency = useCallback(() => {
+    setIsAutoDetected(true);
+    setCurrencyState(detectedCurrency);
+    try {
+      window.localStorage.removeItem(MANUAL_OVERRIDE_KEY);
+      window.localStorage.removeItem(STORAGE_KEY);
+      document.cookie = "tramea_currency=; path=/; max-age=0; SameSite=Lax";
+    } catch {
+      // Ignore storage errors
+    }
+  }, [detectedCurrency]);
 
   const refreshRates = useCallback(async (manual = false) => {
     setRefreshing(true);
@@ -123,7 +156,18 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
         fetchedAt?: string;
         isLive?: boolean;
         nextPollSeconds?: number;
+        detectedCountry?: string | null;
+        detectedCurrency?: string;
       };
+      const geoCurrency: DisplayCurrency = isDisplayCurrency(data.detectedCurrency)
+        ? (data.detectedCurrency.toUpperCase() as DisplayCurrency)
+        : "USD";
+      setDetectedCountry(data.detectedCountry ?? null);
+      setDetectedCurrency(geoCurrency);
+      if (!hasManualOverride()) {
+        setCurrencyState(geoCurrency);
+        setIsAutoDetected(true);
+      }
       if (data.rates) {
         const merged = buildReferenceRates();
         for (const code of DISPLAY_CURRENCIES) {
@@ -226,6 +270,10 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
     () => ({
       currency,
       setCurrency,
+      resetToAutoCurrency,
+      detectedCountry,
+      detectedCurrency,
+      isAutoDetected,
       currencies: DISPLAY_CURRENCIES,
       rates,
       ratesLoaded,
@@ -237,7 +285,23 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
       format,
       formatRange,
     }),
-    [currency, setCurrency, rates, ratesLoaded, isConverting, rateInfo, refreshing, refreshRates, convert, format, formatRange]
+    [
+      currency,
+      setCurrency,
+      resetToAutoCurrency,
+      detectedCountry,
+      detectedCurrency,
+      isAutoDetected,
+      rates,
+      ratesLoaded,
+      isConverting,
+      rateInfo,
+      refreshing,
+      refreshRates,
+      convert,
+      format,
+      formatRange,
+    ]
   );
 
   return <CurrencyContext.Provider value={value}>{children}</CurrencyContext.Provider>;

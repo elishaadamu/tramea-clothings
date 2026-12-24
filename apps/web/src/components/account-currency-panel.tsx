@@ -10,6 +10,10 @@ export function AccountCurrencyPanel() {
   const {
     currency,
     setCurrency,
+    resetToAutoCurrency,
+    detectedCountry,
+    detectedCurrency,
+    isAutoDetected,
     currencies,
     rates,
     ratesLoaded,
@@ -59,12 +63,29 @@ export function AccountCurrencyPanel() {
       <div className="mt-6 grid gap-6 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-5">
           <div>
-            <label
-              htmlFor="account-currency-select"
-              className="text-[10px] font-medium uppercase tracking-[0.16em] text-[#635a52]"
-            >
-              Active Currency
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="account-currency-select"
+                className="text-[10px] font-medium uppercase tracking-[0.16em] text-[#635a52]"
+              >
+                Active Currency
+              </label>
+              {isAutoDetected ? (
+                <span className="text-[10px] font-light text-[#8e6e3f]">
+                  {detectedCountry
+                    ? `Auto (${detectedCountry} → ${detectedCurrency})`
+                    : "Auto (USD default)"}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={resetToAutoCurrency}
+                  className="text-[10px] font-normal uppercase tracking-[0.12em] text-[#8e6e3f] underline underline-offset-2 hover:text-[#161311]"
+                >
+                  Use Auto ({detectedCurrency})
+                </button>
+              )}
+            </div>
             <select
               id="account-currency-select"
               value={currency}

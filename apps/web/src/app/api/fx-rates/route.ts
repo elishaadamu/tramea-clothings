@@ -4,6 +4,10 @@ import {
   DISPLAY_CURRENCY_META,
   type DisplayCurrency,
 } from "@tramea/shared";
+import {
+  detectCountryFromHeaders,
+  resolveCurrencyForCountry,
+} from "@/lib/geo-currency";
 
 export const dynamic = "force-dynamic";
 
@@ -203,6 +207,9 @@ export async function GET(req: Request) {
   }
 
   const payload = cachedFx!;
+  const detectedCountry = detectCountryFromHeaders(req.headers);
+  const detectedCurrency = resolveCurrencyForCountry(detectedCountry);
+
   return NextResponse.json(
     {
       base: payload.base,
@@ -213,12 +220,13 @@ export async function GET(req: Request) {
       fetchedAt: payload.fetchedAt,
       isLive: payload.isLive,
       nextPollSeconds: payload.nextPollSeconds,
+      detectedCountry,
+      detectedCurrency,
     },
     {
       headers: {
-        "Cache-Control": forceRefresh
-          ? "no-store"
-          : "public, s-maxage=60, stale-while-revalidate=300",
+        // Never cache per-visitor geo headers at the CDN edge; FX upstream stays cached in memory
+        "Cache-Control": "private, no-store",
       },
     }
   );

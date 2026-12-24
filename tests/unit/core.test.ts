@@ -53,6 +53,10 @@ import {
   rankProductsByAffinity,
   recordAffinitySignal,
 } from "../../apps/web/src/lib/affinity-store";
+import {
+  detectCountryFromHeaders,
+  resolveCurrencyForCountry,
+} from "../../apps/web/src/lib/geo-currency";
 
 describe("Decimal-safe money math", () => {
   it("avoids IEEE-754 floating-point drift (0.10 + 0.20 = 0.30)", () => {
@@ -578,5 +582,34 @@ describe("Impression Affinity Recommendation Engine", () => {
 
     // Handles malformed stored JSON safely
     expect(parseAffinityState("{bad json")).toEqual(createEmptyAffinityState());
+  });
+});
+
+describe("Geo-Currency Country Detection", () => {
+  it("maps supported countries to their display currency and falls back to USD", () => {
+    expect(resolveCurrencyForCountry("NG")).toBe("NGN");
+    expect(resolveCurrencyForCountry("ng")).toBe("NGN");
+    expect(resolveCurrencyForCountry("GB")).toBe("GBP");
+    expect(resolveCurrencyForCountry("FR")).toBe("EUR");
+    expect(resolveCurrencyForCountry("DE")).toBe("EUR");
+    expect(resolveCurrencyForCountry("CA")).toBe("CAD");
+    expect(resolveCurrencyForCountry("AU")).toBe("AUD");
+    expect(resolveCurrencyForCountry("GH")).toBe("GHS");
+    expect(resolveCurrencyForCountry("ZA")).toBe("ZAR");
+    expect(resolveCurrencyForCountry("AE")).toBe("AED");
+    expect(resolveCurrencyForCountry("US")).toBe("USD");
+    // Unsupported or missing country codes fall back to USD
+    expect(resolveCurrencyForCountry("JP")).toBe("USD");
+    expect(resolveCurrencyForCountry("BR")).toBe("USD");
+    expect(resolveCurrencyForCountry(null)).toBe("USD");
+    expect(resolveCurrencyForCountry("")).toBe("USD");
+  });
+
+  it("extracts valid ISO country codes from edge geolocation headers", () => {
+    expect(detectCountryFromHeaders(new Headers({ "x-vercel-ip-country": "NG" }))).toBe("NG");
+    expect(detectCountryFromHeaders(new Headers({ "cf-ipcountry": "gb" }))).toBe("GB");
+    expect(detectCountryFromHeaders(new Headers({ "x-vercel-ip-country": "XX", "cf-ipcountry": "DE" }))).toBe("DE");
+    expect(detectCountryFromHeaders(new Headers({ "x-vercel-ip-country": "T1" }))).toBeNull();
+    expect(detectCountryFromHeaders(new Headers({}))).toBeNull();
   });
 });

@@ -343,14 +343,14 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
             onPointerLeave={() => {
               setMagnify((prev) => (prev.active ? { ...prev, active: false } : prev));
             }}
-            className="relative aspect-[3/4] w-full overflow-hidden border border-[#e5ded3] bg-[#f1ede6] lg:cursor-crosshair"
+            className="relative flex h-[56vh] min-h-[320px] max-h-[520px] w-full items-center justify-center overflow-hidden border border-[#e5ded3] bg-white p-2 sm:h-[66vh] sm:max-h-[620px] sm:p-3 lg:h-[80vh] lg:min-h-[460px] lg:max-h-[780px] lg:cursor-crosshair"
           >
             <img
               src={activeImage.url}
               alt={activeImage.altText}
               referrerPolicy="no-referrer"
               style={{ transformOrigin: `${magnify.x}% ${magnify.y}%` }}
-              className={`h-full w-full object-cover transition-transform duration-150 ease-out will-change-transform ${
+              className={`h-full w-full object-contain transition-transform duration-150 ease-out will-change-transform ${
                 magnify.active ? "lg:scale-[2.2]" : "scale-100"
               }`}
             />
@@ -381,17 +381,17 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
             </span>
           </div>
           {product.images.length > 1 && (
-            <div className="mt-4 grid grid-cols-4 gap-3">
+            <div className="mt-4 grid grid-cols-4 gap-3 sm:grid-cols-5">
               {product.images.map((img, i) => (
                 <button
                   key={img.id}
                   type="button"
                   onClick={() => setActiveImageIdx(i)}
-                  className={`aspect-[3/4] overflow-hidden border transition ${
+                  className={`flex aspect-[4/5] items-center justify-center overflow-hidden border bg-white p-1 transition ${
                     i === activeImageIdx ? "border-[#a83823] ring-1 ring-[#a83823]" : "border-[#d6cec2] opacity-80 hover:opacity-100"
                   }`}
                 >
-                  <img src={img.url} alt={img.altText} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+                  <img src={img.url} alt={img.altText} referrerPolicy="no-referrer" className="h-full w-full object-contain" />
                 </button>
               ))}
             </div>

@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Heart, Menu, Search, ShoppingBag, User, X } from "lucide-react";
 import { TrameaIcon } from "@tramea/ui";
 import { useCart } from "./cart-provider";
-import { CurrencySelector, useCurrency } from "./currency-provider";
+import { useCurrency } from "./currency-provider";
 import { PriceSkeleton, Skeleton } from "./skeleton";
 
 interface LiveSearchItem {
@@ -148,9 +148,6 @@ export function StoreHeader() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-4">
-          <div className="hidden sm:block">
-            <CurrencySelector compact />
-          </div>
           <button
             type="button"
             aria-label="Search catalog"
@@ -401,12 +398,6 @@ export function StoreHeader() {
             >
               Account
             </Link>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#635a52]">
-              Currency
-            </span>
-            <CurrencySelector compact />
           </div>
         </div>
       </aside>
