@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import { ArrowRight, Globe, RotateCcw, ShieldCheck, Star, Truck } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Globe, RotateCcw, ShieldCheck, Star, Truck } from "lucide-react";
 import {
   getAllStorefrontProducts,
   getApprovedStorefrontReviews,
@@ -11,8 +11,9 @@ import { NewsletterForm } from "@/components/newsletter-form";
 import { Price } from "@/components/currency-provider";
 import { EditorialMarquee } from "@/components/editorial-marquee";
 import { PromoBannerCodes, type PublicPromoCode } from "@/components/promo-banner-codes";
-import { resolveHeroTextTone } from "@/lib/hero-banner";
+import { resolveHeroTextTone, splitMagazineHeadline } from "@/lib/hero-banner";
 import { getHeroBannerConfig } from "@/lib/hero-banner-server";
+import { isLightSwatch, resolveColorHex } from "@/lib/color-swatches";
 import { db } from "@tramea/database";
 
 export const dynamic = "force-dynamic";
@@ -84,7 +85,6 @@ export default async function HomePage() {
     ...allProducts.filter((p) => p.isNewArrival),
     ...allProducts,
   ];
-  const heroProduct = heroPool[0] ?? null;
   const heroShowcase: typeof allProducts = [];
   const seenHeroIds = new Set<string>();
   for (const item of heroPool) {
@@ -107,398 +107,492 @@ export default async function HomePage() {
       ? `/api/hero-image?v=${encodeURIComponent(heroConfig.updatedAt ?? "1")}`
       : heroConfig.sourceImageUrl
     : null;
-  const customHeroLightText =
-    resolveHeroTextTone(heroConfig.bgColor, heroConfig.textTone) === "light";
-  const heroIsCenter = heroConfig.imageAlign === "center";
-  const heroIsLeft = heroConfig.imageAlign === "left";
-  const heroIsCover = heroConfig.imageFit === "cover";
-  const heroBackdropStyle =
-    heroConfig.overlayOpacity > 0
-      ? {
-          backgroundColor: customHeroLightText
-            ? `rgba(22, 19, 17, ${Math.min(0.85, heroConfig.overlayOpacity / 100)})`
-            : `rgba(251, 249, 246, ${Math.min(0.88, heroConfig.overlayOpacity / 100)})`,
-        }
-      : undefined;
-  const heroImageEl = customHeroImgUrl ? (
-    <img
-      src={customHeroImgUrl}
-      alt={heroConfig.productTitle ?? heroConfig.eyebrow}
-      referrerPolicy="no-referrer"
-      className={
-        heroIsCover
-          ? "h-full w-full object-cover object-top"
-          : "max-h-full w-auto max-w-full object-contain object-bottom"
-      }
-      style={{
-        transform: `translate(${heroConfig.imageOffsetX}%, ${heroConfig.imageOffsetY}%) scale(${heroConfig.imageScale})`,
-        transformOrigin: heroIsCover ? "center center" : "center bottom",
-      }}
-    />
-  ) : null;
-  const heroArchComposition = heroImageEl ? (
-    <div
-      className={`relative w-full ${
-        heroIsCenter
-          ? "max-w-[300px] sm:max-w-[340px] aspect-[4/5]"
-          : "max-w-[360px] sm:max-w-[430px] lg:max-w-[500px] aspect-[4/5]"
-      }`}
-    >
-      {heroIsCover ? (
-        <>
-          {/* Tilted hairline outline behind arched cover photo */}
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute -bottom-1 left-[5%] right-[2%] top-6 rotate-[2.5deg] rounded-t-full border ${
-              customHeroLightText ? "border-[#d6c4a4]/45" : "border-[#8e6e3f]/45"
-            }`}
-          />
-          {/* Solid warm bronze arch backdrop */}
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute inset-x-[4%] bottom-0 top-4 rounded-t-full ${
-              customHeroLightText ? "bg-[#7a5b38]" : "bg-[#8b6940]"
-            }`}
-          />
-          <div className="absolute inset-x-[6%] bottom-0 top-6 overflow-hidden rounded-t-full bg-[#e8e1d6]">
-            {heroImageEl}
-          </div>
-        </>
-      ) : (
-        <>
-          {/* Crisp tilted rectangular hairline frame behind the arch */}
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute bottom-0 left-[15%] right-[7%] top-[26%] rotate-[3.5deg] border ${
-              customHeroLightText ? "border-[#d6c4a4]/45" : "border-[#8e6e3f]/45"
-            }`}
-          />
-          {/* Smaller, offset solid bronze arch so head & limbs overlap boldly outside */}
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute bottom-0 left-[18%] right-[12%] top-[28%] rounded-t-full ${
-              customHeroLightText ? "bg-[#7a5b38]" : "bg-[#8b6940]"
-            }`}
-          />
-          {/* Grounded transparent cutout rising above & outside the bronze arch */}
-          <div className="absolute inset-x-0 bottom-0 top-0 flex items-end justify-center overflow-visible">
-            {heroImageEl}
-          </div>
-        </>
-      )}
-    </div>
-  ) : null;
-  const heroCopyEl = (
-    <div
-      className={`w-full ${heroIsCenter ? "max-w-xl text-center" : "max-w-[620px] text-left"} ${
-        heroConfig.overlayOpacity > 0 ? "rounded-xl p-6 sm:p-8" : ""
-      }`}
-      style={heroBackdropStyle}
-    >
-      {heroConfig.eyebrow && (
-        <div
-          className={`mb-3.5 flex items-center gap-3 sm:mb-4 ${
-            heroIsCenter ? "justify-center" : ""
-          }`}
-        >
-          <span
-            className={`h-px w-8 ${customHeroLightText ? "bg-[#d6c4a4]" : "bg-[#8e6e3f]"}`}
-            aria-hidden="true"
-          />
-          <p
-            className={`text-[10px] font-medium uppercase tracking-[0.28em] ${
-              customHeroLightText ? "text-[#d6c4a4]" : "text-[#8e6e3f]"
-            }`}
-          >
-            {heroConfig.eyebrow}
-          </p>
-        </div>
-      )}
-
-      <h1
-        className={`font-serif text-[2.3rem] font-normal leading-[1.06] tracking-[-0.01em] sm:text-[3.35rem] xl:text-[4.25rem] ${
-          customHeroLightText ? "text-[#fbf9f6]" : "text-[#161311]"
-        }`}
-      >
-        {heroConfig.headlineBefore}{" "}
-        {heroConfig.headlineAccent && (
-          <em
-            className={`italic ${
-              customHeroLightText ? "text-[#e7a592]" : "text-[#a83823]"
-            }`}
-          >
-            {heroConfig.headlineAccent}
-          </em>
-        )}{" "}
-        {heroConfig.headlineAfter}
-      </h1>
-
-      {heroConfig.subheadline && (
-        <p
-          className={`mt-4 text-[14px] font-light leading-[1.75] sm:text-[15px] ${
-            customHeroLightText ? "text-[#e8e1d6]" : "text-[#4f4740]"
-          }`}
-        >
-          {heroConfig.subheadline}
-        </p>
-      )}
-
-      <div
-        className={`mt-6 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:gap-3.5 ${
-          heroIsCenter ? "sm:justify-center" : "sm:justify-start"
-        }`}
-      >
-        <Link
-          href={heroConfig.primaryCtaHref}
-          className={`group inline-flex items-center justify-center gap-3 rounded-md px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] transition-colors duration-300 ${
-            customHeroLightText
-              ? "bg-[#a83823] text-[#fbf9f6] hover:bg-[#8c2d1b]"
-              : "bg-[#161311] text-[#fbf9f6] hover:bg-[#a83823]"
-          }`}
-        >
-          <span>{heroConfig.primaryCtaLabel || "Shop Collection"}</span>
-          <ArrowRight
-            className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1"
-            strokeWidth={1.4}
-          />
-        </Link>
-        {heroConfig.secondaryCtaLabel && (
-          <Link
-            href={heroConfig.secondaryCtaHref}
-            className={`inline-flex items-center justify-center rounded-md border px-6 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] transition-colors duration-300 ${
-              customHeroLightText
-                ? "border-[#f7f4ef]/60 text-[#fbf9f6] hover:bg-[#f7f4ef] hover:text-[#161311]"
-                : "border-[#161311]/45 text-[#161311] hover:border-[#161311] hover:bg-[#161311] hover:text-[#fbf9f6]"
-            }`}
-          >
-            {heroConfig.secondaryCtaLabel}
-          </Link>
-        )}
-      </div>
-
-      <div
-        className={`mt-7 flex flex-wrap items-center gap-x-6 gap-y-2 text-[10px] font-normal uppercase tracking-[0.2em] ${
-          heroIsCenter ? "justify-center" : ""
-        } ${customHeroLightText ? "text-[#ded5c8]" : "text-[#635a52]"}`}
-      >
-        <span className="inline-flex items-center gap-2">
-          <Truck className="h-3.5 w-3.5 text-[#b89a6a]" strokeWidth={1.3} />
-          Tracked Worldwide
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <ShieldCheck className="h-3.5 w-3.5 text-[#b89a6a]" strokeWidth={1.3} />
-          14-Day Returns
-        </span>
-      </div>
-    </div>
+  const customHeroBg = customHeroImgUrl ? heroConfig.bgColor : "#181412";
+  const customHeroLightText = customHeroImgUrl
+    ? resolveHeroTextTone(heroConfig.bgColor, heroConfig.textTone) === "light"
+    : true;
+  const heroIsCover = customHeroImgUrl ? heroConfig.imageFit === "cover" : false;
+  const heroHeadline = splitMagazineHeadline(
+    customHeroImgUrl ? heroConfig.headlineBefore : "Timeless pieces, composed for",
+    customHeroImgUrl ? heroConfig.headlineAccent : "effortless",
+    customHeroImgUrl ? heroConfig.headlineAfter : "poise."
   );
+  const heroEyebrow = customHeroImgUrl ? heroConfig.eyebrow : "New Season Edit";
+  const heroSub = customHeroImgUrl
+    ? heroConfig.subheadline
+    : "Thoughtfully curated ready-to-wear, silk intimates, virgin hair, fine jewelry, and finishing accessories.";
+  const heroPrimaryHref = customHeroImgUrl ? heroConfig.primaryCtaHref : "/shop";
+  const heroPrimaryLabel = customHeroImgUrl
+    ? heroConfig.primaryCtaLabel || "Shop Collection"
+    : "Shop Collection";
+  const heroMiniPiece = heroSecondary[0] ?? heroPrimary;
+  const heroMiniHref = heroMiniPiece
+    ? `/product/${heroMiniPiece.slug}`
+    : customHeroImgUrl
+    ? heroConfig.secondaryCtaHref
+    : "/shop";
+  const heroMiniLabel =
+    customHeroImgUrl && heroConfig.secondaryCtaLabel
+      ? heroConfig.secondaryCtaLabel
+      : "View Piece";
+
+  // Pick up to 3 distinct-category thumbnails for the honest live catalog cluster
+  const clusterThumbs: Array<{ id: string; url: string; title: string }> = [];
+  const seenClusterCats = new Set<string>();
+  for (const p of allProducts) {
+    if (seenClusterCats.has(p.categorySlug)) continue;
+    seenClusterCats.add(p.categorySlug);
+    clusterThumbs.push({ id: p.id, url: p.primaryImage, title: p.title });
+    if (clusterThumbs.length >= 3) break;
+  }
+
+  const centerVisualSrc = customHeroImgUrl ?? heroPrimary?.primaryImage ?? null;
+  const centerVisualAlt = customHeroImgUrl
+    ? heroConfig.productTitle ?? heroEyebrow
+    : heroPrimary?.title ?? "TRAMÉA Editorial";
+  const centerVisualIsCutout = Boolean(customHeroImgUrl && !heroIsCover);
 
   return (
     <div>
-      {/* 1. HERO SECTION (Arched Editorial Hero — custom Hero Studio image when published, else default featured piece) */}
-      {customHeroImgUrl ? (
-        <section
-          className="relative overflow-hidden border-b border-[#e5ded3]"
-          style={{ backgroundColor: heroConfig.bgColor }}
-        >
-          {heroIsCenter ? (
-            <div className="mx-auto flex max-w-[1400px] flex-col items-center justify-center gap-7 px-4 pt-10 sm:px-6 lg:px-10 lg:pt-12">
-              {heroCopyEl}
-              <div className="flex w-full justify-center">{heroArchComposition}</div>
-            </div>
-          ) : (
-            <div className="mx-auto grid max-w-[1400px] grid-cols-1 items-center gap-6 px-4 pb-0 pt-8 sm:px-6 sm:pt-10 lg:grid-cols-12 lg:gap-10 lg:px-10 lg:pt-8">
-              <div
-                className={`flex justify-center pb-4 lg:pb-14 ${
-                  heroIsLeft
-                    ? "order-2 lg:order-2 lg:col-span-7 lg:justify-end"
-                    : "order-2 lg:order-1 lg:col-span-7 lg:justify-start"
-                }`}
-              >
-                {heroCopyEl}
-              </div>
-              <div
-                className={`flex justify-center self-end ${
-                  heroIsLeft
-                    ? "order-1 lg:order-1 lg:col-span-5 lg:justify-start"
-                    : "order-1 lg:order-2 lg:col-span-5 lg:justify-end"
-                }`}
-              >
-                {heroArchComposition}
-              </div>
-            </div>
-          )}
-        </section>
-      ) : (
-      <section className="overflow-hidden border-b border-[#e5ded3] bg-[#f3efe8]">
-        <div className="mx-auto grid max-w-[1400px] grid-cols-1 items-center gap-8 px-4 py-10 sm:px-6 sm:py-12 lg:grid-cols-12 lg:gap-10 lg:px-10 lg:py-14">
-          {/* Left Column: Serene Editorial Story */}
-          <div className="order-2 flex justify-center lg:order-1 lg:col-span-7 lg:justify-start">
-            <div className="w-full max-w-[620px] text-left">
-              <div className="mb-4 flex items-center gap-3 sm:mb-5">
-                <span className="h-px w-8 bg-[#8e6e3f]" aria-hidden="true" />
-                <p className="text-[10px] font-normal uppercase tracking-[0.28em] text-[#8e6e3f]">
-                  New Season Edit
-                </p>
-              </div>
-
-              <h1 className="font-serif text-[2.35rem] font-normal leading-[1.06] tracking-[-0.01em] text-[#161311] sm:text-[3.4rem] xl:text-[4.25rem]">
-                Timeless pieces,
-                <br />
-                composed for <em className="italic text-[#a83823]">effortless</em> poise.
-              </h1>
-
-              <p className="mt-4 max-w-lg text-[14px] font-light leading-[1.75] text-[#635a52] sm:text-[15px] sm:leading-[1.85]">
-                Thoughtfully curated women&apos;s ready-to-wear, delicate silk intimates, unprocessed virgin human hair, fine jewelry, and finishing accessories for the discerning woman.
-              </p>
-
-              <div className="mt-7 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:gap-3.5">
-                <Link
-                  href="/shop"
-                  className="group inline-flex items-center justify-center gap-3 rounded-md bg-[#161311] px-7 py-3.5 text-[11px] font-normal uppercase tracking-[0.22em] text-[#fbf9f6] transition-colors duration-300 hover:bg-[#a83823]"
+      {/* 1. HERO SECTION — Magazine-Cover Centerpiece Structure (solid brand palette, zero gradients) */}
+      <section
+        className="relative overflow-x-clip border-b border-[#2e2925]"
+        style={{ backgroundColor: customHeroBg }}
+      >
+        <div className="relative mx-auto max-w-[1400px] px-4 pt-8 sm:px-6 sm:pt-10 lg:min-h-[600px] lg:px-10 lg:pt-10 xl:min-h-[640px]">
+          {/* ================= DESKTOP LAYERED MAGAZINE COMPOSITION ================= */}
+          <div className="hidden lg:grid lg:min-h-[560px] lg:grid-cols-12 lg:items-end xl:min-h-[600px]">
+            {/* Left Anchor Column: Giant Back Display Word + Honest Catalog Cluster + Floating Product Card */}
+            <div className="relative z-20 flex h-full flex-col justify-between pb-8 lg:col-span-4">
+              {/* Top-left eyebrow & giant display word extending behind the centered model */}
+              <div className="relative z-0 pt-2">
+                {heroEyebrow && (
+                  <p
+                    className={`mb-2 text-[10px] font-medium uppercase tracking-[0.28em] ${
+                      customHeroLightText ? "text-[#d6c4a4]" : "text-[#8e6e3f]"
+                    }`}
+                  >
+                    {heroEyebrow}
+                  </p>
+                )}
+                <h1
+                  className={`whitespace-nowrap font-serif text-[6.5rem] font-normal leading-[0.84] tracking-[-0.025em] xl:text-[8.25rem] ${
+                    customHeroLightText ? "text-[#ede2ce]" : "text-[#161311]"
+                  }`}
                 >
-                  <span>Explore Collection</span>
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1" strokeWidth={1.4} />
-                </Link>
-                {heroProduct ? (
-                  <Link
-                    href={`/product/${heroProduct.slug}`}
-                    className="inline-flex items-center justify-center rounded-md border border-[#d6cec2] bg-[#fbf9f6] px-6 py-3.5 text-[11px] font-normal uppercase tracking-[0.22em] text-[#161311] transition-colors duration-300 hover:border-[#161311] hover:bg-white"
+                  {heroHeadline.leftWord}
+                  <span className="sr-only">
+                    {" "}
+                    {heroHeadline.leftSub} {heroHeadline.rightAccent} {heroHeadline.rightAfter}
+                  </span>
+                </h1>
+                {heroHeadline.leftSub && (
+                  <p
+                    aria-hidden="true"
+                    className={`mt-3 text-[11px] font-light uppercase tracking-[0.22em] ${
+                      customHeroLightText ? "text-[#c7b9a4]" : "text-[#635a52]"
+                    }`}
                   >
-                    View Featured
-                  </Link>
-                ) : (
-                  <Link
-                    href="/category/hair-extensions"
-                    className="inline-flex items-center justify-center rounded-md border border-[#d6cec2] bg-[#fbf9f6] px-6 py-3.5 text-[11px] font-normal uppercase tracking-[0.22em] text-[#161311] transition-colors duration-300 hover:border-[#161311] hover:bg-white"
-                  >
-                    Hair Salon
-                  </Link>
+                    {heroHeadline.leftSub}
+                  </p>
                 )}
               </div>
 
-              <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-2.5 border-t border-[#e5ded3] pt-5 text-[10px] font-normal uppercase tracking-[0.2em] text-[#6e645b]">
-                <span className="inline-flex items-center gap-2">
-                  <Truck className="h-3.5 w-3.5 text-[#8e6e3f]" strokeWidth={1.3} />
-                  Tracked Worldwide
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#8e6e3f]" strokeWidth={1.3} />
-                  14-Day Returns
-                </span>
-              </div>
-            </div>
-          </div>
+              {/* Middle-left honest live catalog count cluster */}
+              {allProducts.length > 0 && (
+                <div className="my-5 flex items-center gap-3">
+                  <div className="flex -space-x-2.5">
+                    {clusterThumbs.map((t) => (
+                      <div
+                        key={t.id}
+                        className={`h-9 w-9 overflow-hidden rounded-full border-2 bg-white ${
+                          customHeroLightText ? "border-[#181412]" : "border-[#f3efe8]"
+                        }`}
+                      >
+                        <img
+                          src={t.url}
+                          alt={t.title}
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover object-top"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="leading-tight">
+                    <p
+                      className={`text-sm font-medium tabular-nums ${
+                        customHeroLightText ? "text-[#e8d9bf]" : "text-[#161311]"
+                      }`}
+                    >
+                      {hasRealReviews
+                        ? `${reviews.length} Verified`
+                        : `${allProducts.length}+ Pieces`}
+                    </p>
+                    <p
+                      className={`text-[11px] font-light ${
+                        customHeroLightText ? "text-[#c7b9a4]" : "text-[#635a52]"
+                      }`}
+                    >
+                      {hasRealReviews ? "Client reviews" : "Curated & ready to ship"}
+                    </p>
+                  </div>
+                </div>
+              )}
 
-          {/* Right Column: Arched Editorial Portrait Frame */}
-          <div className="order-1 flex flex-col items-center lg:order-2 lg:col-span-5 lg:items-end">
-            <div className="relative w-full max-w-[350px] sm:max-w-[420px] lg:max-w-[480px]">
-              <div className="relative aspect-[4/5] w-full">
-                {/* Offset hairline outline */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -bottom-2.5 -right-2.5 left-2.5 top-5 rotate-[2deg] rounded-b-xl rounded-t-full border border-[#8e6e3f]/45"
-                />
-                {/* Warm bronze arch backdrop */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 bottom-0 top-4 rounded-b-lg rounded-t-full bg-[#8b6940]"
-                />
-                {heroPrimary ? (
-                  <Link
-                    href={`/product/${heroPrimary.slug}`}
-                    className="group absolute inset-x-2 bottom-0 top-6 flex flex-col justify-end overflow-hidden rounded-b-md rounded-t-full bg-[#fbf9f6]"
-                  >
+              {/* Bottom-left floating real featured product card overlapping into catalog below */}
+              {heroPrimary && (
+                <Link
+                  href={`/product/${heroPrimary.slug}`}
+                  className={`group relative z-30 block w-full max-w-[270px] rounded-2xl border p-3.5 transition-transform duration-300 hover:-translate-y-1 lg:translate-y-12 ${
+                    customHeroLightText
+                      ? "border-[#3a312b] bg-[#241f1c] text-[#fbf9f6]"
+                      : "border-[#dfd7cb] bg-[#fbf9f6] text-[#161311]"
+                  }`}
+                >
+                  <div className="mb-2.5 flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="line-clamp-2 font-serif text-[17px] font-normal leading-tight group-hover:text-[#d99d88]">
+                        {heroPrimary.title}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      {heroPrimary.colors.length > 0 && (
+                        <div className="mb-1 flex justify-end gap-1">
+                          {heroPrimary.colors.slice(0, 3).map((c) => {
+                            const hex = resolveColorHex(c.name, c.hex);
+                            return (
+                              <span
+                                key={c.name}
+                                className={`h-2.5 w-2.5 rounded-full border ${
+                                  isLightSwatch(hex) ? "border-[#635a52]" : "border-white/40"
+                                }`}
+                                style={{ backgroundColor: hex }}
+                              />
+                            );
+                          })}
+                        </div>
+                      )}
+                      <Price
+                        amount={heroPrimary.basePrice}
+                        from={heroPrimary.currency}
+                        className={`text-xs font-normal tabular-nums ${
+                          customHeroLightText ? "text-[#e8d9bf]" : "text-[#161311]"
+                        }`}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="relative flex h-36 w-full items-center justify-center overflow-hidden rounded-xl bg-white p-2">
                     <img
                       src={heroPrimary.primaryImage}
                       alt={heroPrimary.title}
                       referrerPolicy="no-referrer"
-                      className="h-full w-full object-contain p-4 transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                      className="h-full w-full object-contain transition-transform duration-500 group-hover:scale-[1.04]"
                     />
-                  </Link>
-                ) : (
-                  <div className="absolute inset-x-2 bottom-0 top-6 flex flex-col items-center justify-center rounded-b-md rounded-t-full bg-[#181412] px-6 text-center text-[#fbf9f6]">
-                    <p className="text-[10px] font-normal uppercase tracking-[0.28em] text-[#b89a6a]">
-                      TRAMÉA
-                    </p>
-                    <p className="mt-2 font-serif text-3xl font-normal">New Season</p>
+                    <span className="absolute bottom-2 left-2 rounded-full bg-[#fbf9f6] px-2.5 py-0.5 text-[9px] font-medium uppercase tracking-[0.16em] text-[#161311] ring-1 ring-[#e5ded3]">
+                      {heroPrimary.isNewArrival ? "New" : "Featured"}
+                    </span>
                   </div>
-                )}
-              </div>
-
-              {heroPrimary && (
-                <div className="mt-5 flex items-center justify-between gap-4 rounded-lg border border-[#e5ded3] bg-[#fbf9f6] px-4 py-3">
-                  <div className="min-w-0">
-                    <p className="text-[9px] font-medium uppercase tracking-[0.2em] text-[#8e6e3f]">
-                      Featured · {heroPrimary.categoryName}
-                    </p>
-                    <Link
-                      href={`/product/${heroPrimary.slug}`}
-                      className="block truncate font-serif text-base font-normal text-[#161311] hover:text-[#a83823]"
-                    >
-                      {heroPrimary.title}
-                    </Link>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <Price
-                      amount={heroPrimary.basePrice}
-                      from={heroPrimary.currency}
-                      className="text-xs font-normal tabular-nums text-[#161311]"
-                    />
-                  </div>
-                </div>
+                </Link>
               )}
+            </div>
 
-              {heroSecondary.length > 0 && (
-                <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-                  {heroSecondary.map((item) => (
-                    <Link
-                      key={item.id}
-                      href={`/product/${item.slug}`}
-                      className="group flex items-center gap-2.5 rounded-lg border border-[#e5ded3] bg-[#fbf9f6] p-2 transition hover:border-[#8e6e3f]"
-                    >
-                      <div className="flex h-11 w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-white p-0.5">
-                        <img
-                          src={item.primaryImage}
-                          alt={item.title}
-                          referrerPolicy="no-referrer"
-                          className="h-full w-full object-contain"
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-serif text-xs font-normal text-[#161311] group-hover:text-[#a83823]">
-                          {item.title}
-                        </p>
-                        <Price
-                          amount={item.basePrice}
-                          from={item.currency}
-                          className="text-[10px] font-light tabular-nums text-[#635a52]"
-                        />
-                      </div>
-                    </Link>
-                  ))}
+            {/* Center Column: Dominant Grounded Model / Portrait overlapping in front of left display word */}
+            <div className="relative z-10 flex items-end justify-center self-end lg:col-span-4">
+              {centerVisualSrc ? (
+                centerVisualIsCutout ? (
+                  <img
+                    src={centerVisualSrc}
+                    alt={centerVisualAlt}
+                    referrerPolicy="no-referrer"
+                    className="block h-[560px] w-auto max-w-[140%] object-contain object-bottom xl:h-[630px]"
+                    style={{
+                      transform: `translate(${heroConfig.imageOffsetX}%, ${heroConfig.imageOffsetY}%) scale(${heroConfig.imageScale})`,
+                      transformOrigin: "center bottom",
+                    }}
+                  />
+                ) : (
+                  <div className="h-[510px] w-full max-w-[380px] overflow-hidden rounded-t-full border border-[#3b332c] bg-[#fbf9f6] xl:h-[560px]">
+                    <img
+                      src={centerVisualSrc}
+                      alt={centerVisualAlt}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover object-top"
+                      style={
+                        customHeroImgUrl
+                          ? {
+                              transform: `translate(${heroConfig.imageOffsetX}%, ${heroConfig.imageOffsetY}%) scale(${heroConfig.imageScale})`,
+                              transformOrigin: "center center",
+                            }
+                          : undefined
+                      }
+                    />
+                  </div>
+                )
+              ) : (
+                <div className="flex h-[500px] w-full max-w-[360px] items-center justify-center rounded-t-full border border-[#3b332c] bg-[#241f1c] text-center">
+                  <p className="font-serif text-3xl text-[#e8d9bf]">TRAMÉA</p>
                 </div>
               )}
             </div>
+
+            {/* Right Anchor Column: Mini Piece Tile + Layered Italic Display Word + Circular Arrow CTA */}
+            <div className="relative z-20 flex h-full flex-col items-end justify-between pb-10 pt-2 text-right lg:col-span-4">
+              {/* Top-right real mini piece preview link */}
+              {heroMiniPiece && (
+                <Link
+                  href={heroMiniHref}
+                  className={`group inline-flex items-center gap-3 rounded-2xl border p-2 pr-4 transition ${
+                    customHeroLightText
+                      ? "border-[#3a312b] bg-[#241f1c] text-[#fbf9f6] hover:border-[#8e6e3f]"
+                      : "border-[#dfd7cb] bg-[#fbf9f6] text-[#161311] hover:border-[#161311]"
+                  }`}
+                >
+                  <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-1">
+                    <img
+                      src={heroMiniPiece.primaryImage}
+                      alt={heroMiniPiece.title}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-contain transition-transform duration-500 group-hover:scale-105"
+                    />
+                  </div>
+                  <div className="max-w-[115px] text-left">
+                    <p
+                      className={`inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-[0.16em] ${
+                        customHeroLightText ? "text-[#d6c4a4]" : "text-[#8e6e3f]"
+                      }`}
+                    >
+                      {heroMiniLabel}
+                      <ArrowUpRight className="h-3 w-3" strokeWidth={1.6} />
+                    </p>
+                    <p className="mt-1 line-clamp-2 font-serif text-sm font-normal leading-snug">
+                      {heroMiniPiece.title}
+                    </p>
+                  </div>
+                </Link>
+              )}
+
+              {/* Middle-right layered italic display headline crossing near the model */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none my-auto py-4 lg:-ml-16 xl:-ml-24"
+              >
+                <p
+                  className={`font-serif text-[4.1rem] font-normal italic leading-[0.94] tracking-[-0.02em] xl:text-[5.25rem] ${
+                    customHeroLightText ? "text-[#e7a592]" : "text-[#a83823]"
+                  }`}
+                >
+                  {heroHeadline.rightAccent}
+                  {heroHeadline.rightAfter && (
+                    <>
+                      {" "}
+                      <span
+                        className={`not-italic ${
+                          customHeroLightText ? "text-[#ede2ce]" : "text-[#161311]"
+                        }`}
+                      >
+                        {heroHeadline.rightAfter}
+                      </span>
+                    </>
+                  )}
+                </p>
+              </div>
+
+              {/* Bottom-right iconic circular CTA button + concise supporting copy */}
+              <div className="flex max-w-[330px] items-center gap-4 text-left">
+                <Link
+                  href={heroPrimaryHref}
+                  aria-label={heroPrimaryLabel}
+                  className="group inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#a83823] text-[#fbf9f6] transition duration-300 hover:bg-[#8c2d1b]"
+                >
+                  <ArrowRight
+                    className="h-5 w-5 transition-transform duration-300 group-hover:translate-x-0.5"
+                    strokeWidth={1.6}
+                  />
+                </Link>
+                <div>
+                  <p
+                    className={`text-[12px] font-light leading-[1.6] ${
+                      customHeroLightText ? "text-[#e4ddd2]" : "text-[#4f4740]"
+                    }`}
+                  >
+                    {heroSub}
+                  </p>
+                  <Link
+                    href={heroPrimaryHref}
+                    className={`mt-1.5 inline-block text-[10px] font-medium uppercase tracking-[0.2em] underline underline-offset-4 transition ${
+                      customHeroLightText
+                        ? "text-[#d6c4a4] hover:text-[#fbf9f6]"
+                        : "text-[#8e6e3f] hover:text-[#161311]"
+                    }`}
+                  >
+                    {heroPrimaryLabel}
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* ================= MOBILE & TABLET CLEAN EDITORIAL STACK ================= */}
+          <div className="flex flex-col items-center pb-8 text-center lg:hidden">
+            {heroEyebrow && (
+              <p
+                className={`mb-2 text-[10px] font-medium uppercase tracking-[0.26em] ${
+                  customHeroLightText ? "text-[#d6c4a4]" : "text-[#8e6e3f]"
+                }`}
+              >
+                {heroEyebrow}
+              </p>
+            )}
+
+            <p
+              aria-hidden="true"
+              className={`font-serif text-[3.35rem] font-normal leading-[0.86] tracking-[-0.025em] sm:text-[4.75rem] ${
+                customHeroLightText ? "text-[#ede2ce]" : "text-[#161311]"
+              }`}
+            >
+              {heroHeadline.leftWord}
+            </p>
+            {heroHeadline.leftSub && (
+              <p
+                aria-hidden="true"
+                className={`mt-2 text-[10px] font-light uppercase tracking-[0.22em] ${
+                  customHeroLightText ? "text-[#c7b9a4]" : "text-[#635a52]"
+                }`}
+              >
+                {heroHeadline.leftSub}
+              </p>
+            )}
+
+            {centerVisualSrc && (
+              <div className="relative z-10 -mt-3 flex w-full justify-center">
+                {centerVisualIsCutout ? (
+                  <img
+                    src={centerVisualSrc}
+                    alt={centerVisualAlt}
+                    referrerPolicy="no-referrer"
+                    className="block h-[330px] w-auto max-w-full object-contain object-bottom sm:h-[420px]"
+                    style={{
+                      transform: `translate(${heroConfig.imageOffsetX}%, ${heroConfig.imageOffsetY}%) scale(${heroConfig.imageScale})`,
+                      transformOrigin: "center bottom",
+                    }}
+                  />
+                ) : (
+                  <div className="mt-4 aspect-[3/4] w-full max-w-[280px] overflow-hidden rounded-t-full border border-[#3b332c] bg-[#fbf9f6] sm:max-w-[330px]">
+                    <img
+                      src={centerVisualSrc}
+                      alt={centerVisualAlt}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover object-top"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
+            <p
+              aria-hidden="true"
+              className={`relative z-20 -mt-4 font-serif text-[2.45rem] font-normal italic leading-[0.95] sm:text-[3.25rem] ${
+                customHeroLightText ? "text-[#e7a592]" : "text-[#a83823]"
+              }`}
+            >
+              {heroHeadline.rightAccent}
+              {heroHeadline.rightAfter && (
+                <>
+                  {" "}
+                  <span
+                    className={`not-italic ${
+                      customHeroLightText ? "text-[#ede2ce]" : "text-[#161311]"
+                    }`}
+                  >
+                    {heroHeadline.rightAfter}
+                  </span>
+                </>
+              )}
+            </p>
+
+            <p
+              className={`mt-3 max-w-md text-[13px] font-light leading-[1.65] ${
+                customHeroLightText ? "text-[#e4ddd2]" : "text-[#4f4740]"
+              }`}
+            >
+              {heroSub}
+            </p>
+
+            <div className="mt-5 flex items-center justify-center gap-3">
+              <Link
+                href={heroPrimaryHref}
+                className="group inline-flex items-center gap-2.5 rounded-full bg-[#a83823] px-6 py-3 text-[11px] font-medium uppercase tracking-[0.18em] text-[#fbf9f6] hover:bg-[#8c2d1b]"
+              >
+                {heroPrimaryLabel}
+                <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.6} />
+              </Link>
+              {heroMiniPiece && (
+                <Link
+                  href={heroMiniHref}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-5 py-3 text-[11px] font-medium uppercase tracking-[0.16em] ${
+                    customHeroLightText
+                      ? "border-[#f7f4ef]/40 text-[#fbf9f6]"
+                      : "border-[#161311]/40 text-[#161311]"
+                  }`}
+                >
+                  {heroMiniLabel}
+                </Link>
+              )}
+            </div>
+
+            {heroPrimary && (
+              <Link
+                href={`/product/${heroPrimary.slug}`}
+                className={`mt-6 flex w-full max-w-sm items-center gap-3 rounded-2xl border p-3 text-left ${
+                  customHeroLightText
+                    ? "border-[#3a312b] bg-[#241f1c] text-[#fbf9f6]"
+                    : "border-[#dfd7cb] bg-[#fbf9f6] text-[#161311]"
+                }`}
+              >
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-1">
+                  <img
+                    src={heroPrimary.primaryImage}
+                    alt={heroPrimary.title}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[9px] uppercase tracking-[0.18em] text-[#d6c4a4]">
+                    {heroPrimary.isNewArrival ? "New Arrival" : "Featured"}
+                  </p>
+                  <p className="truncate font-serif text-base font-normal">
+                    {heroPrimary.title}
+                  </p>
+                  <Price
+                    amount={heroPrimary.basePrice}
+                    from={heroPrimary.currency}
+                    className="text-xs font-light tabular-nums opacity-85"
+                  />
+                </div>
+              </Link>
+            )}
           </div>
         </div>
       </section>
-      )}
 
-      {/* Whisper-thin Editorial Ticker */}
-      <EditorialMarquee
-        tone="ivory"
-        durationSeconds={60}
-        items={[
-          "New Season Arrivals",
-          "Ready-to-Wear",
-          "Silk & Lace Intimates",
-          "Virgin Human Hair",
-          "Sculptural Jewelry",
-          "Accessories",
-          "Worldwide Tracked Dispatch",
-        ]}
-      />
+      {/* Whisper-thin Editorial Ticker (extra top clearance on desktop for overlapping featured card) */}
+      <div className="bg-[#f7f4ef] lg:pt-14">
+        <EditorialMarquee
+          tone="ivory"
+          durationSeconds={60}
+          items={[
+            "New Season Arrivals",
+            "Ready-to-Wear",
+            "Silk & Lace Intimates",
+            "Virgin Human Hair",
+            "Sculptural Jewelry",
+            "Accessories",
+            "Worldwide Tracked Dispatch",
+          ]}
+        />
+      </div>
 
       {/* 2. ALL PRODUCTS — UNIFIED CATALOG WITH STICKY SIDE FILTER & CATEGORY COUNTS */}
       <HomeCatalogExplorer products={allProducts} categories={categoryOptions} />

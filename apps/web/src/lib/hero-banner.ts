@@ -209,3 +209,33 @@ export function normalizeHeroBannerConfig(
     updatedAt,
   };
 }
+
+export interface MagazineHeadlineParts {
+  leftWord: string;
+  leftSub: string;
+  rightAccent: string;
+  rightAfter: string;
+}
+
+/**
+ * Splits editorial hero headline copy for magazine-cover layered placement:
+ * - leftWord: giant serif anchor behind the left edge of the centered model
+ * - leftSub: optional subtle connector line beneath leftWord
+ * - rightAccent + rightAfter: italic serif phrase crossing in front on the right
+ */
+export function splitMagazineHeadline(
+  before: string,
+  accent: string,
+  after: string
+): MagazineHeadlineParts {
+  const cleanBefore = before.trim();
+  const words = cleanBefore ? cleanBefore.split(/\s+/) : [];
+  const leftWord = words[0] ?? "Discover";
+  const leftSub = words.length > 1 ? words.slice(1).join(" ") : "";
+  return {
+    leftWord,
+    leftSub,
+    rightAccent: accent.trim(),
+    rightAfter: after.trim(),
+  };
+}

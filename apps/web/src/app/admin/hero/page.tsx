@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowRight,
+  ArrowUpRight,
   Check,
   Eraser,
   ExternalLink,
@@ -23,6 +25,7 @@ import {
   DEFAULT_HERO_BANNER_CONFIG,
   HERO_BG_PRESETS,
   resolveHeroTextTone,
+  splitMagazineHeadline,
   type HeroBannerConfig,
   type HeroImageAlign,
   type HeroImageFit,
@@ -593,170 +596,15 @@ export default function AdminHeroPage() {
     config.sourceImageUrl;
   const resolvedTone = resolveHeroTextTone(config.bgColor, config.textTone);
   const isLightText = resolvedTone === "light";
-  const scrimAlpha = Math.min(0.85, Math.max(0, config.overlayOpacity) / 100);
   const isPreviewMobile = previewDevice === "mobile";
-  const isHeroCenter = config.imageAlign === "center";
-  const isHeroLeft = config.imageAlign === "left";
   const isHeroCover = config.imageFit === "cover";
-  const previewBackdropStyle =
-    scrimAlpha > 0
-      ? {
-          backgroundColor: isLightText
-            ? `rgba(22, 19, 17, ${scrimAlpha})`
-            : `rgba(251, 249, 246, ${scrimAlpha})`,
-        }
-      : undefined;
-  const previewImageEl = effectivePreviewImage ? (
-    <img
-      src={effectivePreviewImage}
-      alt={config.productTitle ?? "Hero preview"}
-      referrerPolicy="no-referrer"
-      className={
-        isHeroCover
-          ? "h-full w-full object-cover object-top"
-          : "max-h-full w-auto max-w-full object-contain object-bottom"
-      }
-      style={{
-        transform: `translate(${config.imageOffsetX}%, ${config.imageOffsetY}%) scale(${config.imageScale})`,
-        transformOrigin: isHeroCover ? "center center" : "center bottom",
-      }}
-    />
-  ) : null;
-  const previewArchComposition = (
-    <div
-      className={`relative w-full aspect-[4/5] ${
-        isPreviewMobile
-          ? "max-w-[260px]"
-          : isHeroCenter
-          ? "max-w-[290px]"
-          : "max-w-[380px]"
-      }`}
-    >
-      {previewImageEl && isHeroCover ? (
-        <>
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute -bottom-1 left-[5%] right-[2%] top-5 rotate-[2.5deg] rounded-t-full border ${
-              isLightText ? "border-[#d6c4a4]/45" : "border-[#8e6e3f]/45"
-            }`}
-          />
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute inset-x-[4%] bottom-0 top-3 rounded-t-full ${
-              isLightText ? "bg-[#7a5b38]" : "bg-[#8b6940]"
-            }`}
-          />
-          <div className="absolute inset-x-[6%] bottom-0 top-5 overflow-hidden rounded-t-full bg-[#e8e1d6]">
-            {previewImageEl}
-          </div>
-        </>
-      ) : previewImageEl ? (
-        <>
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute bottom-0 left-[15%] right-[7%] top-[26%] rotate-[3.5deg] border ${
-              isLightText ? "border-[#d6c4a4]/45" : "border-[#8e6e3f]/45"
-            }`}
-          />
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute bottom-0 left-[18%] right-[12%] top-[28%] rounded-t-full ${
-              isLightText ? "bg-[#7a5b38]" : "bg-[#8b6940]"
-            }`}
-          />
-          <div className="absolute inset-0 flex items-end justify-center overflow-visible">
-            {previewImageEl}
-          </div>
-        </>
-      ) : (
-        <>
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute bottom-0 left-[15%] right-[7%] top-[26%] rotate-[3.5deg] border ${
-              isLightText ? "border-[#d6c4a4]/45" : "border-[#8e6e3f]/45"
-            }`}
-          />
-          <div className="absolute bottom-0 left-[18%] right-[12%] top-[28%] flex items-center justify-center rounded-t-full bg-[#ede8df] px-4 text-center text-[10px] uppercase tracking-[0.14em] text-[#635a52]">
-            No Image Selected
-          </div>
-        </>
-      )}
-    </div>
+  const previewHeadline = splitMagazineHeadline(
+    config.headlineBefore,
+    config.headlineAccent,
+    config.headlineAfter
   );
-  const previewCopyEl = (
-    <div
-      className={`w-full ${
-        isPreviewMobile
-          ? isHeroCenter
-            ? "text-center"
-            : "text-left"
-          : isHeroCenter
-          ? "max-w-lg text-center"
-          : "max-w-[420px] text-left"
-      } ${scrimAlpha > 0 ? "rounded-xl p-5" : ""}`}
-      style={previewBackdropStyle}
-    >
-      {config.eyebrow && (
-        <p
-          className={`mb-3 text-[10px] font-medium uppercase tracking-[0.26em] ${
-            isLightText ? "text-[#d6c4a4]" : "text-[#8e6e3f]"
-          }`}
-        >
-          {config.eyebrow}
-        </p>
-      )}
-      <h3
-        className={`font-serif font-normal leading-[1.07] ${
-          isPreviewMobile ? "text-3xl" : "text-4xl xl:text-[2.95rem]"
-        } ${isLightText ? "text-[#fbf9f6]" : "text-[#161311]"}`}
-      >
-        {config.headlineBefore}{" "}
-        {config.headlineAccent && (
-          <em className={`italic ${isLightText ? "text-[#e7a592]" : "text-[#a83823]"}`}>
-            {config.headlineAccent}
-          </em>
-        )}{" "}
-        {config.headlineAfter}
-      </h3>
-      {config.subheadline && (
-        <p
-          className={`mt-3.5 text-xs font-light leading-relaxed sm:text-sm ${
-            isLightText ? "text-[#e8e1d6]" : "text-[#4f4740]"
-          }`}
-        >
-          {config.subheadline}
-        </p>
-      )}
-      <div
-        className={`mt-5 flex flex-wrap gap-2.5 ${
-          isPreviewMobile
-            ? "flex-col items-stretch"
-            : isHeroCenter
-            ? "justify-center"
-            : "justify-start"
-        }`}
-      >
-        <span
-          className={`inline-block rounded-md px-6 py-3 text-center text-[10px] font-medium uppercase tracking-[0.2em] ${
-            isLightText ? "bg-[#a83823] text-[#fbf9f6]" : "bg-[#161311] text-[#fbf9f6]"
-          }`}
-        >
-          {config.primaryCtaLabel || "Shop Collection"}
-        </span>
-        {config.secondaryCtaLabel && (
-          <span
-            className={`inline-block rounded-md border px-6 py-3 text-center text-[10px] font-medium uppercase tracking-[0.2em] ${
-              isLightText
-                ? "border-[#f7f4ef]/60 text-[#fbf9f6]"
-                : "border-[#161311]/45 text-[#161311]"
-            }`}
-          >
-            {config.secondaryCtaLabel}
-          </span>
-        )}
-      </div>
-    </div>
-  );
+  const previewSampleProduct = selectedProduct ?? products[0] ?? null;
+  const previewSampleThumb = previewSampleProduct?.images[0]?.url ?? null;
 
   return (
     <div className="space-y-6">
@@ -847,45 +695,143 @@ export default function AdminHeroPage() {
 
         <div className="flex justify-center bg-[#ede8df] p-3 sm:p-5">
           <div
-            className={`relative w-full overflow-hidden border border-[#d6cec2] transition-all ${
+            className={`relative w-full overflow-x-clip border border-[#d6cec2] transition-all ${
               isPreviewMobile ? "max-w-[390px]" : ""
             }`}
             style={{ backgroundColor: config.bgColor }}
           >
-            {isHeroCenter ? (
-              <div className="mx-auto flex max-w-2xl flex-col items-center justify-center gap-6 px-5 pt-8">
-                {previewCopyEl}
-                {previewArchComposition}
+            {isPreviewMobile ? (
+              <div className="flex flex-col items-center px-5 pb-7 pt-6 text-center">
+                {config.eyebrow && (
+                  <p className={`mb-2 text-[9px] font-medium uppercase tracking-[0.24em] ${isLightText ? "text-[#d6c4a4]" : "text-[#8e6e3f]"}`}>
+                    {config.eyebrow}
+                  </p>
+                )}
+                <p className={`font-serif text-5xl font-normal leading-[0.86] ${isLightText ? "text-[#ede2ce]" : "text-[#161311]"}`}>
+                  {previewHeadline.leftWord}
+                </p>
+                {effectivePreviewImage && (
+                  <div className="relative z-10 -mt-2 flex justify-center">
+                    {isHeroCover ? (
+                      <div className="mt-3 aspect-[3/4] w-[220px] overflow-hidden rounded-t-full border border-[#3b332c] bg-[#fbf9f6]">
+                        <img src={effectivePreviewImage} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover object-top" />
+                      </div>
+                    ) : (
+                      <img
+                        src={effectivePreviewImage}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="block h-[260px] w-auto object-contain object-bottom"
+                        style={{
+                          transform: `translate(${config.imageOffsetX}%, ${config.imageOffsetY}%) scale(${config.imageScale})`,
+                          transformOrigin: "center bottom",
+                        }}
+                      />
+                    )}
+                  </div>
+                )}
+                <p className={`relative z-20 -mt-3 font-serif text-3xl italic leading-[0.95] ${isLightText ? "text-[#e7a592]" : "text-[#a83823]"}`}>
+                  {previewHeadline.rightAccent}{" "}
+                  <span className={`not-italic ${isLightText ? "text-[#ede2ce]" : "text-[#161311]"}`}>
+                    {previewHeadline.rightAfter}
+                  </span>
+                </p>
+                <span className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#a83823] px-5 py-2.5 text-[10px] font-medium uppercase tracking-[0.18em] text-[#fbf9f6]">
+                  {config.primaryCtaLabel || "Shop Collection"} <ArrowRight className="h-3 w-3" />
+                </span>
               </div>
             ) : (
-              <div
-                className={`mx-auto grid items-center gap-6 ${
-                  isPreviewMobile
-                    ? "grid-cols-1 px-4 pb-0 pt-7"
-                    : "max-w-[1400px] grid-cols-12 px-8 pb-0 pt-6"
-                }`}
-              >
-                <div
-                  className={`flex ${
-                    isPreviewMobile
-                      ? "order-2 justify-center pb-8"
-                      : isHeroLeft
-                      ? "order-2 col-span-7 justify-end pb-10"
-                      : "order-1 col-span-7 justify-start pb-10"
-                  }`}
-                >
-                  {previewCopyEl}
+              <div className="grid min-h-[440px] grid-cols-12 items-end px-8 pt-6">
+                {/* Left */}
+                <div className="relative z-20 col-span-4 flex h-full flex-col justify-between pb-6">
+                  <div className="pt-1">
+                    {config.eyebrow && (
+                      <p className={`mb-1.5 text-[9px] font-medium uppercase tracking-[0.26em] ${isLightText ? "text-[#d6c4a4]" : "text-[#8e6e3f]"}`}>
+                        {config.eyebrow}
+                      </p>
+                    )}
+                    <p className={`whitespace-nowrap font-serif text-6xl font-normal leading-[0.84] ${isLightText ? "text-[#ede2ce]" : "text-[#161311]"}`}>
+                      {previewHeadline.leftWord}
+                    </p>
+                    {previewHeadline.leftSub && (
+                      <p className={`mt-2 text-[9px] font-light uppercase tracking-[0.2em] ${isLightText ? "text-[#c7b9a4]" : "text-[#635a52]"}`}>
+                        {previewHeadline.leftSub}
+                      </p>
+                    )}
+                  </div>
+                  {previewSampleProduct && (
+                    <div className={`w-full max-w-[205px] rounded-xl border p-2.5 ${isLightText ? "border-[#3a312b] bg-[#241f1c] text-[#fbf9f6]" : "border-[#dfd7cb] bg-[#fbf9f6] text-[#161311]"}`}>
+                      <p className="truncate font-serif text-sm">{previewSampleProduct.title}</p>
+                      <div className="mt-2 flex h-24 items-center justify-center rounded-lg bg-white p-1">
+                        {previewSampleThumb && (
+                          <img src={previewSampleThumb} alt="" referrerPolicy="no-referrer" className="h-full w-full object-contain" />
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <div
-                  className={`flex self-end ${
-                    isPreviewMobile
-                      ? "order-1 justify-center"
-                      : isHeroLeft
-                      ? "order-1 col-span-5 justify-start"
-                      : "order-2 col-span-5 justify-end"
-                  }`}
-                >
-                  {previewArchComposition}
+
+                {/* Center */}
+                <div className="relative z-10 col-span-4 flex items-end justify-center self-end">
+                  {effectivePreviewImage ? (
+                    isHeroCover ? (
+                      <div className="h-[380px] w-full max-w-[280px] overflow-hidden rounded-t-full border border-[#3b332c] bg-[#fbf9f6]">
+                        <img
+                          src={effectivePreviewImage}
+                          alt=""
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover object-top"
+                          style={{
+                            transform: `translate(${config.imageOffsetX}%, ${config.imageOffsetY}%) scale(${config.imageScale})`,
+                            transformOrigin: "center center",
+                          }}
+                        />
+                      </div>
+                    ) : (
+                      <img
+                        src={effectivePreviewImage}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="block h-[410px] w-auto max-w-[140%] object-contain object-bottom"
+                        style={{
+                          transform: `translate(${config.imageOffsetX}%, ${config.imageOffsetY}%) scale(${config.imageScale})`,
+                          transformOrigin: "center bottom",
+                        }}
+                      />
+                    )
+                  ) : (
+                    <div className="flex h-[340px] w-full max-w-[240px] items-center justify-center rounded-t-full border border-[#3b332c] bg-[#241f1c] text-[10px] uppercase tracking-[0.14em] text-[#d6c4a4]">
+                      No Image
+                    </div>
+                  )}
+                </div>
+
+                {/* Right */}
+                <div className="relative z-20 col-span-4 flex h-full flex-col items-end justify-between pb-7 pt-1 text-right">
+                  {previewSampleThumb && (
+                    <div className={`inline-flex items-center gap-2 rounded-xl border p-1.5 pr-3 ${isLightText ? "border-[#3a312b] bg-[#241f1c] text-[#fbf9f6]" : "border-[#dfd7cb] bg-[#fbf9f6] text-[#161311]"}`}>
+                      <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-white p-0.5">
+                        <img src={previewSampleThumb} alt="" referrerPolicy="no-referrer" className="h-full w-full object-contain" />
+                      </div>
+                      <span className={`inline-flex items-center gap-0.5 text-[9px] font-medium uppercase tracking-[0.14em] ${isLightText ? "text-[#d6c4a4]" : "text-[#8e6e3f]"}`}>
+                        {config.secondaryCtaLabel || "View Piece"} <ArrowUpRight className="h-2.5 w-2.5" />
+                      </span>
+                    </div>
+                  )}
+                  <p className={`-ml-12 font-serif text-4xl italic leading-[0.94] xl:text-5xl ${isLightText ? "text-[#e7a592]" : "text-[#a83823]"}`}>
+                    {previewHeadline.rightAccent}{" "}
+                    <span className={`not-italic ${isLightText ? "text-[#ede2ce]" : "text-[#161311]"}`}>
+                      {previewHeadline.rightAfter}
+                    </span>
+                  </p>
+                  <div className="flex max-w-[240px] items-center gap-3 text-left">
+                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#a83823] text-[#fbf9f6]">
+                      <ArrowRight className="h-4 w-4" />
+                    </span>
+                    <p className={`line-clamp-2 text-[10px] font-light leading-snug ${isLightText ? "text-[#e4ddd2]" : "text-[#4f4740]"}`}>
+                      {config.subheadline}
+                    </p>
+                  </div>
                 </div>
               </div>
             )}
