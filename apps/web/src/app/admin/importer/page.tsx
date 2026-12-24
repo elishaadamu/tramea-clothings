@@ -37,6 +37,9 @@ interface PreviewProduct {
   images: string[];
   baseCost: string;
   shippingCost: string;
+  rating?: string;
+  reviewCount?: number;
+  orderCount?: number;
   variants: PreviewVariant[];
 }
 
@@ -723,6 +726,13 @@ export default function AdminImporterPage() {
                     Cost {formatMoney(item.baseCost, "USD")}
                     {Number(item.shippingCost) > 0 ? ` + ${formatMoney(item.shippingCost, "USD")} ship` : ""}
                   </p>
+                  {(item.rating || item.orderCount !== undefined || item.reviewCount !== undefined) && (
+                    <p className="mt-1 flex flex-wrap gap-x-2 font-mono text-[10px] text-[#6e542e]">
+                      {item.rating && <span>Rating: {item.rating}</span>}
+                      {item.reviewCount !== undefined && <span>{item.reviewCount.toLocaleString()} reviews</span>}
+                      {item.orderCount !== undefined && <span>{item.orderCount.toLocaleString()} orders</span>}
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -899,6 +909,21 @@ export default function AdminImporterPage() {
                         <span className="border border-[#d6cec2] bg-white px-3 py-1 font-mono">
                           {preview.variants.length} Variant{preview.variants.length === 1 ? "" : "s"}
                         </span>
+                        {preview.rating && (
+                          <span className="border border-[#d6cec2] bg-[#f5ebdc] px-3 py-1 font-mono text-[#7c4f0b]">
+                            Supplier Rating: {preview.rating}
+                          </span>
+                        )}
+                        {preview.reviewCount !== undefined && (
+                          <span className="border border-[#d6cec2] bg-white px-3 py-1 font-mono">
+                            {preview.reviewCount.toLocaleString()} Ratings
+                          </span>
+                        )}
+                        {preview.orderCount !== undefined && (
+                          <span className="border border-[#d6cec2] bg-white px-3 py-1 font-mono">
+                            {preview.orderCount.toLocaleString()} Orders
+                          </span>
+                        )}
                       </div>
                     )}
 

@@ -151,8 +151,33 @@ export function renderShipmentTrackingEmail(input: {
   trackingNumber: string;
   statusLabel: string;
   trackingPageUrl: string;
+  shippingAddressLine?: string;
+  items?: Array<{ title: string; variantLabel: string; quantity: number }>;
   appUrl?: string;
 }) {
+  const itemsHtml =
+    input.items && input.items.length > 0
+      ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:20px;">
+          ${input.items
+            .map(
+              (item) => `<tr>
+                <td style="padding:10px 0;border-bottom:1px solid ${PALETTE.border};font-size:13px;">
+                  <strong style="color:${PALETTE.textPrimary};">${escapeHtml(item.title)}</strong>
+                  <div style="color:${PALETTE.textMuted};font-size:12px;margin-top:2px;">${escapeHtml(item.variantLabel)} &times; ${item.quantity}</div>
+                </td>
+              </tr>`
+            )
+            .join("")}
+        </table>`
+      : "";
+
+  const addressHtml = input.shippingAddressLine
+    ? `<div style="font-size:12px;color:${PALETTE.textMuted};margin-bottom:24px;">
+        <strong style="color:${PALETTE.textPrimary};text-transform:uppercase;letter-spacing:1px;font-size:10px;">Delivery Destination</strong>
+        <div style="margin-top:6px;">${escapeHtml(input.shippingAddressLine)}</div>
+      </div>`
+    : "";
+
   const html = wrapEmailLayout({
     title: `Dispatch Update — ${input.orderNumber}`,
     preheader: `Your TRAMÉA parcel ${input.orderNumber} is now ${input.statusLabel}.`,
@@ -162,15 +187,17 @@ export function renderShipmentTrackingEmail(input: {
         Shipment Update
       </div>
       <h1 style="font-family:Georgia,'Times New Roman',serif;font-size:28px;font-weight:500;margin:0 0 12px 0;">
-        Your order is moving, ${escapeHtml(input.customerName)}.
+        Your order is ${escapeHtml(input.statusLabel.toLowerCase())}, ${escapeHtml(input.customerName)}.
       </h1>
       <p style="font-size:14px;line-height:1.65;color:${PALETTE.textMuted};margin:0 0 24px 0;">
         Order <strong style="color:${PALETTE.textPrimary};font-family:'Courier New',monospace;">${escapeHtml(input.orderNumber)}</strong> status has updated to <strong>${escapeHtml(input.statusLabel)}</strong>.
       </p>
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:${PALETTE.bgSecondary};border:1px solid ${PALETTE.border};padding:18px;margin-bottom:24px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:${PALETTE.bgSecondary};border:1px solid ${PALETTE.border};padding:18px;margin-bottom:20px;">
         <tr><td style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:${PALETTE.textMuted};">Carrier</td><td align="right" style="font-size:13px;font-weight:600;">${escapeHtml(input.carrier)}</td></tr>
         <tr><td style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:${PALETTE.textMuted};padding-top:10px;">Tracking Number</td><td align="right" style="font-size:13px;font-family:'Courier New',monospace;padding-top:10px;">${escapeHtml(input.trackingNumber)}</td></tr>
       </table>
+      ${itemsHtml}
+      ${addressHtml}
       <a href="${escapeHtml(input.trackingPageUrl)}" style="display:inline-block;background-color:${PALETTE.bgDark};color:${PALETTE.textInverse};text-decoration:none;padding:14px 28px;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;">
         View Live Journey
       </a>
@@ -179,6 +206,58 @@ export function renderShipmentTrackingEmail(input: {
 
   return {
     subject: `Shipment Update: ${input.statusLabel} — ${input.orderNumber}`,
+    html,
+  };
+}
+
+export function renderReviewRequestEmail(input: {
+  orderNumber: string;
+  customerName: string;
+  items: Array<{ title: string; variantLabel: string; reviewUrl: string }>;
+  appUrl?: string;
+}) {
+  const itemBlocks = input.items
+    .map(
+      (item) => `
+      <tr>
+        <td style="padding:14px 0;border-bottom:1px solid ${PALETTE.border};">
+          <div style="font-size:14px;font-weight:600;color:${PALETTE.textPrimary};">${escapeHtml(item.title)}</div>
+          <div style="font-size:12px;color:${PALETTE.textMuted};margin-top:2px;">${escapeHtml(item.variantLabel)}</div>
+        </td>
+        <td align="right" style="padding:14px 0;border-bottom:1px solid ${PALETTE.border};">
+          <a href="${escapeHtml(item.reviewUrl)}" style="display:inline-block;background-color:${PALETTE.accentPrimary};color:${PALETTE.textInverse};text-decoration:none;padding:9px 16px;font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;">
+            Rate &amp; Review
+          </a>
+        </td>
+      </tr>`
+    )
+    .join("");
+
+  const html = wrapEmailLayout({
+    title: `Share your thoughts — Order ${input.orderNumber}`,
+    preheader: `We hope you love your TRAMÉA order ${input.orderNumber}. Leave a verified rating and review.`,
+    appUrl: input.appUrl,
+    bodyHtml: `
+      <div style="font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:${PALETTE.accentSecondary};margin-bottom:8px;">
+        Verified Buyer Invitation
+      </div>
+      <h1 style="font-family:Georgia,'Times New Roman',serif;font-size:28px;font-weight:500;margin:0 0 12px 0;color:${PALETTE.textPrimary};">
+        How are you enjoying your order, ${escapeHtml(input.customerName)}?
+      </h1>
+      <p style="font-size:14px;line-height:1.65;color:${PALETTE.textMuted};margin:0 0 24px 0;">
+        Your order <strong style="color:${PALETTE.textPrimary};font-family:'Courier New',monospace;">${escapeHtml(input.orderNumber)}</strong> has been delivered. Only verified buyers can publish ratings and reviews — click a piece below to share your honest experience.
+      </p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
+        ${itemBlocks}
+      </table>
+      <p style="font-size:12px;color:${PALETTE.textMuted};margin:0;">
+        Sign in with the email address you used at checkout to post your verified review.
+      </p>
+    `,
+  });
+
+  return {
+    subject: `Rate & Review Your Order — ${input.orderNumber} | ${BRAND.name}`,
     html,
   };
 }

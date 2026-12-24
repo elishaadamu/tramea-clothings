@@ -4,6 +4,7 @@ import { orderStatusUpdateSchema } from "@tramea/validation";
 import { AppError, assertCustomerOrderTransition } from "@tramea/shared";
 import { requireAdminApi } from "@/lib/auth";
 import { getDefaultStore, logAuditEvent } from "@/lib/audit";
+import { sendOrderLifecycleEmails } from "@/lib/order-emails";
 
 export async function POST(
   req: Request,
@@ -38,6 +39,11 @@ export async function POST(
       });
       return next;
     });
+
+    await sendOrderLifecycleEmails({
+      orderId: id,
+      toStatus: updated.status,
+    }).catch((err) => console.error("Order lifecycle email failed:", err));
 
     const store = await getDefaultStore();
     await logAuditEvent({

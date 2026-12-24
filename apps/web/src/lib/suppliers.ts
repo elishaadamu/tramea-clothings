@@ -8,8 +8,8 @@ import { AliExpressProvider } from "@tramea/supplier-aliexpress";
 import {
   getEmailAdapter,
   renderOrderConfirmationEmail,
-  renderShipmentTrackingEmail,
 } from "@tramea/notifications";
+import { sendOrderLifecycleEmails } from "./order-emails";
 
 const logger = createLogger("miterline-dispatcher");
 
@@ -308,27 +308,12 @@ export async function runInlineJobProcessor(
           data: { status: trk.status === "DELIVERED" ? "DELIVERED" : "SHIPPED", fulfilmentStatus: trk.status },
         });
 
-        const email = renderShipmentTrackingEmail({
-          orderNumber: so.order.orderNumber,
-          customerName: so.order.customerName,
+        await sendOrderLifecycleEmails({
+          orderId: so.orderId,
+          toStatus: nextCustomerStatus,
           carrier: trk.carrier,
           trackingNumber: trk.trackingNumber,
-          statusLabel: nextCustomerStatus === "DELIVERED" ? "Delivered" : "In Transit",
-          trackingPageUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/track?order=${so.order.orderNumber}`,
-        });
-        await db.notification.create({
-          data: {
-            storeId: so.order.storeId,
-            channel: "EMAIL",
-            recipient: so.order.customerEmail,
-            subject: email.subject,
-            templateKey: "shipment-tracking",
-            status: "LOGGED_SANDBOX",
-            htmlPreview: email.html,
-            relatedOrderId: so.order.id,
-            sentAt: new Date(),
-          },
-        });
+        }).catch((err) => console.error("Tracking lifecycle email failed:", err));
 
         result = { trackingNumber: trk.trackingNumber, eventsSynced: trk.events.length, status: trk.status };
         break;
@@ -355,8 +340,9 @@ export async function runInlineJobProcessor(
             lineTotal: i.lineTotal.toString(),
           })),
           shippingAddressLine: [addr.line1, addr.city, addr.state, addr.country].filter(Boolean).join(", "),
-          trackingUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/track?order=${order.orderNumber}`,
+          trackingUrl: `${(process.env.NEXT_PUBLIC_APP_URL || process.env.BETTER_AUTH_URL || "https://tramea-clothings.vercel.app").replace(/\/$/, "")}/track?order=${encodeURIComponent(order.orderNumber)}`,
           isDemo: order.isDemo,
+          appUrl: (process.env.NEXT_PUBLIC_APP_URL || process.env.BETTER_AUTH_URL || "https://tramea-clothings.vercel.app").replace(/\/$/, ""),
         });
         const adapter = getEmailAdapter();
         const sent = await adapter.send({

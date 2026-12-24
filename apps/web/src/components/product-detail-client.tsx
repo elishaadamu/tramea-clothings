@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import { Check, Heart, Minus, Plus, Ruler, ShieldCheck, Star, Truck, X, ZoomIn } from "lucide-react";
 import { formatMoney } from "@tramea/shared";
 import { useCart } from "./cart-provider";
@@ -46,6 +47,7 @@ interface ProductDetailProps {
     specifications: Record<string, string>;
     images: Array<{ id: string; url: string; altText: string; variantColor?: string | null }>;
     initialColor?: string | null;
+    reviewEligibility?: "ELIGIBLE" | "SIGNED_OUT" | "NO_PURCHASE" | "ALREADY_REVIEWED";
     variants: VariantView[];
     reviews: ReviewView[];
   };
@@ -203,11 +205,14 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
 
   // Review state
   const [reviews, setReviews] = useState(product.reviews);
-  const [revName, setRevName] = useState("");
+  const [submittedByMe, setSubmittedByMe] = useState(false);
   const [revRating, setRevRating] = useState(5);
   const [revTitle, setRevTitle] = useState("");
   const [revBody, setRevBody] = useState("");
   const [revBusy, setRevBusy] = useState(false);
+  const eligibility = submittedByMe
+    ? "ALREADY_REVIEWED"
+    : (product.reviewEligibility ?? "SIGNED_OUT");
 
   const activeImage = product.images[activeImageIdx] ?? product.images[0] ?? {
     id: "fallback",
@@ -254,15 +259,15 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
           rating: revRating,
           title: revTitle,
           body: revBody,
-          authorName: revName || undefined,
         }),
       });
       const data = (await res.json()) as { review?: ReviewView; error?: string };
       if (res.ok && data.review) {
         setReviews((prev) => [data.review!, ...prev]);
+        setSubmittedByMe(true);
         setRevTitle("");
         setRevBody("");
-        showToast("Thank you — your review has been published.");
+        showToast("Thank you — your verified review has been published.");
       } else {
         showToast(data.error ?? "Could not submit review");
       }
@@ -550,7 +555,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
       </div>
 
       {/* Customer Reviews */}
-      <section className="mt-20 border-t border-[#d6cec2] pt-14">
+      <section id="reviews" className="mt-20 scroll-mt-24 border-t border-[#d6cec2] pt-14">
         <div className="grid gap-12 lg:grid-cols-12">
           <div className="lg:col-span-7">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#a83823]">
@@ -591,70 +596,90 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
             </div>
           </div>
 
-          <form onSubmit={submitReview} className="border border-[#d6cec2] bg-[#ede8df] p-7 lg:col-span-5 h-fit">
-            <h3 className="font-serif text-2xl font-medium">Leave a Review</h3>
-            <div className="mt-4 space-y-4">
-              <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#635a52]">
-                  Name
-                </label>
-                <input
-                  value={revName}
-                  onChange={(e) => setRevName(e.target.value)}
-                  placeholder="Your name"
-                  className="mt-1 w-full border border-[#b5aa9a] bg-white px-3 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#635a52]">
-                  Rating
-                </label>
-                <select
-                  value={revRating}
-                  onChange={(e) => setRevRating(Number(e.target.value))}
-                  className="mt-1 w-full border border-[#b5aa9a] bg-white px-3 py-2.5 text-sm"
+          {eligibility === "ELIGIBLE" ? (
+            <form onSubmit={submitReview} className="h-fit border border-[#d6cec2] bg-[#ede8df] p-7 lg:col-span-5">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#2f5d46]">
+                Verified Buyer
+              </p>
+              <h3 className="mt-1 font-serif text-2xl font-medium">Rate &amp; Review This Piece</h3>
+              <div className="mt-4 space-y-4">
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#635a52]">
+                    Rating
+                  </label>
+                  <select
+                    value={revRating}
+                    onChange={(e) => setRevRating(Number(e.target.value))}
+                    className="mt-1 w-full border border-[#b5aa9a] bg-white px-3 py-2.5 text-sm"
+                  >
+                    {[5, 4, 3, 2, 1].map((n) => (
+                      <option key={n} value={n}>
+                        {n} Star{n > 1 ? "s" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#635a52]">
+                    Headline
+                  </label>
+                  <input
+                    required
+                    value={revTitle}
+                    onChange={(e) => setRevTitle(e.target.value)}
+                    placeholder="Impeccable fit"
+                    className="mt-1 w-full border border-[#b5aa9a] bg-white px-3 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#635a52]">
+                    Your Experience
+                  </label>
+                  <textarea
+                    required
+                    rows={4}
+                    value={revBody}
+                    onChange={(e) => setRevBody(e.target.value)}
+                    placeholder="Share notes on quality, sizing, or finish..."
+                    className="mt-1 w-full border border-[#b5aa9a] bg-white px-3 py-2.5 text-sm"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={revBusy}
+                  className="w-full bg-[#161311] py-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#f7f4ef] hover:bg-[#a83823]"
                 >
-                  {[5, 4, 3, 2, 1].map((n) => (
-                    <option key={n} value={n}>
-                      {n} Star{n > 1 ? "s" : ""}
-                    </option>
-                  ))}
-                </select>
+                  {revBusy ? "Submitting..." : "Publish Verified Review"}
+                </button>
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#635a52]">
-                  Headline
-                </label>
-                <input
-                  required
-                  value={revTitle}
-                  onChange={(e) => setRevTitle(e.target.value)}
-                  placeholder="Impeccable fit"
-                  className="mt-1 w-full border border-[#b5aa9a] bg-white px-3 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#635a52]">
-                  Your Experience
-                </label>
-                <textarea
-                  required
-                  rows={4}
-                  value={revBody}
-                  onChange={(e) => setRevBody(e.target.value)}
-                  placeholder="Share notes on fabric, sizing, or hair texture..."
-                  className="mt-1 w-full border border-[#b5aa9a] bg-white px-3 py-2.5 text-sm"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={revBusy}
-                className="w-full bg-[#161311] py-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#f7f4ef] hover:bg-[#a83823]"
-              >
-                {revBusy ? "Submitting..." : "Publish Review"}
-              </button>
+            </form>
+          ) : (
+            <div className="h-fit border border-[#d6cec2] bg-[#ede8df] p-7 lg:col-span-5">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6e542e]">
+                Verified Reviews Only
+              </p>
+              <h3 className="mt-2 font-serif text-2xl font-medium">
+                {eligibility === "ALREADY_REVIEWED"
+                  ? "Thank You for Your Review"
+                  : "Purchased This Piece?"}
+              </h3>
+              <p className="mt-3 text-sm leading-relaxed text-[#3f3833]">
+                {eligibility === "ALREADY_REVIEWED"
+                  ? "You have already submitted a verified review for this piece."
+                  : eligibility === "SIGNED_OUT"
+                  ? "Only clients who have purchased this piece can leave a rating and review. Sign in with the account used at checkout."
+                  : "Reviews are reserved strictly for verified buyers who have completed an order containing this piece."}
+              </p>
+              {eligibility === "SIGNED_OUT" && (
+                <Link
+                  href={`/login?next=${encodeURIComponent(`/product/${product.slug}#reviews`)}`}
+                  className="mt-5 inline-block bg-[#161311] px-6 py-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#f7f4ef] hover:bg-[#a83823]"
+                >
+                  Sign In to Review
+                </Link>
+              )}
             </div>
-          </form>
+          )}
         </div>
       </section>
 

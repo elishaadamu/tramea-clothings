@@ -208,6 +208,26 @@ function normalizeImageUrl(raw: unknown): string | null {
   return null;
 }
 
+function safePositiveInt(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  const cleaned = String(value).replace(/[^0-9]/g, "");
+  if (!cleaned) return undefined;
+  const num = Number(cleaned);
+  return Number.isFinite(num) && num >= 0 ? Math.floor(num) : undefined;
+}
+
+function safeRating(value: unknown): string | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  const raw = String(value).trim();
+  const num = Number(raw.replace(/[^0-9.]/g, ""));
+  if (!Number.isFinite(num) || num <= 0) return undefined;
+  // AliExpress sometimes returns percentage like "96.4%" instead of 5-star scale
+  if (raw.includes("%") || num > 5) {
+    return `${Math.min(100, num).toFixed(1)}%`;
+  }
+  return num.toFixed(1);
+}
+
 function safeMoney(value: unknown, fallback = "0.00"): string {
   const num = Number(String(value ?? "").replace(/[^0-9.]/g, ""));
   if (!Number.isFinite(num) || num < 0) return fallback;
@@ -350,6 +370,15 @@ export function normalizeAliExpressProductResponse(
 
   const nonZeroPrices = variants.map((v) => Number(v.costPrice)).filter((n) => n > 0);
   const baseCost = nonZeroPrices.length > 0 ? Math.min(...nonZeroPrices).toFixed(2) : "0.00";
+  const rating = safeRating(
+    baseInfo.avg_evaluation_rating ?? result.avg_evaluation_rating ?? baseInfo.evaluate_rate
+  );
+  const reviewCount = safePositiveInt(
+    baseInfo.evaluation_count ?? result.evaluation_count
+  );
+  const orderCount = safePositiveInt(
+    baseInfo.order_count ?? result.order_count ?? baseInfo.total_orders ?? baseInfo.lastest_volume
+  );
 
   return {
     externalProductId: productId,
@@ -362,6 +391,9 @@ export function normalizeAliExpressProductResponse(
     currency,
     baseCost,
     shippingCost: "0.00",
+    ...(rating ? { rating } : {}),
+    ...(reviewCount !== undefined ? { reviewCount } : {}),
+    ...(orderCount !== undefined ? { orderCount } : {}),
     shippingOptions: [
       {
         code: "AE-STD",
@@ -454,12 +486,14 @@ export function normalizeAliExpressSearchPayload(
       "0.00"
     );
     const url = String(it.itemUrl ?? it.product_url ?? `https://www.aliexpress.com/item/${pid}.html`);
-    const orders = it.orders ?? it.volume ?? it.lastest_volume;
+    const orders = safePositiveInt(it.orders ?? it.volume ?? it.lastest_volume ?? it.order_count);
+    const rating = safeRating(it.starRating ?? it.evaluate_rate ?? it.avg_evaluation_rating);
+    const reviewCount = safePositiveInt(it.evaluation_count ?? it.reviewCount);
     return {
       externalProductId: pid,
       sourceUrl: url.startsWith("//") ? `https:${url}` : url,
       title,
-      subtitle: orders !== undefined && orders !== null && String(orders) !== "" ? `${String(orders)} sold` : "",
+      subtitle: orders !== undefined ? `${orders} sold` : "",
       description: "",
       categoryHint: inferCategoryHint(title),
       images: normalizedImg ? [normalizedImg] : [],
@@ -469,6 +503,9 @@ export function normalizeAliExpressSearchPayload(
       shippingOptions: [],
       specifications: {},
       variants: [],
+      ...(rating ? { rating } : {}),
+      ...(reviewCount !== undefined ? { reviewCount } : {}),
+      ...(orders !== undefined ? { orderCount: orders } : {}),
       isDemo: false,
     };
   }).filter((p) => p.externalProductId.length > 0);
@@ -533,21 +570,22 @@ export function normalizeAliExpressRecommendFeedResponse(
         "0.00"
       );
       const url = String(it.product_detail_url ?? it.product_url ?? `https://www.aliexpress.com/item/${pid}.html`);
-      const volume = it.lastest_volume ?? it.volume;
-      const evalRate = it.evaluate_rate;
+      const volume = safePositiveInt(it.lastest_volume ?? it.volume ?? it.order_count);
+      const rating = safeRating(it.evaluate_rate ?? it.avg_evaluation_rating);
+      const reviewCount = safePositiveInt(it.evaluation_count);
       const specs: Record<string, string> = {};
-      if (volume !== undefined && volume !== null && String(volume) !== "") {
+      if (volume !== undefined) {
         specs["Recent Sales"] = String(volume);
       }
-      if (evalRate !== undefined && evalRate !== null && String(evalRate) !== "") {
-        specs["Rating"] = String(evalRate);
+      if (rating) {
+        specs["Rating"] = rating;
       }
       return {
         externalProductId: pid,
         sourceUrl: url.startsWith("//") ? `https:${url}` : url,
         title,
-        subtitle: volume ? `DS Bestseller · ${String(volume)} sold` : `DS Hot Feed · ID ${pid}`,
-        description: `Click Preview & Publish to fetch full variants, images, specs, and live stock for AliExpress item ${pid}.`,
+        subtitle: volume !== undefined ? `DS Bestseller · ${volume} sold` : `DS Hot Feed · ID ${pid}`,
+        description: "",
         categoryHint: inferCategoryHint(title),
         images: img ? [img] : [],
         currency: String(it.target_sale_price_currency ?? it.currency ?? currency),
@@ -556,6 +594,9 @@ export function normalizeAliExpressRecommendFeedResponse(
         shippingOptions: [],
         specifications: specs,
         variants: [],
+        ...(rating ? { rating } : {}),
+        ...(reviewCount !== undefined ? { reviewCount } : {}),
+        ...(volume !== undefined ? { orderCount: volume } : {}),
         isDemo: false,
       };
     })

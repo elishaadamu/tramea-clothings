@@ -7,9 +7,13 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@tramea/shared": "*"
+    "@tramea/shared": "*",
+    "nodemailer": "^11.1.0"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/nodemailer": "^8.0.2"
   }
 }

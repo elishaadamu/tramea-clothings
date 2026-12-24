@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { db } from "@tramea/database";
+import { getSessionContext } from "@/lib/auth";
 import { getProductBySlug, queryStorefrontProducts } from "@/lib/store-data";
 import { ProductDetailClient } from "@/components/product-detail-client";
 import { ProductCard } from "@/components/product-card";
@@ -37,11 +39,38 @@ export default async function ProductDetailPage({
   const product = await getProductBySlug(slug);
   if (!product || product.status !== "ACTIVE") notFound();
 
-  const related = await queryStorefrontProducts({
-    categorySlug: product.category.slug,
-    pageSize: 5,
-  });
+  const [related, session] = await Promise.all([
+    queryStorefrontProducts({
+      categorySlug: product.category.slug,
+      pageSize: 5,
+    }),
+    getSessionContext(),
+  ]);
   const relatedFiltered = related.items.filter((p) => p.id !== product.id).slice(0, 4);
+
+  let reviewEligibility: "ELIGIBLE" | "SIGNED_OUT" | "NO_PURCHASE" | "ALREADY_REVIEWED" = "SIGNED_OUT";
+  if (session) {
+    const [existingReview, purchasedOrder] = await Promise.all([
+      db.review.findFirst({
+        where: { productId: product.id, userId: session.userId },
+        select: { id: true },
+      }),
+      db.order.findFirst({
+        where: {
+          OR: [
+            { userId: session.userId },
+            { customerEmail: { equals: session.email, mode: "insensitive" } },
+          ],
+          status: { notIn: ["CANCELLED", "REFUNDED", "PENDING_PAYMENT"] },
+          items: { some: { productId: product.id } },
+        },
+        select: { id: true },
+      }),
+    ]);
+    if (existingReview) reviewEligibility = "ALREADY_REVIEWED";
+    else if (purchasedOrder) reviewEligibility = "ELIGIBLE";
+    else reviewEligibility = "NO_PURCHASE";
+  }
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -85,6 +114,7 @@ export default async function ProductDetailPage({
             variantColor: i.variantColor ?? null,
           })),
           initialColor: sp.color ?? null,
+          reviewEligibility,
           variants: product.variants.map((v) => ({
             id: v.id,
             sku: v.sku,

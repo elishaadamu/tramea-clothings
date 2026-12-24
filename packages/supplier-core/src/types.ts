@@ -42,6 +42,9 @@ export interface SupplierCatalogProduct {
   shippingOptions: SupplierShippingOption[];
   specifications: Record<string, string>;
   variants: SupplierCatalogVariant[];
+  rating?: string;
+  reviewCount?: number;
+  orderCount?: number;
   isDemo: boolean;
 }
 
