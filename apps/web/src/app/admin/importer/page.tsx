@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Download, ExternalLink, Flame, Search, Sparkles, X } from "lucide-react";
 import { formatMoney } from "@tramea/shared";
+import { inferSizeGuideType, SIZE_GUIDE_OPTIONS, type SizeGuideType } from "@/lib/size-guide";
 
 interface SupplierRow {
   id: string;
@@ -68,6 +69,7 @@ export default function AdminImporterPage() {
   const [editPrice, setEditPrice] = useState("149.99");
   const [variantPrices, setVariantPrices] = useState<Record<string, string>>({});
   const [editCategory, setEditCategory] = useState("womens-clothing");
+  const [editSizeGuide, setEditSizeGuide] = useState<SizeGuideType>("APPAREL");
   const [flagFeatured, setFlagFeatured] = useState(false);
   const [flagNewArrival, setFlagNewArrival] = useState(true);
   const [flagBestseller, setFlagBestseller] = useState(false);
@@ -175,7 +177,12 @@ export default function AdminImporterPage() {
       setPricingRuleName(data.pricingRuleName ?? "Miterline Pricing Rule");
       setEditTitle(data.preview.title);
       setEditDescription(data.preview.description);
-      setEditCategory(data.preview.categoryHint ?? "womens-clothing");
+      const nextCat = data.preview.categoryHint ?? "womens-clothing";
+      setEditCategory(nextCat);
+      const variantSizes = data.preview.variants
+        .map((v) => v.attributes.length ?? v.attributes.size ?? "")
+        .filter(Boolean);
+      setEditSizeGuide(inferSizeGuideType(nextCat, data.preview.title, variantSizes));
 
       const perVariantMap: Record<string, string> = {};
       for (const v of data.preview.variants) {
@@ -301,6 +308,7 @@ export default function AdminImporterPage() {
           retailPrice: editPrice,
           variantPrices,
           categorySlug: editCategory,
+          sizeGuideType: editSizeGuide,
           isFeatured: flagFeatured,
           isNewArrival: flagNewArrival,
           isBestseller: flagBestseller,
@@ -786,7 +794,14 @@ export default function AdminImporterPage() {
                         </label>
                         <select
                           value={editCategory}
-                          onChange={(e) => setEditCategory(e.target.value)}
+                          onChange={(e) => {
+                            const nextCat = e.target.value;
+                            setEditCategory(nextCat);
+                            const variantSizes = preview.variants
+                              .map((v) => v.attributes.length ?? v.attributes.size ?? "")
+                              .filter(Boolean);
+                            setEditSizeGuide(inferSizeGuideType(nextCat, editTitle || preview.title, variantSizes));
+                          }}
                           className="mt-1 w-full border border-[#b5aa9a] bg-white px-3 py-2 text-sm"
                         >
                           <option value="womens-clothing">Women&apos;s Clothing</option>
@@ -796,6 +811,22 @@ export default function AdminImporterPage() {
                         </select>
                       </div>
                       <div>
+                        <label className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#635a52]">
+                          Size Guide
+                        </label>
+                        <select
+                          value={editSizeGuide}
+                          onChange={(e) => setEditSizeGuide(e.target.value as SizeGuideType)}
+                          className="mt-1 w-full border border-[#b5aa9a] bg-white px-3 py-2 text-sm"
+                        >
+                          {SIZE_GUIDE_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="sm:col-span-2">
                         <label className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#635a52]">
                           Bulk Flat Price Helper (USD)
                         </label>

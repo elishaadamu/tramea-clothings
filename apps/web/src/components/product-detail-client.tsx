@@ -5,6 +5,7 @@ import { Check, Heart, Minus, Plus, Ruler, ShieldCheck, Star, Truck, X, ZoomIn }
 import { formatMoney } from "@tramea/shared";
 import { useCart } from "./cart-provider";
 import { isLightSwatch, resolveColorHex } from "@/lib/color-swatches";
+import { resolveSizeGuide } from "@/lib/size-guide";
 
 interface VariantView {
   id: string;
@@ -49,45 +50,6 @@ interface ProductDetailProps {
     reviews: ReviewView[];
   };
 }
-
-const SIZE_GUIDE_TABLES: Record<string, { headers: string[]; rows: string[][] }> = {
-  APPAREL: {
-    headers: ["Size", "Bust (cm)", "Waist (cm)", "Hip (cm)"],
-    rows: [
-      ["XS", "80–84", "62–66", "88–92"],
-      ["S", "85–89", "67–71", "93–97"],
-      ["M", "90–95", "72–77", "98–103"],
-      ["L", "96–102", "78–84", "104–110"],
-      ["XL", "103–110", "85–92", "111–118"],
-    ],
-  },
-  LINGERIE: {
-    headers: ["Size", "Underbust (cm)", "Full Bust (cm)", "Brief Waist (cm)"],
-    rows: [
-      ["32B / S", "68–72", "82–85", "65–70"],
-      ["34B / M", "73–77", "87–90", "71–76"],
-      ["34C / M", "73–77", "90–93", "71–76"],
-      ["36C / L", "78–82", "95–98", "77–83"],
-      ["36D / L", "78–82", "98–102", "77–83"],
-    ],
-  },
-  HAIR: {
-    headers: ["Length", "Inches", "Fall Position (Average Height)"],
-    rows: [
-      ["Bob", "10\"–14\"", "Chin to collarbone"],
-      ["Mid", "16\"–20\"", "Mid-back / bra strap"],
-      ["Long", "22\"–26\"", "Lower back to waist"],
-    ],
-  },
-  ACCESSORIES: {
-    headers: ["Dimension", "Measurement"],
-    rows: [
-      ["Cuff Diameter", "62 mm open adjustable"],
-      ["Silk Square", "90 × 90 cm hand-rolled"],
-      ["Acetate Claw", "11.5 cm jumbo grip"],
-    ],
-  },
-};
 
 export function ProductDetailClient({ product }: ProductDetailProps) {
   const { addToCart, showToast } = useCart();
@@ -309,7 +271,18 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
     }
   }
 
-  const sizeGuide = SIZE_GUIDE_TABLES[product.sizeGuideType] ?? SIZE_GUIDE_TABLES.APPAREL!;
+  const resolvedSizeGuide = useMemo(
+    () =>
+      resolveSizeGuide({
+        storedType: product.sizeGuideType,
+        categorySlug: product.categorySlug,
+        title: product.title,
+        specifications: product.specifications,
+        sizeOptions,
+      }),
+    [product.sizeGuideType, product.categorySlug, product.title, product.specifications, sizeOptions]
+  );
+  const sizeGuide = resolvedSizeGuide.guide;
 
   return (
     <div className="mx-auto max-w-[1400px] px-6 py-12 lg:px-10">
@@ -431,16 +404,18 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
           <div className="mt-6">
             <div className="flex items-center justify-between">
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#635a52]">
-                {product.sizeGuideType === "HAIR" ? "Length" : "Size"}:{" "}
+                {resolvedSizeGuide.optionLabel}:{" "}
                 <span className="text-[#161311]">{selectedSize}</span>
               </p>
-              <button
-                type="button"
-                onClick={() => setSizeGuideOpen(true)}
-                className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6e542e] underline hover:text-[#a83823]"
-              >
-                <Ruler className="h-3.5 w-3.5" /> Size Guide
-              </button>
+              {sizeGuide && (
+                <button
+                  type="button"
+                  onClick={() => setSizeGuideOpen(true)}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6e542e] underline hover:text-[#a83823]"
+                >
+                  <Ruler className="h-3.5 w-3.5" /> Size Guide
+                </button>
+              )}
             </div>
             <div className="mt-2.5 flex flex-wrap gap-2">
               {sizeOptions.map((sz) => {
@@ -704,15 +679,44 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
       )}
 
       {/* Size Guide Modal */}
-      {sizeGuideOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#161311]/70 p-4">
-          <div className="w-full max-w-lg border border-[#161311] bg-[#f7f4ef] p-7">
+      {sizeGuideOpen && sizeGuide && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#161311]/70 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSizeGuideOpen(false);
+          }}
+        >
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto border border-[#161311] bg-[#f7f4ef] p-7">
             <div className="flex items-center justify-between border-b border-[#d6cec2] pb-4">
-              <h2 className="font-serif text-2xl font-medium">TRAMÉA Size &amp; Fit Guide</h2>
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#6e542e]">
+                  {product.categoryName}
+                </p>
+                <h2 className="mt-1 font-serif text-2xl font-medium">{sizeGuide.heading}</h2>
+              </div>
               <button type="button" onClick={() => setSizeGuideOpen(false)} aria-label="Close size guide">
                 <X className="h-5 w-5" />
               </button>
             </div>
+
+            <p className="mt-4 text-xs leading-relaxed text-[#635a52]">{sizeGuide.note}</p>
+
+            {resolvedSizeGuide.productSpecificRows && (
+              <div className="mt-5 border border-[#d6cec2] bg-white p-4">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6e542e]">
+                  This Piece&apos;s Measurements
+                </p>
+                <dl className="mt-2 divide-y divide-[#d6cec2] text-xs">
+                  {resolvedSizeGuide.productSpecificRows.map(([k, v]) => (
+                    <div key={k} className="flex justify-between gap-4 py-1.5">
+                      <dt className="font-semibold text-[#635a52]">{k}</dt>
+                      <dd className="text-right font-mono text-[#161311]">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
+
             <table className="mt-5 w-full border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-[#161311] uppercase tracking-[0.1em] text-[#635a52]">
@@ -733,6 +737,13 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
                 ))}
               </tbody>
             </table>
+
+            {sizeOptions.length > 0 && (
+              <p className="mt-4 border-t border-[#d6cec2] pt-3 text-[11px] text-[#635a52]">
+                Options on this product:{" "}
+                <span className="font-mono text-[#161311]">{sizeOptions.join(", ")}</span>
+              </p>
+            )}
           </div>
         </div>
       )}

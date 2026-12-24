@@ -134,6 +134,7 @@ export async function PATCH(req: Request) {
       subtitle?: string | null;
       description?: string;
       categoryId?: string;
+      sizeGuideType?: string;
       basePrice?: string;
       compareAtPrice?: string | null;
       isFeatured?: boolean;
@@ -273,6 +274,7 @@ export async function PATCH(req: Request) {
             ...(body.subtitle !== undefined ? { subtitle: body.subtitle?.trim() || null } : {}),
             ...(body.description?.trim() ? { description: body.description.trim() } : {}),
             ...(body.categoryId ? { categoryId: body.categoryId } : {}),
+            ...(body.sizeGuideType ? { sizeGuideType: body.sizeGuideType } : {}),
             ...(computedBasePrice ? { basePrice: computedBasePrice } : {}),
             ...(body.compareAtPrice !== undefined ? { compareAtPrice: cleanCompareAt } : {}),
             ...(typeof body.isFeatured === "boolean" ? { isFeatured: body.isFeatured } : {}),

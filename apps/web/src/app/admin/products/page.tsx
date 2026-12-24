@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ExternalLink, Pencil, Plus, Sparkles, Star, Trash2, X } from "lucide-react";
 import { formatMoney } from "@tramea/shared";
+import { SIZE_GUIDE_OPTIONS, type SizeGuideType } from "@/lib/size-guide";
 
 interface AdminVariantRow {
   id: string;
@@ -36,6 +37,7 @@ interface AdminProductRow {
   subtitle: string | null;
   description: string;
   categoryId: string;
+  sizeGuideType: string;
   status: "DRAFT" | "ACTIVE" | "ARCHIVED";
   basePrice: string;
   compareAtPrice: string | null;
@@ -70,6 +72,7 @@ export default function AdminProductsPage() {
   const [editSubtitle, setEditSubtitle] = useState("");
   const [editDescription, setEditDescription] = useState("");
   const [editCategoryId, setEditCategoryId] = useState("");
+  const [editSizeGuide, setEditSizeGuide] = useState<SizeGuideType>("APPAREL");
   const [editStatus, setEditStatus] = useState<"DRAFT" | "ACTIVE" | "ARCHIVED">("ACTIVE");
   const [editCompareAt, setEditCompareAt] = useState("");
   const [editFeatured, setEditFeatured] = useState(false);
@@ -140,6 +143,7 @@ export default function AdminProductsPage() {
     setEditSubtitle(p.subtitle ?? "");
     setEditDescription(p.description);
     setEditCategoryId(p.categoryId);
+    setEditSizeGuide((p.sizeGuideType as SizeGuideType) || "APPAREL");
     setEditStatus(p.status);
     setEditCompareAt(p.compareAtPrice ?? "");
     setEditFeatured(p.isFeatured);
@@ -183,6 +187,7 @@ export default function AdminProductsPage() {
           subtitle: editSubtitle || null,
           description: editDescription,
           categoryId: editCategoryId,
+          sizeGuideType: editSizeGuide,
           status: editStatus,
           compareAtPrice: editCompareAt.trim() ? editCompareAt.trim() : null,
           isFeatured: editFeatured,
@@ -704,6 +709,14 @@ export default function AdminProductsPage() {
                     <option value="ACTIVE">ACTIVE (Visible on storefront)</option>
                     <option value="DRAFT">DRAFT (Hidden)</option>
                     <option value="ARCHIVED">ARCHIVED</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[10px] font-semibold uppercase text-[#635a52]">Size Guide</label>
+                  <select value={editSizeGuide} onChange={(e) => setEditSizeGuide(e.target.value as SizeGuideType)} className="mt-1 w-full border border-[#b5aa9a] bg-white px-3 py-2 text-xs">
+                    {SIZE_GUIDE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
                   </select>
                 </div>
                 <div>

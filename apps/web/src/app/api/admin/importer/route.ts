@@ -19,6 +19,7 @@ import {
   sanitizeCustomerSubtitle,
 } from "@/lib/customer-copy";
 import { safeDecryptCredentials } from "@/lib/integrations";
+import { inferSizeGuideType, type SizeGuideType } from "@/lib/size-guide";
 
 async function resolveProviderForSupplier(
   storeId: string,
@@ -99,6 +100,7 @@ export async function POST(req: Request) {
       title?: string;
       description?: string;
       categorySlug?: string;
+      sizeGuideType?: SizeGuideType;
       retailPrice?: string;
       variantPrices?: Record<string, string>;
       isFeatured?: boolean;
@@ -225,6 +227,15 @@ export async function POST(req: Request) {
       const storeSku = `TRM-IMP-${uniqueSuffix}`;
       const slug = `${slugify(title)}-${uniqueSuffix.toLowerCase()}`;
 
+      const variantSizes = sp.variants
+        .map((sv) => {
+          const a = sv.attributes as { size?: string; length?: string };
+          return a.length ?? a.size ?? "";
+        })
+        .filter(Boolean);
+      const sizeGuideType =
+        body.sizeGuideType ?? inferSizeGuideType(fallbackCat.slug, title, variantSizes);
+
       const product = await db.product.create({
         data: {
           storeId: store.id,
@@ -235,6 +246,7 @@ export async function POST(req: Request) {
           subtitle: cleanSubtitle,
           description,
           specifications: cleanSpecs as object,
+          sizeGuideType,
           status: body.publishNow ? "ACTIVE" : "DRAFT",
           isFeatured: Boolean(body.isFeatured),
           isBestseller: Boolean(body.isBestseller),
