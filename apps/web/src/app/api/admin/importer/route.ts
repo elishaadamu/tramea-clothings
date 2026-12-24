@@ -426,7 +426,7 @@ export async function POST(req: Request) {
       });
 
       if (product.status === "ACTIVE") {
-        void notifySubscribersOfNewProduct(product.id).catch(() => {});
+        await notifySubscribersOfNewProduct(product.id).catch(() => {});
       }
 
       return NextResponse.json({ product, pricing: basePricing }, { status: 201 });
@@ -483,7 +483,7 @@ export async function POST(req: Request) {
               before: { status: alive.status },
               after: { status: "ACTIVE", sourceId: catalogItem.externalProductId },
             });
-            void notifySubscribersOfNewProduct(published.id).catch(() => {});
+            await notifySubscribersOfNewProduct(published.id).catch(() => {});
             return NextResponse.json({
               product: published,
               skipped: false,
@@ -726,7 +726,7 @@ export async function POST(req: Request) {
       });
 
       if (product.status === "ACTIVE") {
-        void notifySubscribersOfNewProduct(product.id).catch(() => {});
+        await notifySubscribersOfNewProduct(product.id).catch(() => {});
       }
 
       return NextResponse.json(

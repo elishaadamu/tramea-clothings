@@ -4,7 +4,10 @@ import { productCreateSchema } from "@tramea/validation";
 import { AppError, slugify } from "@tramea/shared";
 import { requireAdminApi } from "@/lib/auth";
 import { getDefaultStore, logAuditEvent } from "@/lib/audit";
-import { notifySubscribersOfNewProduct } from "@/lib/newsletter-alerts";
+import {
+  notifySubscribersOfNewProduct,
+  notifySubscribersOfNewProducts,
+} from "@/lib/newsletter-alerts";
 
 export async function GET() {
   try {
@@ -116,7 +119,7 @@ export async function POST(req: Request) {
     });
 
     if (product.status === "ACTIVE") {
-      void notifySubscribersOfNewProduct(product.id).catch(() => {});
+      await notifySubscribersOfNewProduct(product.id).catch(() => {});
     }
 
     return NextResponse.json({ product }, { status: 201 });
@@ -220,9 +223,7 @@ export async function PATCH(req: Request) {
       });
 
       if (targetStatus === "ACTIVE" && toUpdateIds.length > 0) {
-        for (const productId of toUpdateIds) {
-          void notifySubscribersOfNewProduct(productId).catch(() => {});
-        }
+        await notifySubscribersOfNewProducts(toUpdateIds).catch(() => {});
       }
 
       return NextResponse.json({
@@ -395,7 +396,7 @@ export async function PATCH(req: Request) {
     });
 
     if (before.status !== "ACTIVE" && updated.status === "ACTIVE") {
-      void notifySubscribersOfNewProduct(updated.id).catch(() => {});
+      await notifySubscribersOfNewProduct(updated.id).catch(() => {});
     }
 
     return NextResponse.json({ product: updated });

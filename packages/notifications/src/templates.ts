@@ -379,6 +379,98 @@ export function renderNewProductEmail(input: {
   };
 }
 
+export interface NewProductDigestItem {
+  title: string;
+  categoryName: string;
+  price: string;
+  currency?: string;
+  imageUrl?: string | null;
+  productUrl: string;
+}
+
+export function renderNewProductsDigestEmail(input: {
+  totalNewCount: number;
+  items: NewProductDigestItem[];
+  shopUrl: string;
+  unsubscribeUrl: string;
+  appUrl?: string;
+}) {
+  const topItems = input.items.slice(0, 3);
+  const cardsHtml = topItems
+    .map((item, idx) => {
+      const priceLabel = formatMoney(item.price, item.currency ?? "USD");
+      const imgCell = item.imageUrl
+        ? `<td width="110" valign="top" style="padding:14px 16px 14px 14px;background-color:${PALETTE.bgSecondary};">
+             <a href="${escapeHtml(item.productUrl)}" style="text-decoration:none;display:block;">
+               <img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title)}" width="96" style="width:96px;max-width:96px;height:120px;object-fit:cover;display:block;border:1px solid ${PALETTE.border};" />
+             </a>
+           </td>`
+        : "";
+      const badge =
+        idx === 0
+          ? `<span style="display:inline-block;background-color:${PALETTE.accentPrimary};color:${PALETTE.textInverse};padding:2px 7px;font-size:9px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;margin-left:8px;vertical-align:middle;">Best Price</span>`
+          : "";
+      return `
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px 0;border:1px solid ${PALETTE.border};background-color:${PALETTE.bgElevated};">
+        <tr>
+          ${imgCell}
+          <td valign="middle" style="padding:16px 16px 16px ${item.imageUrl ? "0" : "16px"};">
+            <div style="font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:${PALETTE.accentSecondary};margin-bottom:6px;">
+              ${escapeHtml(item.categoryName)}${badge}
+            </div>
+            <div style="font-family:Georgia,'Times New Roman',serif;font-size:17px;font-weight:500;line-height:1.3;color:${PALETTE.textPrimary};margin-bottom:8px;">
+              ${escapeHtml(item.title)}
+            </div>
+            <div style="font-family:'Courier New',Courier,monospace;font-size:15px;font-weight:700;color:${PALETTE.textPrimary};margin-bottom:12px;">
+              From ${escapeHtml(priceLabel)}
+            </div>
+            <a href="${escapeHtml(item.productUrl)}" style="display:inline-block;border:1px solid ${PALETTE.bgDark};color:${PALETTE.textPrimary};text-decoration:none;padding:7px 14px;font-size:10px;font-weight:600;letter-spacing:1.6px;text-transform:uppercase;">
+              View Piece
+            </a>
+          </td>
+        </tr>
+      </table>`;
+    })
+    .join("");
+
+  const lowestPriceItem = topItems[0];
+  const lowestPriceText = lowestPriceItem
+    ? ` starting from ${formatMoney(lowestPriceItem.price, lowestPriceItem.currency ?? "USD")}`
+    : "";
+
+  const html = wrapEmailLayout({
+    title: `${input.totalNewCount} New Arrivals — Best-Priced Picks`,
+    preheader: `${input.totalNewCount} new pieces just arrived${lowestPriceText}. See our ${topItems.length} best-priced picks inside.`,
+    appUrl: input.appUrl,
+    bodyHtml: `
+      <div style="font-size:10px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;color:${PALETTE.accentPrimary};margin-bottom:8px;">
+        New Arrivals &middot; ${input.totalNewCount} Pieces Added
+      </div>
+      <h1 style="font-family:Georgia,'Times New Roman',serif;font-size:28px;font-weight:500;margin:0 0 12px 0;line-height:1.2;color:${PALETTE.textPrimary};">
+        Our best-priced new picks.
+      </h1>
+      <p style="font-size:14px;line-height:1.65;color:${PALETTE.textMuted};margin:0 0 22px 0;">
+        ${input.totalNewCount} new pieces have just joined the collection. Rather than cluttering your inbox, here are the ${topItems.length} best-priced highlights from this drop.
+      </p>
+      ${cardsHtml}
+      <div style="margin-top:24px;">
+        <a href="${escapeHtml(input.shopUrl)}" style="display:inline-block;background-color:${PALETTE.bgDark};color:${PALETTE.textInverse};text-decoration:none;padding:14px 28px;font-size:11px;font-weight:600;letter-spacing:2px;text-transform:uppercase;">
+          Explore All New Arrivals
+        </a>
+      </div>
+      <p style="margin:28px 0 0 0;padding-top:16px;border-top:1px solid ${PALETTE.border};font-size:11px;line-height:1.6;color:${PALETTE.textMuted};">
+        You received this summary digest because you subscribed to new listing alerts.
+        <a href="${escapeHtml(input.unsubscribeUrl)}" style="color:${PALETTE.textPrimary};text-decoration:underline;">Unsubscribe</a>.
+      </p>
+    `,
+  });
+
+  return {
+    subject: `${input.totalNewCount} New Arrivals — Best-Priced Picks Inside | ${BRAND.name}`,
+    html,
+  };
+}
+
 export function renderNewsletterWelcomeEmail(input: {
   unsubscribeUrl: string;
   shopUrl: string;

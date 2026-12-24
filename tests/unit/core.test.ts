@@ -34,6 +34,7 @@ import {
   signAliExpressParams,
 } from "@tramea/supplier-aliexpress";
 import { DemoSandboxPaymentProvider, PaystackSandboxProvider } from "@tramea/payments";
+import { renderNewProductsDigestEmail } from "@tramea/notifications";
 
 describe("Decimal-safe money math", () => {
   it("avoids IEEE-754 floating-point drift (0.10 + 0.20 = 0.30)", () => {
@@ -375,5 +376,60 @@ describe("AliExpressPlaceholder & Payment Webhook Security", () => {
     const other = calculateOrderTax("Kenya", "100.00", "7.50");
     expect(other.collectedAtCheckout).toBe(false);
     expect(other.taxAmount).toBe("0.00");
+  });
+});
+
+describe("Collective New Arrivals Digest Email", () => {
+  it("renders a single summary email capped at 3 picks with Best Price badge and unsubscribe link", () => {
+    const email = renderNewProductsDigestEmail({
+      totalNewCount: 10,
+      items: [
+        {
+          title: "Acetate Hair Claw & Clip",
+          categoryName: "Accessories",
+          price: "11.95",
+          currency: "USD",
+          imageUrl: "https://example.com/1.jpg",
+          productUrl: "https://tramea.example/product/claw",
+        },
+        {
+          title: "Minimalist Gold Hoop",
+          categoryName: "Jewelry",
+          price: "14.50",
+          currency: "USD",
+          imageUrl: "https://example.com/2.jpg",
+          productUrl: "https://tramea.example/product/hoop",
+        },
+        {
+          title: "Silk Scarf",
+          categoryName: "Accessories",
+          price: "18.99",
+          currency: "USD",
+          imageUrl: null,
+          productUrl: "https://tramea.example/product/scarf",
+        },
+        {
+          title: "Should Be Omitted",
+          categoryName: "Clothing",
+          price: "89.00",
+          currency: "USD",
+          imageUrl: null,
+          productUrl: "https://tramea.example/product/omitted",
+        },
+      ],
+      shopUrl: "https://tramea.example/shop?sort=newest",
+      unsubscribeUrl: "https://tramea.example/api/newsletter/unsubscribe?email=a@b.com",
+      appUrl: "https://tramea.example",
+    });
+
+    expect(email.subject).toContain("10 New Arrivals");
+    expect(email.html).toContain("Acetate Hair Claw &amp; Clip");
+    expect(email.html).toContain("Minimalist Gold Hoop");
+    expect(email.html).toContain("Silk Scarf");
+    expect(email.html).not.toContain("Should Be Omitted");
+    expect(email.html).toContain("Best Price");
+    expect(email.html).toContain("$11.95");
+    expect(email.html).toContain("Explore All New Arrivals");
+    expect(email.html).toContain("Unsubscribe");
   });
 });
