@@ -7,6 +7,7 @@ import { ArrowRight, Heart, Menu, Search, ShoppingBag, User, X } from "lucide-re
 import { TrameaIcon } from "@tramea/ui";
 import { useCart } from "./cart-provider";
 import { CurrencySelector, useCurrency } from "./currency-provider";
+import { PriceSkeleton, Skeleton } from "./skeleton";
 
 interface LiveSearchItem {
   id: string;
@@ -35,7 +36,7 @@ export function StoreHeader({
   announcementText?: string;
 }) {
   const { cart, setDrawerOpen } = useCart();
-  const { formatRange } = useCurrency();
+  const { formatRange, currency, refreshing } = useCurrency();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -117,8 +118,8 @@ export function StoreHeader({
           </button>
 
           <Link href="/" className="flex items-center gap-2.5" aria-label="TRAMÉA Home">
-            <TrameaIcon className="h-8 w-8" />
-            <span className="font-serif text-[26px] font-semibold tracking-[0.22em] text-[#161311]">
+            <TrameaIcon className="h-7 w-7" />
+            <span className="font-serif text-[25px] font-normal tracking-[0.2em] text-[#161311]">
               TRAMÉA
             </span>
           </Link>
@@ -129,7 +130,7 @@ export function StoreHeader({
             <Link
               key={link.href}
               href={link.href}
-              className="text-[12px] font-medium uppercase tracking-[0.14em] text-[#161311] transition hover:text-[#a83823]"
+              className="text-[11px] font-normal uppercase tracking-[0.18em] text-[#161311]/85 transition hover:text-[#a83823]"
             >
               {link.label}
             </Link>
@@ -216,7 +217,18 @@ export function StoreHeader({
             {query.trim().length > 0 && (
               <div className="mt-3 border border-[#d6cec2] bg-[#fbf9f6]">
                 {searchLoading && searchResults.length === 0 ? (
-                  <p className="px-4 py-4 text-xs text-[#635a52]">Searching collection...</p>
+                  <div className="divide-y divide-[#ece6dc] px-4 py-1" aria-label="Loading search results">
+                    {[0, 1, 2].map((i) => (
+                      <div key={i} className="flex items-center gap-3 py-2.5">
+                        <Skeleton className="h-12 w-10 shrink-0" />
+                        <div className="flex-1 space-y-2">
+                          <Skeleton className="h-3.5 w-2/3" />
+                          <Skeleton className="h-2.5 w-1/3" />
+                        </div>
+                        <Skeleton className="h-3.5 w-14 shrink-0" />
+                      </div>
+                    ))}
+                  </div>
                 ) : searchResults.length === 0 ? (
                   <p className="px-4 py-4 text-xs text-[#635a52]">
                     No pieces found for &ldquo;{query.trim()}&rdquo;.
@@ -255,9 +267,17 @@ export function StoreHeader({
                                 )}
                               </p>
                             </div>
-                            <span className="shrink-0 font-mono text-xs font-semibold text-[#161311]">
-                              {formatRange(item.basePrice, item.maxPrice, item.currency)}
-                            </span>
+                            {(() => {
+                              const formatted = formatRange(item.basePrice, item.maxPrice, item.currency);
+                              if (formatted === null || (currency !== item.currency.toUpperCase() && refreshing)) {
+                                return <PriceSkeleton widthClass="w-16" />;
+                              }
+                              return (
+                                <span className="shrink-0 text-xs font-normal tabular-nums text-[#161311]">
+                                  {formatted}
+                                </span>
+                              );
+                            })()}
                           </Link>
                         </li>
                       ))}

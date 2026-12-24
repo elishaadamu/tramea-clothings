@@ -63,15 +63,15 @@ export async function CatalogView({
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#a83823]">
               TRAMÉA Collection
             </p>
-            <h1 className="mt-2 font-serif text-4xl font-medium sm:text-5xl">{title}</h1>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#635a52]">{description}</p>
-            <p className="mt-4 font-mono text-xs text-[#635a52]">
+            <h1 className="mt-2 font-serif text-4xl font-normal sm:text-5xl">{title}</h1>
+            <p className="mt-3 max-w-2xl text-sm font-light leading-relaxed text-[#635a52]">{description}</p>
+            <p className="mt-4 text-xs font-light uppercase tracking-[0.14em] text-[#786f66]">
               {result.total} {result.total === 1 ? "piece" : "pieces"} available
             </p>
           </div>
           {bannerImage && (
             <div className="hidden lg:col-span-4 lg:block">
-              <div className="aspect-[16/9] overflow-hidden border border-[#d6cec2] clip-corner-tr">
+              <div className="aspect-[16/9] overflow-hidden border border-[#e5ded3] bg-[#fbf9f6]">
                 <img src={bannerImage} alt={title} className="h-full w-full object-cover" />
               </div>
             </div>

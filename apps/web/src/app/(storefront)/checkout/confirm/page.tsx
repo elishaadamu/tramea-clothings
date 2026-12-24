@@ -77,7 +77,7 @@ function ConfirmContent() {
         </div>
       )}
       {state.status === "confirmed" && (
-        <div className="border border-[#d6cec2] bg-white p-10 sm:p-14 clip-corner-tr">
+        <div className="border border-[#e2dbd0] bg-white p-10 sm:p-14">
           <OrderConfirmedArtwork className="mx-auto h-28 w-28" />
           <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#2f5d46]">Payment Verified · Order Confirmed</p>
           <h1 className="mt-2 font-serif text-4xl font-medium">Thank you for your order.</h1>

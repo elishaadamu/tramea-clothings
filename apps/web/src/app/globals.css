@@ -42,7 +42,23 @@ body {
   outline-offset: 2px;
 }
 
-/* Smooth modern editorial marquee (zero JS frame loop, pauses on hover, accessible) */
+/* Calm neutral skeleton pulse (no harsh gradients) */
+@keyframes tramea-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+.tramea-skeleton {
+  background-color: #e4ddd2;
+  animation: tramea-skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+/* Whisper-quiet luxury editorial ticker */
 @keyframes tramea-marquee-scroll {
   from {
     transform: translate3d(0, 0, 0);
@@ -55,7 +71,7 @@ body {
 .tramea-marquee-track {
   display: flex;
   width: max-content;
-  animation: tramea-marquee-scroll var(--marquee-duration, 32s) linear infinite;
+  animation: tramea-marquee-scroll var(--marquee-duration, 56s) linear infinite;
   will-change: transform;
 }
 
@@ -68,7 +84,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tramea-marquee-track {
+  .tramea-marquee-track,
+  .tramea-skeleton {
     animation: none;
   }
 }

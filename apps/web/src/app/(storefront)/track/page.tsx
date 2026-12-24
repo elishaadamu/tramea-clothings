@@ -81,7 +81,7 @@ function TrackContent() {
               <p className="font-mono text-lg font-semibold">{data.orderNumber}</p>
               <p className="text-xs text-[#635a52]">Placed {new Date(data.placedAt).toLocaleDateString()} · {data.itemCount} item{data.itemCount > 1 ? "s" : ""} · {formatMoney(data.totalAmount, data.currency)}</p>
             </div>
-            <span className="clip-facet-badge bg-[#161311] px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#f7f4ef]">{data.statusLabel}</span>
+            <span className="bg-[#161311] px-3.5 py-1.5 text-[10px] font-medium uppercase tracking-[0.16em] text-[#f7f4ef]">{data.statusLabel}</span>
           </div>
           {data.shipment ? (
             <div>

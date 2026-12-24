@@ -5,6 +5,7 @@ import Link from "next/link";
 import { EmptyWishlistArtwork } from "@tramea/ui";
 import { useCart } from "@/components/cart-provider";
 import { useCurrency } from "@/components/currency-provider";
+import { PriceSkeleton, ProductGridSkeleton } from "@/components/skeleton";
 
 interface WishItem {
   id: string;
@@ -19,7 +20,7 @@ interface WishItem {
 
 export default function WishlistPage() {
   const { addToCart } = useCart();
-  const { format } = useCurrency();
+  const { format, currency, refreshing } = useCurrency();
   const [items, setItems] = useState<WishItem[]>([]);
   const [needsAuth, setNeedsAuth] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -57,7 +58,9 @@ export default function WishlistPage() {
       <h1 className="mt-2 font-serif text-4xl font-medium">Wishlist</h1>
 
       {loading ? (
-        <p className="mt-10 text-sm text-[#635a52]">Loading your wishlist...</p>
+        <div className="mt-10">
+          <ProductGridSkeleton count={4} />
+        </div>
       ) : needsAuth ? (
         <div className="mt-12 flex flex-col items-center border border-[#d6cec2] bg-white py-16 text-center">
           <EmptyWishlistArtwork className="mb-4 h-32 w-32" />
@@ -85,7 +88,13 @@ export default function WishlistPage() {
               <div className="p-4">
                 <p className="text-[10px] uppercase tracking-[0.14em] text-[#635a52]">{it.categoryName}</p>
                 <Link href={`/product/${it.slug}`} className="mt-1 block text-sm font-medium">{it.title}</Link>
-                <p className="mt-1 font-mono text-xs font-semibold">{format(it.basePrice, "USD")}</p>
+                {(() => {
+                  const formatted = format(it.basePrice, "USD");
+                  if (formatted === null || (currency !== "USD" && refreshing)) {
+                    return <div className="mt-1"><PriceSkeleton widthClass="w-16" /></div>;
+                  }
+                  return <p className="mt-1 text-xs font-normal tabular-nums">{formatted}</p>;
+                })()}
                 <div className="mt-3 flex gap-2">
                   {it.firstVariantId && (
                     <button

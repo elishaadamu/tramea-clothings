@@ -33,6 +33,7 @@ import {
   X,
 } from "lucide-react";
 import { formatMoney } from "@tramea/shared";
+import { Skeleton } from "./skeleton";
 import { MiterlineIcon } from "@tramea/ui";
 
 interface AdminSearchResponse {
@@ -339,7 +340,17 @@ export function AdminShell({
               {searchFocused && adminQuery.trim().length > 0 && (
                 <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-[70vh] overflow-y-auto border border-[#161311] bg-[#fbf9f6] text-xs">
                   {searchLoading && !searchData ? (
-                    <p className="px-4 py-3 text-[#635a52]">Searching store records...</p>
+                    <div className="space-y-2 p-3" aria-label="Loading search results">
+                      {[0, 1, 2].map((i) => (
+                        <div key={i} className="flex items-center gap-2.5">
+                          <Skeleton className="h-8 w-7 shrink-0" />
+                          <div className="flex-1 space-y-1.5">
+                            <Skeleton className="h-3 w-2/3" />
+                            <Skeleton className="h-2.5 w-1/3" />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   ) : totalMatches === 0 ? (
                     <p className="px-4 py-3 text-[#635a52]">
                       No matches for &ldquo;{adminQuery.trim()}&rdquo;.
@@ -496,11 +507,11 @@ export function AdminShell({
               )}
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.12em]">
-            <span className="clip-facet-badge bg-[#f5ebdc] px-3 py-1 text-[#7c4f0b]">
+          <div className="flex flex-wrap items-center gap-2 text-[10px] font-medium uppercase tracking-[0.12em]">
+            <span className="bg-[#f5ebdc] px-3 py-1 text-[#7c4f0b]">
               DEMO / MOCK MODE
             </span>
-            <span className="clip-facet-badge bg-[#ede8df] px-3 py-1 font-mono text-[#3f3833]">
+            <span className="bg-[#ede8df] px-3 py-1 font-mono text-[#3f3833]">
               QUEUE: {queueMode === "BULLMQ" ? "REDIS/BULLMQ" : "INLINE DEMO"}
             </span>
           </div>

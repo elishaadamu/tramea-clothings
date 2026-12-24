@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import { EmptyBagArtwork } from "@tramea/ui";
 import { useCurrency } from "./currency-provider";
+import { PriceSkeleton } from "./skeleton";
 
 export interface CartItemView {
   id: string;
@@ -49,7 +50,7 @@ const emptyCart: CartState = { id: null, items: [], itemCount: 0, subtotal: "0.0
 const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const { format } = useCurrency();
+  const { format, currency, refreshing } = useCurrency();
   const [cart, setCart] = useState<CartState>(emptyCart);
   const [loading, setLoading] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -262,9 +263,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                               <Plus className="h-3 w-3" />
                             </button>
                           </div>
-                          <span className="font-mono text-xs font-medium tabular-nums">
-                            {format(item.lineTotal, item.currency)}
-                          </span>
+                          {(() => {
+                            const formatted = format(item.lineTotal, item.currency);
+                            if (formatted === null || (currency !== item.currency.toUpperCase() && refreshing)) {
+                              return <PriceSkeleton widthClass="w-14" />;
+                            }
+                            return (
+                              <span className="text-xs font-normal tabular-nums">
+                                {formatted}
+                              </span>
+                            );
+                          })()}
                         </div>
                       </div>
                     </li>
@@ -277,9 +286,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
               <div className="border-t border-[#d6cec2] bg-[#ede8df] px-6 py-5">
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-[#635a52]">Subtotal</span>
-                  <span className="font-mono font-semibold tabular-nums">
-                    {format(cart.subtotal, cart.currency)}
-                  </span>
+                  {(() => {
+                    const formatted = format(cart.subtotal, cart.currency);
+                    if (formatted === null || (currency !== cart.currency.toUpperCase() && refreshing)) {
+                      return <PriceSkeleton widthClass="w-16" />;
+                    }
+                    return (
+                      <span className="text-sm font-medium tabular-nums">
+                        {formatted}
+                      </span>
+                    );
+                  })()}
                 </div>
                 <p className="mt-1 text-[11px] text-[#635a52]">
                   Shipping and promo codes calculated at checkout.

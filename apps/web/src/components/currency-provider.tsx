@@ -15,6 +15,7 @@ import {
   multiplyMoneyByFactor,
   type DisplayCurrency,
 } from "@tramea/shared";
+import { PriceSkeleton } from "./skeleton";
 
 const STORAGE_KEY = "tramea_currency";
 
@@ -31,20 +32,22 @@ interface CurrencyContextValue {
   currency: DisplayCurrency;
   setCurrency: (next: DisplayCurrency) => void;
   currencies: readonly DisplayCurrency[];
-  rates: Record<DisplayCurrency, string>;
+  rates: Record<DisplayCurrency, string> | null;
+  ratesLoaded: boolean;
+  isConverting: boolean;
   rateInfo: FxRateInfo;
   refreshing: boolean;
   refreshRates: (manual?: boolean) => Promise<void>;
-  convert: (amount: string | number, fromCurrency?: string) => string;
-  format: (amount: string | number, fromCurrency?: string) => string;
+  convert: (amount: string | number, fromCurrency?: string) => string | null;
+  format: (amount: string | number, fromCurrency?: string) => string | null;
   formatRange: (
     minAmount: string | number,
     maxAmount?: string | null,
     fromCurrency?: string
-  ) => string;
+  ) => string | null;
 }
 
-function buildFallbackRates(): Record<DisplayCurrency, string> {
+function buildReferenceRates(): Record<DisplayCurrency, string> {
   const out = {} as Record<DisplayCurrency, string>;
   for (const code of DISPLAY_CURRENCIES) {
     out[code] = DISPLAY_CURRENCY_META[code].defaultRateFromUsd;
@@ -61,18 +64,18 @@ const CurrencyContext = createContext<CurrencyContextValue | null>(null);
 
 export function CurrencyProvider({ children }: { children: React.ReactNode }) {
   const [currency, setCurrencyState] = useState<DisplayCurrency>("USD");
-  const [rates, setRates] = useState<Record<DisplayCurrency, string>>(buildFallbackRates);
+  const [rates, setRates] = useState<Record<DisplayCurrency, string> | null>(null);
+  const [ratesLoaded, setRatesLoaded] = useState(false);
   const [rateInfo, setRateInfo] = useState<FxRateInfo>({
     source: "INITIALIZING",
-    providerLabel: "Loading live rates...",
+    providerLabel: "Syncing live rates...",
     rateDate: "",
     fetchedAt: null,
     isLive: false,
     nextPollSeconds: 60,
   });
-  const [refreshing, setRefreshing] = useState(false);
+  const [refreshing, setRefreshing] = useState(true);
 
-  // Restore saved user preference after hydration (avoids SSR mismatch)
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
@@ -105,7 +108,13 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch(manual ? "/api/fx-rates?refresh=1" : "/api/fx-rates", {
         cache: "no-store",
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        if (!ratesLoaded) {
+          setRates(buildReferenceRates());
+          setRatesLoaded(true);
+        }
+        return;
+      }
       const data = (await res.json()) as {
         rates?: Partial<Record<DisplayCurrency, string>>;
         source?: string;
@@ -116,7 +125,7 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
         nextPollSeconds?: number;
       };
       if (data.rates) {
-        const merged = buildFallbackRates();
+        const merged = buildReferenceRates();
         for (const code of DISPLAY_CURRENCIES) {
           const val = data.rates[code];
           if (typeof val === "string" && /^\d+(\.\d+)?$/.test(val) && Number(val) > 0) {
@@ -125,6 +134,7 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
         }
         merged.USD = "1.00";
         setRates(merged);
+        setRatesLoaded(true);
       }
       setRateInfo({
         source: data.source ?? "UNKNOWN",
@@ -135,11 +145,13 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
         nextPollSeconds: data.nextPollSeconds ?? 60,
       });
     } catch {
-      // Preserve last valid rates silently on transient network blip
+      // Never overwrite valid rates; only settle initial state if nothing loaded yet
+      setRates((prev) => prev ?? buildReferenceRates());
+      setRatesLoaded(true);
     } finally {
       setRefreshing(false);
     }
-  }, []);
+  }, [ratesLoaded]);
 
   useEffect(() => {
     void refreshRates(false);
@@ -161,14 +173,19 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [refreshRates]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Only show skeleton loaders when a currency conversion actually needs live FX rates
+  const isConverting = currency !== "USD" && (!ratesLoaded || !rates);
 
   const convert = useCallback(
-    (amount: string | number, fromCurrency = "USD"): string => {
+    (amount: string | number, fromCurrency = "USD"): string | null => {
       const source = fromCurrency.toUpperCase();
       const raw = typeof amount === "number" ? amount.toFixed(2) : String(amount).trim();
       if (!/^-?\d+(\.\d+)?$/.test(raw)) return "0.00";
       if (source === currency) return raw;
+      if (!ratesLoaded || !rates) return null;
 
       const targetRateStr = rates[currency] ?? "1.00";
       if (source === "USD") {
@@ -181,21 +198,26 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
       }
       return multiplyMoneyByFactor(raw, (targetRateNum / sourceRateNum).toFixed(6));
     },
-    [currency, rates]
+    [currency, rates, ratesLoaded]
   );
 
   const format = useCallback(
-    (amount: string | number, fromCurrency = "USD"): string => {
-      return formatMoney(convert(amount, fromCurrency), currency);
+    (amount: string | number, fromCurrency = "USD"): string | null => {
+      const converted = convert(amount, fromCurrency);
+      if (converted === null) return null;
+      return formatMoney(converted, currency);
     },
     [convert, currency]
   );
 
   const formatRange = useCallback(
-    (minAmount: string | number, maxAmount?: string | null, fromCurrency = "USD"): string => {
+    (minAmount: string | number, maxAmount?: string | null, fromCurrency = "USD"): string | null => {
       const minStr = format(minAmount, fromCurrency);
+      if (minStr === null) return null;
       if (!maxAmount || Number(maxAmount) <= Number(minAmount)) return minStr;
-      return `${minStr} – ${format(maxAmount, fromCurrency)}`;
+      const maxStr = format(maxAmount, fromCurrency);
+      if (maxStr === null) return null;
+      return `${minStr} – ${maxStr}`;
     },
     [format]
   );
@@ -206,6 +228,8 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
       setCurrency,
       currencies: DISPLAY_CURRENCIES,
       rates,
+      ratesLoaded,
+      isConverting,
       rateInfo,
       refreshing,
       refreshRates,
@@ -213,7 +237,7 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
       format,
       formatRange,
     }),
-    [currency, setCurrency, rates, rateInfo, refreshing, refreshRates, convert, format, formatRange]
+    [currency, setCurrency, rates, ratesLoaded, isConverting, rateInfo, refreshing, refreshRates, convert, format, formatRange]
   );
 
   return <CurrencyContext.Provider value={value}>{children}</CurrencyContext.Provider>;
@@ -229,13 +253,19 @@ export function Price({
   amount,
   from = "USD",
   className,
+  skeletonWidth = "w-14",
 }: {
   amount: string | number;
   from?: string;
   className?: string;
+  skeletonWidth?: string;
 }) {
-  const { format } = useCurrency();
-  return <span className={className}>{format(amount, from)}</span>;
+  const { format, refreshing, currency } = useCurrency();
+  const formatted = format(amount, from);
+  if (formatted === null || (currency !== from.toUpperCase() && refreshing)) {
+    return <PriceSkeleton widthClass={skeletonWidth} />;
+  }
+  return <span className={className}>{formatted}</span>;
 }
 
 export function CurrencySelector({
@@ -255,10 +285,10 @@ export function CurrencySelector({
         aria-label="Select display currency"
         className={
           dark
-            ? "cursor-pointer border border-[#2e2925] bg-[#211d1a] px-2.5 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#f7f4ef] focus:border-[#8e6e3f] focus:outline-none"
+            ? "cursor-pointer border border-[#2e2925] bg-[#211d1a] px-2.5 py-1.5 text-[11px] font-normal uppercase tracking-[0.12em] text-[#f7f4ef] focus:border-[#8e6e3f] focus:outline-none"
             : compact
-            ? "cursor-pointer border border-[#d6cec2] bg-white px-2 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#161311] hover:border-[#161311] focus:border-[#a83823] focus:outline-none"
-            : "cursor-pointer border border-[#b5aa9a] bg-white px-3 py-2 font-mono text-xs font-medium text-[#161311] focus:border-[#161311] focus:outline-none"
+            ? "cursor-pointer border border-[#ded7cd] bg-white px-2 py-1 text-[11px] font-normal uppercase tracking-[0.1em] text-[#161311] hover:border-[#161311] focus:border-[#a83823] focus:outline-none"
+            : "cursor-pointer border border-[#b5aa9a] bg-white px-3 py-2 text-xs font-normal text-[#161311] focus:border-[#161311] focus:outline-none"
         }
       >
         {currencies.map((code) => (

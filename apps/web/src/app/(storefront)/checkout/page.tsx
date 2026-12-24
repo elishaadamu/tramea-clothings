@@ -13,6 +13,7 @@ import {
 } from "@tramea/shared";
 import { useCart } from "@/components/cart-provider";
 import { useCurrency } from "@/components/currency-provider";
+import { PriceSkeleton, Skeleton } from "@/components/skeleton";
 
 interface SavedAddress {
   id: string;
@@ -30,9 +31,10 @@ interface SavedAddress {
 
 export default function CheckoutPage() {
   const { cart, refreshCart } = useCart();
-  const { currency, format } = useCurrency();
+  const { currency, format, refreshing } = useCurrency();
   const router = useRouter();
   const [signedIn, setSignedIn] = useState(false);
+  const [loadingAccount, setLoadingAccount] = useState(true);
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<string>("NEW");
   const [saveAddress, setSaveAddress] = useState(true);
@@ -115,6 +117,8 @@ export default function CheckoutPage() {
         }
       } catch {
         // Guest checkout remains available
+      } finally {
+        setLoadingAccount(false);
       }
     })();
   }, []);
@@ -264,7 +268,12 @@ export default function CheckoutPage() {
               2. Delivery Address
             </legend>
 
-            {savedAddresses.length > 0 && (
+            {loadingAccount ? (
+              <div className="mb-5 grid gap-2.5 sm:grid-cols-2" aria-label="Loading saved addresses">
+                <Skeleton className="h-20 w-full" />
+                <Skeleton className="h-20 w-full" />
+              </div>
+            ) : savedAddresses.length > 0 && (
               <div className="mb-5 space-y-2.5">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#635a52]">
                   Your Saved Addresses
@@ -483,23 +492,35 @@ export default function CheckoutPage() {
           </div>
 
           <div className="mt-5 space-y-2.5 border-t border-[#d6cec2] pt-5 text-sm">
-            <div className="flex justify-between"><span className="text-[#635a52]">Subtotal</span><span className="font-mono">{format(cart.subtotal, "USD")}</span></div>
-            {Number(discountAmt) > 0 && (
-              <div className="flex justify-between text-[#2f5d46]"><span>Discount ({appliedCoupon?.code})</span><span className="font-mono">-{format(discountAmt, "USD")}</span></div>
-            )}
-            <div className="flex justify-between"><span className="text-[#635a52]">Shipping</span><span className="font-mono">{format(shippingAmt, "USD")}</span></div>
-            <div className="flex justify-between">
-              <span className="text-[#635a52]">{taxInfo.label}</span>
-              <span className="font-mono">{format(taxInfo.taxAmount, "USD")}</span>
-            </div>
-            <p className="text-[11px] leading-snug text-[#635a52]">{taxInfo.note}</p>
-            <div className="flex justify-between border-t border-[#161311] pt-3 text-base font-bold">
-              <span>Total</span>
-              <span className="font-mono tabular-nums">{format(totalAmt, "USD")}</span>
-            </div>
+            {(() => {
+              const fxWait = currency !== "USD" && refreshing;
+              const renderAmt = (val: string, prefix = "") => {
+                const f = format(val, "USD");
+                if (f === null || fxWait) return <PriceSkeleton widthClass="w-16" />;
+                return <span className="tabular-nums font-normal">{prefix}{f}</span>;
+              };
+              return (
+                <>
+                  <div className="flex justify-between"><span className="font-light text-[#635a52]">Subtotal</span>{renderAmt(cart.subtotal)}</div>
+                  {Number(discountAmt) > 0 && (
+                    <div className="flex justify-between text-[#2f5d46]"><span>Discount ({appliedCoupon?.code})</span>{renderAmt(discountAmt, "-")}</div>
+                  )}
+                  <div className="flex justify-between"><span className="font-light text-[#635a52]">Shipping</span>{renderAmt(shippingAmt)}</div>
+                  <div className="flex justify-between">
+                    <span className="font-light text-[#635a52]">{taxInfo.label}</span>
+                    {renderAmt(taxInfo.taxAmount)}
+                  </div>
+                  <p className="text-[11px] font-light leading-snug text-[#635a52]">{taxInfo.note}</p>
+                  <div className="flex justify-between border-t border-[#161311] pt-3 text-base font-medium">
+                    <span>Total</span>
+                    {renderAmt(totalAmt)}
+                  </div>
+                </>
+              );
+            })()}
             {currency !== "USD" && (
-              <p className="border border-[#d6cec2] bg-white px-3 py-2 text-[11px] text-[#635a52]">
-                Converted using live reference rate for display. Server settlement total in base USD: <strong className="font-mono text-[#161311]">{formatMoney(totalAmt, "USD")}</strong>.
+              <p className="border border-[#d6cec2] bg-white px-3 py-2 text-[11px] font-light text-[#635a52]">
+                Converted using live reference rate for display. Server settlement total in base USD: <strong className="font-medium text-[#161311]">{formatMoney(totalAmt, "USD")}</strong>.
               </p>
             )}
           </div>
@@ -507,10 +528,16 @@ export default function CheckoutPage() {
           <button
             type="submit"
             disabled={busy}
-            className="mt-6 flex w-full items-center justify-center gap-2 bg-[#a83823] py-4 text-xs font-semibold uppercase tracking-[0.16em] text-[#f7f4ef] transition hover:bg-[#8c2d1b] disabled:opacity-60"
+            className="mt-6 flex w-full items-center justify-center gap-2 bg-[#a83823] py-4 text-xs font-normal uppercase tracking-[0.18em] text-[#f7f4ef] transition hover:bg-[#8c2d1b] disabled:opacity-60"
           >
             <Lock className="h-3.5 w-3.5" />
-            {busy ? "Processing..." : `Complete Test Order · ${format(totalAmt, "USD")}`}
+            {busy ? (
+              "Processing..."
+            ) : format(totalAmt, "USD") === null || (currency !== "USD" && refreshing) ? (
+              <>Complete Test Order · <PriceSkeleton widthClass="w-16 opacity-40" /></>
+            ) : (
+              `Complete Test Order · ${format(totalAmt, "USD")}`
+            )}
           </button>
         </aside>
       </form>

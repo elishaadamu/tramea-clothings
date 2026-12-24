@@ -6,6 +6,7 @@ import { Check, Heart, Minus, Plus, Ruler, ShieldCheck, Star, Truck, X, ZoomIn }
 import { formatMoney } from "@tramea/shared";
 import { useCart } from "./cart-provider";
 import { useCurrency } from "./currency-provider";
+import { PriceSkeleton } from "./skeleton";
 import { isLightSwatch, resolveColorHex } from "@/lib/color-swatches";
 import { resolveSizeGuide } from "@/lib/size-guide";
 
@@ -56,7 +57,7 @@ interface ProductDetailProps {
 
 export function ProductDetailClient({ product }: ProductDetailProps) {
   const { addToCart, showToast } = useCart();
-  const { currency, format } = useCurrency();
+  const { currency, format, refreshing } = useCurrency();
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
@@ -296,7 +297,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
       <div className="grid gap-12 lg:grid-cols-12">
         {/* Image Gallery */}
         <div className="lg:col-span-7">
-          <div className="relative aspect-[3/4] w-full overflow-hidden border border-[#d6cec2] bg-[#ede8df] clip-corner-tr">
+          <div className="relative aspect-[3/4] w-full overflow-hidden border border-[#e5ded3] bg-[#f1ede6]">
             <img
               src={activeImage.url}
               alt={activeImage.altText}
@@ -344,28 +345,44 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6e542e]">
             {product.categoryName}
           </p>
-          <h1 className="mt-2 font-serif text-4xl font-medium leading-tight sm:text-5xl">
+          <h1 className="mt-2 font-serif text-3xl font-normal leading-tight sm:text-4xl lg:text-5xl">
             {product.title}
           </h1>
           {product.subtitle && (
-            <p className="mt-2 text-sm text-[#635a52]">{product.subtitle}</p>
+            <p className="mt-2 text-sm font-light text-[#635a52]">{product.subtitle}</p>
           )}
 
-          <div className="mt-5 flex flex-wrap items-baseline gap-3 border-b border-[#d6cec2] pb-5">
-            <span className="font-mono text-2xl font-semibold tabular-nums">
-              {format(activeVariant?.price ?? "0.00", activeVariant?.currency ?? "USD")}
-            </span>
-            {activeVariant?.compareAtPrice && (
-              <span className="font-mono text-sm tabular-nums text-[#635a52] line-through">
-                {format(activeVariant.compareAtPrice, activeVariant.currency)}
-              </span>
-            )}
+          <div className="mt-5 flex flex-wrap items-baseline gap-3 border-b border-[#e5ded3] pb-5">
+            {(() => {
+              const activeCurrency = activeVariant?.currency ?? "USD";
+              const formatted = format(activeVariant?.price ?? "0.00", activeCurrency);
+              const compareFormatted = activeVariant?.compareAtPrice
+                ? format(activeVariant.compareAtPrice, activeCurrency)
+                : null;
+              const loadingPrice =
+                formatted === null || (currency !== activeCurrency.toUpperCase() && refreshing);
+              if (loadingPrice) {
+                return <PriceSkeleton widthClass="h-7 w-28" />;
+              }
+              return (
+                <>
+                  <span className="text-2xl font-normal tabular-nums text-[#161311]">
+                    {formatted}
+                  </span>
+                  {compareFormatted && (
+                    <span className="text-sm font-light tabular-nums text-[#786f66] line-through">
+                      {compareFormatted}
+                    </span>
+                  )}
+                </>
+              );
+            })()}
             {currency !== (activeVariant?.currency ?? "USD") && activeVariant && (
-              <span className="font-mono text-[11px] text-[#635a52]">
+              <span className="text-[11px] font-light text-[#786f66]">
                 ({formatMoney(activeVariant.price, activeVariant.currency)} base)
               </span>
             )}
-            <span className="ml-auto font-mono text-[11px] text-[#635a52]">
+            <span className="ml-auto font-mono text-[10px] font-normal text-[#786f66]">
               SKU: {activeVariant?.sku ?? product.sku}
             </span>
           </div>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Heart } from "lucide-react";
 import { useCart } from "./cart-provider";
 import { useCurrency } from "./currency-provider";
+import { PriceSkeleton } from "./skeleton";
 import { isLightSwatch, resolveColorHex } from "@/lib/color-swatches";
 
 export interface ProductCardData {
@@ -30,7 +31,13 @@ export interface ProductCardData {
 
 export function ProductCard({ product }: { product: ProductCardData }) {
   const { showToast } = useCart();
-  const { format, formatRange } = useCurrency();
+  const { format, formatRange, currency, refreshing } = useCurrency();
+  const priceLabel = formatRange(product.basePrice, product.maxPrice, product.currency);
+  const compareLabel = product.compareAtPrice
+    ? format(product.compareAtPrice, product.currency)
+    : null;
+  const priceLoading =
+    priceLabel === null || (currency !== product.currency.toUpperCase() && refreshing);
   const [saved, setSaved] = useState(false);
   const [previewColor, setPreviewColor] = useState<string | null>(null);
 
@@ -63,7 +70,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
     <article className="group flex flex-col">
       <Link
         href={productHref}
-        className="relative aspect-[3/4] w-full overflow-hidden bg-[#ede8df] clip-corner-tr"
+        className="relative aspect-[3/4] w-full overflow-hidden bg-[#f0ece5]"
       >
         <img
           src={previewImage}
@@ -83,23 +90,23 @@ export function ProductCard({ product }: { product: ProductCardData }) {
           />
         )}
 
-        {/* Solid Facet Badges */}
+        {/* Clean minimal editorial badges */}
         <div className="absolute left-3 top-3 flex flex-col gap-1.5">
           {!product.inStock ? (
-            <span className="clip-facet-badge bg-[#8b1e24] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#f7f4ef]">
+            <span className="bg-[#8b1e24] px-2.5 py-1 text-[9px] font-medium uppercase tracking-[0.18em] text-[#fbf9f6]">
               Sold Out
             </span>
           ) : product.compareAtPrice ? (
-            <span className="clip-facet-badge bg-[#a83823] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#f7f4ef]">
-              Privilege
+            <span className="bg-[#a83823] px-2.5 py-1 text-[9px] font-medium uppercase tracking-[0.18em] text-[#fbf9f6]">
+              Private Sale
             </span>
           ) : product.isNewArrival ? (
-            <span className="clip-facet-badge bg-[#161311] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#f7f4ef]">
+            <span className="bg-[#161311] px-2.5 py-1 text-[9px] font-medium uppercase tracking-[0.18em] text-[#fbf9f6]">
               New
             </span>
           ) : product.isBestseller ? (
-            <span className="clip-facet-badge bg-[#6e542e] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#f7f4ef]">
-              Icon
+            <span className="bg-[#6e542e] px-2.5 py-1 text-[9px] font-medium uppercase tracking-[0.18em] text-[#fbf9f6]">
+              Bestseller
             </span>
           ) : null}
         </div>
@@ -116,25 +123,29 @@ export function ProductCard({ product }: { product: ProductCardData }) {
 
       <div className="mt-3.5 flex flex-1 flex-col justify-between">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#635a52]">
+          <p className="text-[10px] font-normal uppercase tracking-[0.18em] text-[#786f66]">
             {product.categoryName}
           </p>
           <Link
             href={productHref}
-            className="mt-1 block text-sm font-medium leading-snug text-[#161311] transition group-hover:text-[#a83823]"
+            className="mt-1 block text-[13px] font-normal leading-snug text-[#161311] transition group-hover:text-[#a83823]"
           >
             {product.title}
           </Link>
         </div>
 
-        <div className="mt-2.5 flex items-center justify-between">
+        <div className="mt-2 flex items-center justify-between">
           <div className="flex items-baseline gap-2">
-            <span className="font-mono text-xs font-semibold tabular-nums text-[#161311]">
-              {formatRange(product.basePrice, product.maxPrice, product.currency)}
-            </span>
-            {product.compareAtPrice && (
-              <span className="font-mono text-[11px] tabular-nums text-[#635a52] line-through">
-                {format(product.compareAtPrice, product.currency)}
+            {priceLoading ? (
+              <PriceSkeleton widthClass="w-16" />
+            ) : (
+              <span className="text-[13px] font-normal tabular-nums tracking-wide text-[#161311]">
+                {priceLabel}
+              </span>
+            )}
+            {product.compareAtPrice && !priceLoading && compareLabel && (
+              <span className="text-[11px] font-light tabular-nums text-[#786f66] line-through">
+                {compareLabel}
               </span>
             )}
           </div>

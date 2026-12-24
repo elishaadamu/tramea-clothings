@@ -70,7 +70,7 @@ export default function RegisterPage() {
 
   return (
     <div className="mx-auto flex min-h-[82vh] max-w-md flex-col justify-center px-6 py-16">
-      <div className="border border-[#d6cec2] bg-white p-9 clip-corner-tr">
+      <div className="border border-[#e2dbd0] bg-white p-9">
         <Link href="/" className="inline-flex items-center gap-2.5">
           <TrameaIcon className="h-7 w-7" />
           <span className="font-serif text-2xl font-semibold tracking-[0.2em]">TRAMÉA</span>

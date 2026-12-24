@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, ExternalLink, Pencil, Plus, Search, Sparkles, Star, Trash2, X } from "lucide-react";
 import { formatMoney } from "@tramea/shared";
 import { SIZE_GUIDE_OPTIONS, type SizeGuideType } from "@/lib/size-guide";
+import { Skeleton } from "@/components/skeleton";
 
 interface AdminVariantRow {
   id: string;
@@ -55,6 +56,7 @@ interface AdminProductRow {
 
 export default function AdminProductsPage() {
   const [products, setProducts] = useState<AdminProductRow[]>([]);
+  const [loadingList, setLoadingList] = useState(true);
   const [demoSupplierProductCount, setDemoSupplierProductCount] = useState(0);
   const [categories, setCategories] = useState<Array<{ id: string; name: string }>>([]);
   const [filter, setFilter] = useState<"ALL" | "LIVE" | "FEATURED" | "DEMO">("ALL");
@@ -110,6 +112,7 @@ export default function AdminProductsPage() {
         if (refreshed) setEditing(refreshed);
       }
     }
+    setLoadingList(false);
   }
 
   useEffect(() => {
@@ -700,7 +703,28 @@ export default function AdminProductsPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-[#d6cec2]">
-            {filteredProducts.length === 0 ? (
+            {loadingList ? (
+              Array.from({ length: 5 }).map((_, idx) => (
+                <tr key={idx} aria-hidden="true">
+                  <td className="px-3 py-3"><Skeleton className="h-4 w-4" /></td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="h-12 w-10 shrink-0" />
+                      <div className="space-y-1.5">
+                        <Skeleton className="h-3.5 w-44" />
+                        <Skeleton className="h-2.5 w-24" />
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3"><Skeleton className="h-3 w-20" /></td>
+                  <td className="px-4 py-3"><Skeleton className="h-3 w-16" /></td>
+                  <td className="px-4 py-3"><Skeleton className="h-3 w-20" /></td>
+                  <td className="px-4 py-3"><Skeleton className="h-5 w-32" /></td>
+                  <td className="px-4 py-3"><Skeleton className="h-4 w-14" /></td>
+                  <td className="px-4 py-3"><Skeleton className="ml-auto h-4 w-24" /></td>
+                </tr>
+              ))
+            ) : filteredProducts.length === 0 ? (
               <tr>
                 <td colSpan={8} className="px-4 py-10 text-center text-[#635a52]">
                   No products in this view.

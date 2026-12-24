@@ -102,12 +102,7 @@ export function NewsletterModal() {
         if (e.target === e.currentTarget) dismiss();
       }}
     >
-      <div className="relative w-full max-w-md overflow-hidden border border-[#161311] bg-[#fbf9f6] p-8 clip-corner-tr">
-        {/* Solid architectural corner accent */}
-        <div
-          className="pointer-events-none absolute -right-8 -top-2 h-2.5 w-28 rotate-45 bg-[#a83823]"
-          aria-hidden="true"
-        />
+      <div className="relative w-full max-w-md border border-[#d6cec2] bg-[#fbf9f6] p-8 sm:p-10">
         <button
           type="button"
           onClick={dismiss}
@@ -126,7 +121,7 @@ export function NewsletterModal() {
 
         <h2
           id="newsletter-modal-title"
-          className="mt-4 font-serif text-3xl font-medium leading-tight text-[#161311]"
+          className="mt-4 font-serif text-3xl font-normal leading-tight text-[#161311]"
         >
           First look at every new arrival.
         </h2>

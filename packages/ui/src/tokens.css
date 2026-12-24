@@ -42,53 +42,23 @@
   --color-info: #3f3833;
   --color-info-bg: #e9e4dc;
 
-  /* Typography */
-  --font-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
-  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  /* Typography — timeless editorial womenswear pairing */
+  --font-serif: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-sans: "Jost", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  /* Radii (Architectural editorial sharpness) */
+  /* Radii (Clean tailored editorial sharpness) */
   --radius-none: 0px;
   --radius-sm: 2px;
 }
 
-/* Polygonal architectural clip-paths */
-.clip-chamfer-sm {
-  clip-path: polygon(
-    10px 0,
-    calc(100% - 10px) 0,
-    100% 10px,
-    100% calc(100% - 10px),
-    calc(100% - 10px) 100%,
-    10px 100%,
-    0 calc(100% - 10px),
-    0 10px
-  );
-}
-
-.clip-chamfer-lg {
-  clip-path: polygon(
-    24px 0,
-    calc(100% - 24px) 0,
-    100% 24px,
-    100% calc(100% - 24px),
-    calc(100% - 24px) 100%,
-    24px 100%,
-    0 calc(100% - 24px),
-    0 24px
-  );
-}
-
-.clip-corner-tr {
-  clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 0 100%);
-}
-
-.clip-corner-bl {
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 28px 100%, 0 calc(100% - 28px));
-}
-
+/* Polygon clip-paths retired for clean architectural womenswear framing */
+.clip-chamfer-sm,
+.clip-chamfer-lg,
+.clip-corner-tr,
+.clip-corner-bl,
 .clip-facet-badge {
-  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  clip-path: none;
 }
 
 .tabular-nums {

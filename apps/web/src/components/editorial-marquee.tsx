@@ -1,33 +1,34 @@
 import React from "react";
 
+/**
+ * Refined, whisper-thin editorial ribbon for contemporary womenswear.
+ * Solid soft surfaces, light typography, slow glide, pause-on-hover, zero polygons.
+ */
 export function EditorialMarquee({
   items,
-  tone = "obsidian",
-  durationSeconds = 34,
+  tone = "ivory",
+  durationSeconds = 58,
   reverse = false,
 }: {
   items: readonly string[];
-  tone?: "obsidian" | "cinnabar" | "limestone";
+  tone?: "ivory" | "stone" | "obsidian";
   durationSeconds?: number;
   reverse?: boolean;
 }) {
-  const palette =
+  const styles =
     tone === "obsidian"
       ? {
-          wrap: "border-y border-[#2e2925] bg-[#161311] text-[#f7f4ef]",
-          diamond: "bg-[#a83823]",
-          sub: "text-[#ded0bc]",
+          wrap: "border-y border-[#2b2622] bg-[#191614] text-[#ebe5dc]",
+          sep: "text-[#9f8255]",
         }
-      : tone === "cinnabar"
+      : tone === "stone"
       ? {
-          wrap: "border-y border-[#8c2d1b] bg-[#a83823] text-[#fbf9f6]",
-          diamond: "bg-[#161311]",
-          sub: "text-[#fbf9f6]",
+          wrap: "border-y border-[#e2dbd0] bg-[#f1ede6] text-[#3a332e]",
+          sep: "text-[#8e6e3f]",
         }
       : {
-          wrap: "border-y border-[#d6cec2] bg-[#ede8df] text-[#161311]",
-          diamond: "bg-[#8e6e3f]",
-          sub: "text-[#161311]",
+          wrap: "border-y border-[#e6dfd5] bg-[#fbf9f6] text-[#3f3833]",
+          sep: "text-[#a83823]",
         };
 
   const track = (keyPrefix: string) => (
@@ -35,13 +36,12 @@ export function EditorialMarquee({
       {items.map((label, idx) => (
         <span
           key={`${keyPrefix}-${idx}`}
-          className={`inline-flex items-center gap-8 px-6 text-[11px] font-semibold uppercase tracking-[0.26em] sm:text-[12px] ${palette.sub}`}
+          className="inline-flex items-center gap-7 px-5 text-[11px] font-normal uppercase tracking-[0.26em]"
         >
           <span className="whitespace-nowrap">{label}</span>
-          <span
-            className={`inline-block h-2 w-2 shrink-0 rotate-45 ${palette.diamond}`}
-            aria-hidden="true"
-          />
+          <span className={`font-serif text-sm leading-none ${styles.sep}`} aria-hidden="true">
+            ·
+          </span>
         </span>
       ))}
     </div>
@@ -49,7 +49,7 @@ export function EditorialMarquee({
 
   return (
     <div
-      className={`tramea-marquee overflow-hidden py-4 select-none ${palette.wrap}`}
+      className={`tramea-marquee overflow-hidden py-3.5 select-none ${styles.wrap}`}
       role="region"
       aria-label="House highlights"
     >

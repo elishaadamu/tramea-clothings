@@ -6,10 +6,11 @@ import { Minus, Plus, Trash2 } from "lucide-react";
 import { EmptyBagArtwork } from "@tramea/ui";
 import { useCart } from "@/components/cart-provider";
 import { useCurrency } from "@/components/currency-provider";
+import { PriceSkeleton } from "@/components/skeleton";
 
 export default function CartPage() {
   const { cart, loading, updateQuantity, removeItem } = useCart();
-  const { format } = useCurrency();
+  const { format, currency, refreshing } = useCurrency();
 
   return (
     <div className="mx-auto max-w-[1200px] px-6 py-14 lg:px-10">
@@ -50,9 +51,17 @@ export default function CartPage() {
                         </Link>
                         <p className="mt-1 text-xs text-[#635a52]">{item.variantTitle} · SKU {item.sku}</p>
                       </div>
-                      <span className="font-mono text-sm font-semibold tabular-nums">
-                        {format(item.lineTotal, item.currency)}
-                      </span>
+                      {(() => {
+                        const formatted = format(item.lineTotal, item.currency);
+                        if (formatted === null || (currency !== item.currency.toUpperCase() && refreshing)) {
+                          return <PriceSkeleton widthClass="w-16" />;
+                        }
+                        return (
+                          <span className="text-sm font-normal tabular-nums">
+                            {formatted}
+                          </span>
+                        );
+                      })()}
                     </div>
                     <div className="mt-4 flex items-center justify-between">
                       <div className="flex items-center border border-[#b5aa9a] bg-white">
@@ -95,9 +104,17 @@ export default function CartPage() {
             <div className="mt-5 space-y-3 border-b border-[#d6cec2] pb-5 text-sm">
               <div className="flex justify-between">
                 <span className="text-[#635a52]">Subtotal</span>
-                <span className="font-mono font-semibold tabular-nums">
-                  {format(cart.subtotal, cart.currency)}
-                </span>
+                {(() => {
+                  const formatted = format(cart.subtotal, cart.currency);
+                  if (formatted === null || (currency !== cart.currency.toUpperCase() && refreshing)) {
+                    return <PriceSkeleton widthClass="w-20" />;
+                  }
+                  return (
+                    <span className="text-sm font-medium tabular-nums">
+                      {formatted}
+                    </span>
+                  );
+                })()}
               </div>
               <div className="flex justify-between text-xs text-[#635a52]">
                 <span>Shipping</span>

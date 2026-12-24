@@ -7,6 +7,7 @@ import { DISPLAY_CURRENCY_META } from "@tramea/shared";
 import { authClient } from "@/lib/auth-client";
 import { PasswordInput } from "@/components/password-input";
 import { useCurrency } from "@/components/currency-provider";
+import { Skeleton } from "@/components/skeleton";
 
 interface AddressSummary {
   id: string;
@@ -58,7 +59,7 @@ function resizeImageToDataUrl(file: File): Promise<string> {
 }
 
 export default function AccountProfilePage() {
-  const { currency, setCurrency, currencies, rates, rateInfo } = useCurrency();
+  const { currency, setCurrency, currencies, rates, ratesLoaded, refreshing, rateInfo } = useCurrency();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [name, setName] = useState("");
@@ -72,6 +73,7 @@ export default function AccountProfilePage() {
   const [addressCount, setAddressCount] = useState(0);
 
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [loadingProfile, setLoadingProfile] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -113,6 +115,8 @@ export default function AccountProfilePage() {
       const list = a?.addresses ?? [];
       setAddressCount(list.length);
       setDefaultAddress(list.find((x) => x.isDefaultShipping) ?? list[0] ?? null);
+    }).finally(() => {
+      setLoadingProfile(false);
     });
   }, []);
 
@@ -210,6 +214,22 @@ export default function AccountProfilePage() {
       </div>
 
       {/* Personal Details & Photo */}
+      {loadingProfile ? (
+        <div className="space-y-5 border border-[#e2dbd0] bg-white p-7" aria-label="Loading profile">
+          <div className="flex items-center gap-4">
+            <Skeleton className="h-20 w-20 shrink-0" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-8 w-32" />
+              <Skeleton className="h-7 w-full max-w-sm" />
+            </div>
+          </div>
+          <Skeleton className="h-10 w-full" />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </div>
+        </div>
+      ) : (
       <form onSubmit={saveProfile} className="space-y-6 border border-[#d6cec2] bg-white p-7">
         <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#6e542e]">
           Profile Photo &amp; Personal Details
@@ -325,6 +345,7 @@ export default function AccountProfilePage() {
           {savingProfile ? "Saving..." : "Save Profile"}
         </button>
       </form>
+      )}
 
       {/* Currency & Saved Address Quick Controls */}
       <div className="grid gap-6 sm:grid-cols-2">
@@ -347,9 +368,13 @@ export default function AccountProfilePage() {
               </option>
             ))}
           </select>
-          <p className="font-mono text-[10px] text-[#635a52]">
-            $1 = {rates[currency]} {currency} ({rateInfo.isLive ? "Live FX" : "Reference"})
-          </p>
+          {!ratesLoaded || !rates || refreshing ? (
+            <Skeleton className="h-3 w-36" />
+          ) : (
+            <p className="text-[11px] font-light tabular-nums text-[#635a52]">
+              $1 = {rates[currency]} {currency} ({rateInfo.isLive ? "Live FX" : "Reference"})
+            </p>
+          )}
         </section>
 
         <section className="flex flex-col justify-between space-y-3 border border-[#d6cec2] bg-white p-6">
