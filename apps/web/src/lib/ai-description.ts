@@ -64,7 +64,7 @@ export async function generateEditorialCopy(
     input.variants && input.variants.length > 0 ? input.variants.slice(0, 14).join(", ") : "";
 
   const prompt = [
-    "Write luxury editorial ecommerce copy for TRAMÉA (an international women's fashion house selling clothing, silk lingerie, virgin human hair extensions & wigs, and accessories).",
+    "Write luxury editorial ecommerce copy for TRAMÉA (an international women's fashion house selling clothing, silk lingerie, virgin human hair extensions & wigs, jewelry, and accessories).",
     'Return ONLY valid JSON with keys "subtitle" (max 10 words, refined and minimal) and "description" (2 concise paragraphs, 70-120 words total, plain text with a blank line between paragraphs, no markdown bullets, no emojis).',
     "Rules: Never mention AliExpress, dropshipping, suppliers, SKU numbers, Mainland China, origin countries, or shipping times. Do not invent exact fabric percentages or donor claims unless listed below. Keep the tone elevated, architectural, and calm.",
     `Product Title: ${title}`,

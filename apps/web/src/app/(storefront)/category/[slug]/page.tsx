@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { db } from "@tramea/database";
 import { CatalogView } from "@/components/catalog-view";
+import { ensureCoreCategories } from "@/lib/core-categories";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,7 @@ export default async function CategoryPage({
 }) {
   const { slug } = await params;
   const sp = await searchParams;
+  if (slug === "jewelry") await ensureCoreCategories();
   const category = await db.category.findFirst({
     where: { slug, isActive: true },
     include: {

@@ -87,9 +87,11 @@ export default function AdminProductsPage() {
   const [savingEdit, setSavingEdit] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
 
-  // Delete modals
+  // Delete modals & bulk selection
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [pendingDelete, setPendingDelete] = useState<AdminProductRow | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkSelectedDeleteOpen, setBulkSelectedDeleteOpen] = useState(false);
   const [includeDemoSupplierProducts, setIncludeDemoSupplierProducts] = useState(true);
   const [deleting, setDeleting] = useState(false);
 
@@ -136,6 +138,39 @@ export default function AdminProductsPage() {
     () => demoProducts.reduce((sum, p) => sum + (p.demoOrderCount > 0 ? 1 : 0), 0),
     [demoProducts]
   );
+
+  const selectedProducts = useMemo(
+    () => products.filter((p) => selectedIds.includes(p.id)),
+    [products, selectedIds]
+  );
+  const selectedDeletableProducts = useMemo(
+    () => selectedProducts.filter((p) => p.liveOrderCount === 0),
+    [selectedProducts]
+  );
+  const selectedLockedProducts = useMemo(
+    () => selectedProducts.filter((p) => p.liveOrderCount > 0),
+    [selectedProducts]
+  );
+  const selectedWithDemoOrders = useMemo(
+    () => selectedDeletableProducts.filter((p) => p.demoOrderCount > 0),
+    [selectedDeletableProducts]
+  );
+  const allFilteredSelected =
+    filteredProducts.length > 0 && filteredProducts.every((p) => selectedIds.includes(p.id));
+
+  function toggleSelectAllFiltered() {
+    if (allFilteredSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(filteredProducts.map((p) => p.id));
+    }
+  }
+
+  function toggleSelectOne(id: string) {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  }
 
   function openEditModal(p: AdminProductRow) {
     setEditing(p);
@@ -350,6 +385,7 @@ export default function AdminProductsPage() {
             ? ` Cleaned up ${d.deletedDemoOrders} empty demo order${d.deletedDemoOrders === 1 ? "" : "s"}.`
             : "";
         setMsg({ kind: "ok", text: `Deleted "${pendingDelete.title}".${extra}` });
+        setSelectedIds((prev) => prev.filter((id) => id !== pendingDelete.id));
         await load();
       }
       setPendingDelete(null);
@@ -398,6 +434,52 @@ export default function AdminProductsPage() {
         await load();
       }
       setBulkDeleteOpen(false);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  async function confirmBulkDeleteSelected() {
+    const idsToDelete = selectedDeletableProducts.map((p) => p.id);
+    if (idsToDelete.length === 0) {
+      setBulkSelectedDeleteOpen(false);
+      return;
+    }
+    setDeleting(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/admin/products", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ids: idsToDelete,
+          forceDemoOrders: true,
+        }),
+      });
+      const d = (await res.json()) as {
+        error?: string;
+        deletedProducts?: number;
+        deletedDemoOrders?: number;
+        skippedProducts?: Array<{ title: string }>;
+      };
+      if (!res.ok) {
+        setMsg({ kind: "err", text: d.error ?? "Failed to delete selected products." });
+      } else {
+        const count = d.deletedProducts ?? 0;
+        const parts = [`Deleted ${count} selected product${count === 1 ? "" : "s"}`];
+        if (d.deletedDemoOrders) {
+          parts.push(`cleaned up ${d.deletedDemoOrders} demo order${d.deletedDemoOrders === 1 ? "" : "s"}`);
+        }
+        const totalSkipped = (d.skippedProducts?.length ?? 0) + selectedLockedProducts.length;
+        const skippedNote =
+          totalSkipped > 0
+            ? ` Skipped ${totalSkipped} product${totalSkipped === 1 ? "" : "s"} linked to live customer orders.`
+            : "";
+        setMsg({ kind: "ok", text: `${parts.join(", ")}.${skippedNote}` });
+        setSelectedIds([]);
+        await load();
+      }
+      setBulkSelectedDeleteOpen(false);
     } finally {
       setDeleting(false);
     }
@@ -457,7 +539,10 @@ export default function AdminProductsPage() {
             <button
               key={tab}
               type="button"
-              onClick={() => setFilter(tab)}
+              onClick={() => {
+                setFilter(tab);
+                setSelectedIds([]);
+              }}
               className={`border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] ${
                 filter === tab
                   ? "border-[#161311] bg-[#161311] text-[#f7f4ef]"
@@ -506,10 +591,49 @@ export default function AdminProductsPage() {
         </form>
       )}
 
+      {/* Bulk Selection Bar */}
+      {selectedIds.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border border-[#8b1e24] bg-[#fdf4f4] px-4 py-2.5 text-xs">
+          <p className="font-semibold text-[#161311]">
+            {selectedIds.length} product{selectedIds.length === 1 ? "" : "s"} selected
+            {selectedLockedProducts.length > 0 && (
+              <span className="ml-2 font-normal text-[#8b1e24]">
+                ({selectedLockedProducts.length} linked to live orders — will be skipped)
+              </span>
+            )}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              className="border border-[#b5aa9a] bg-white px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#635a52] hover:border-[#161311]"
+            >
+              Clear
+            </button>
+            <button
+              type="button"
+              onClick={() => setBulkSelectedDeleteOpen(true)}
+              className="inline-flex items-center gap-1.5 bg-[#8b1e24] px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-[#6f161b]"
+            >
+              <Trash2 className="h-3 w-3" /> Delete Selected ({selectedIds.length})
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="overflow-x-auto border border-[#d6cec2] bg-white">
-        <table className="w-full min-w-[1020px] text-left text-xs">
+        <table className="w-full min-w-[1060px] text-left text-xs">
           <thead className="border-b border-[#d6cec2] bg-[#ede8df] uppercase tracking-[0.1em] text-[#635a52]">
             <tr>
+              <th className="w-10 px-3 py-3">
+                <input
+                  type="checkbox"
+                  aria-label="Select all visible products"
+                  checked={allFilteredSelected}
+                  onChange={toggleSelectAllFiltered}
+                  className="h-4 w-4 cursor-pointer accent-[#a83823]"
+                />
+              </th>
               <th className="px-4 py-3">Product</th>
               <th className="px-4 py-3">Category</th>
               <th className="px-4 py-3">Variants</th>
@@ -522,15 +646,28 @@ export default function AdminProductsPage() {
           <tbody className="divide-y divide-[#d6cec2]">
             {filteredProducts.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-[#635a52]">
+                <td colSpan={8} className="px-4 py-10 text-center text-[#635a52]">
                   No products in this view.
                 </td>
               </tr>
             ) : (
               filteredProducts.map((p) => {
                 const totalStock = p.variants.reduce((s, v) => s + (v.inventory?.localStock ?? 0), 0);
+                const isSelected = selectedIds.includes(p.id);
                 return (
-                  <tr key={p.id} className="hover:bg-[#f7f4ef]">
+                  <tr
+                    key={p.id}
+                    className={isSelected ? "bg-[#fdfaf8] hover:bg-[#f7f0ec]" : "hover:bg-[#f7f4ef]"}
+                  >
+                    <td className="px-3 py-3">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${p.title}`}
+                        checked={isSelected}
+                        onChange={() => toggleSelectOne(p.id)}
+                        className="h-4 w-4 cursor-pointer accent-[#a83823]"
+                      />
+                    </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         {p.images[0]?.url ? (
@@ -1011,6 +1148,100 @@ export default function AdminProductsPage() {
               ) : (
                 <button type="button" onClick={() => void confirmSingleDelete()} disabled={deleting} className="bg-[#8b1e24] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-white disabled:opacity-60">
                   {deleting ? "Deleting..." : "Confirm Delete"}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Delete Selected Products Modal */}
+      {bulkSelectedDeleteOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#161311]/75 p-4">
+          <div className="w-full max-w-lg border border-[#161311] bg-[#f7f4ef] p-6">
+            <div className="flex items-start justify-between gap-4 border-b border-[#d6cec2] pb-3">
+              <div className="flex items-center gap-2 text-[#8b1e24]">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <h2 className="text-sm font-bold uppercase tracking-[0.12em]">
+                  Delete Selected Products ({selectedProducts.length})
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Close bulk delete selected dialog"
+                onClick={() => setBulkSelectedDeleteOpen(false)}
+                disabled={deleting}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4 space-y-3 text-xs leading-relaxed text-[#3f3833]">
+              {selectedDeletableProducts.length > 0 ? (
+                <p>
+                  This will permanently delete <strong>{selectedDeletableProducts.length}</strong> product
+                  {selectedDeletableProducts.length === 1 ? "" : "s"}, including all variants, stock records, images, reviews, cart items, and wishlist references.
+                </p>
+              ) : (
+                <div className="border border-[#8b1e24] bg-[#f3e3e4] p-3 text-[#8b1e24]">
+                  All selected products are referenced by live customer orders and cannot be deleted. Archive them instead to preserve order history.
+                </div>
+              )}
+
+              {selectedProducts.length > 0 && (
+                <ul className="max-h-36 divide-y divide-[#d6cec2] overflow-y-auto border border-[#d6cec2] bg-white px-3 py-1.5 text-[11px]">
+                  {selectedProducts.slice(0, 10).map((p) => (
+                    <li key={p.id} className="flex items-center justify-between gap-2 py-1">
+                      <span className="truncate font-medium">{p.title}</span>
+                      {p.liveOrderCount > 0 ? (
+                        <span className="shrink-0 font-mono text-[10px] text-[#8b1e24]">SKIP (LIVE ORDER)</span>
+                      ) : p.demoOrderCount > 0 ? (
+                        <span className="shrink-0 font-mono text-[10px] text-[#7c4f0b]">DEMO ORDER</span>
+                      ) : (
+                        <span className="shrink-0 font-mono text-[10px] text-[#635a52]">{p.sku}</span>
+                      )}
+                    </li>
+                  ))}
+                  {selectedProducts.length > 10 && (
+                    <li className="py-1 text-center text-[#635a52]">
+                      +{selectedProducts.length - 10} more selected
+                    </li>
+                  )}
+                </ul>
+              )}
+
+              {selectedWithDemoOrders.length > 0 && (
+                <div className="border border-[#7c4f0b] bg-[#f5ebdc] p-3 text-[#7c4f0b]">
+                  <strong>{selectedWithDemoOrders.length}</strong> selected product
+                  {selectedWithDemoOrders.length === 1 ? "" : "s"} appear in demo orders. Those demo order items will be cleaned up automatically.
+                </div>
+              )}
+
+              {selectedLockedProducts.length > 0 && selectedDeletableProducts.length > 0 && (
+                <div className="border border-[#2f5d46] bg-[#e5ece7] p-3 text-[#2f5d46]">
+                  <strong>Protected:</strong> {selectedLockedProducts.length} product
+                  {selectedLockedProducts.length === 1 ? "" : "s"} linked to live customer orders will be skipped safely.
+                </div>
+              )}
+            </div>
+            <div className="mt-6 flex flex-wrap justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setBulkSelectedDeleteOpen(false)}
+                disabled={deleting}
+                className="border border-[#b5aa9a] bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.12em]"
+              >
+                Cancel
+              </button>
+              {selectedDeletableProducts.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void confirmBulkDeleteSelected()}
+                  disabled={deleting}
+                  className="bg-[#8b1e24] px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-white disabled:opacity-60"
+                >
+                  {deleting
+                    ? "Deleting..."
+                    : `Confirm Delete (${selectedDeletableProducts.length})`}
                 </button>
               )}
             </div>

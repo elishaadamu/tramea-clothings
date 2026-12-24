@@ -1,5 +1,6 @@
 import { db } from "@tramea/database";
 import { resolveColorHex } from "./color-swatches";
+import { ensureCoreCategories } from "./core-categories";
 import {
   sanitizeCustomerDescription,
   sanitizeCustomerSpecs,
@@ -7,6 +8,7 @@ import {
 } from "./customer-copy";
 
 export async function getStorefrontCategories() {
+  await ensureCoreCategories();
   const categories = await db.category.findMany({
     where: { isActive: true },
     orderBy: { sortOrder: "asc" },

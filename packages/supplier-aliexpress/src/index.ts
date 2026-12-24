@@ -193,7 +193,10 @@ function inferCategoryHint(title: string): SupplierCatalogProduct["categoryHint"
   if (/(lingerie|bra|bralette|panty|panties|brief|chemise|slip|bodysuit|underwear|robe|corset|shapewear)/.test(t)) {
     return "lingerie-underwear";
   }
-  if (/(earring|necklace|bracelet|cuff|scarf|hair claw|clip|bonnet|headband|jewelry|bag|belt|sunglass)/.test(t)) {
+  if (/\b(earrings?|necklaces?|bracelets?|bangles?|cuffs?|rings?|signets?|chokers?|anklets?|pendants?|brooch(?:es)?|lockets?|jewelry|jewellery|studs?|hoops?)\b/.test(t) && !/\b(keyring|keychain|napkin ring|curtain ring|spring ring)\b/.test(t)) {
+    return "jewelry";
+  }
+  if (/(scarf|scarves|hair claw|clip|bonnet|headband|bag|handbag|clutch|purse|wallet|belt|sunglass|watch|hairpin|hair stick)/.test(t)) {
     return "accessories";
   }
   return "womens-clothing";

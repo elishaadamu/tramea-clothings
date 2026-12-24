@@ -34,7 +34,7 @@ export interface SupplierCatalogProduct {
   title: string;
   subtitle?: string;
   description: string;
-  categoryHint: "womens-clothing" | "lingerie-underwear" | "hair-extensions" | "accessories";
+  categoryHint: "womens-clothing" | "lingerie-underwear" | "hair-extensions" | "jewelry" | "accessories";
   images: string[];
   currency: string;
   baseCost: string;

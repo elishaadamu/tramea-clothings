@@ -54,11 +54,18 @@ const CATEGORIES = [
     sortOrder: 3,
   },
   {
+    slug: "jewelry",
+    name: "Jewelry",
+    description: "Architectural earrings, sculptural cuffs, fine chains, and signet rings finished for daily wear.",
+    imageUrl: null,
+    sortOrder: 4,
+  },
+  {
     slug: "accessories",
     name: "Fashion & Hair Accessories",
-    description: "Faceted brushed brass jewelry, mulberry silk scarves, and Italian acetate claws.",
+    description: "Mulberry silk scarves, Italian acetate claws, sculptural bags, and wardrobe finishing pieces.",
     imageUrl: "/images/cat-accessories.jpg",
-    sortOrder: 4,
+    sortOrder: 5,
   },
 ] as const;
 

@@ -149,8 +149,9 @@ export function inferSizeGuideType(
   }
 
   if (
+    cat === "jewelry" ||
     cat === "accessories" ||
-    /\b(earring|necklace|bracelet|bangle|cuff|scarf|hair\s*claw|hair\s*clip|hair\s*stick|hairpin|hair\s*pin|chopstick|bonnet|headband|jewelry|bag|handbag|clutch|purse|wallet|belt|sunglass|watch|brooch|choker|anklet)\b/.test(t)
+    /\b(earring|necklace|bracelet|bangle|cuff|scarf|hair\s*claw|hair\s*clip|hair\s*stick|hairpin|hair\s*pin|chopstick|bonnet|headband|jewelry|jewellery|bag|handbag|clutch|purse|wallet|belt|sunglass|watch|brooch|choker|anklet|pendant|locket)\b/.test(t)
   ) {
     const hasOnlyGenericSize =
       !sizeValues ||

@@ -47,11 +47,23 @@ const QUICK_SEARCH_PRESETS = [
   { label: "Women's Dresses", query: "women silk midi dress" },
   { label: "Lingerie & Silk", query: "women silk lace bralette set" },
   { label: "Virgin Hair & Wigs", query: "hd lace front human hair wig" },
-  { label: "Jewelry & Scarves", query: "minimalist gold cuff bracelet silk scarf" },
+  { label: "Jewelry", query: "minimalist gold hoop earrings cuff necklace" },
+  { label: "Accessories & Scarves", query: "silk scarf hair claw acetate clip" },
+] as const;
+
+const DEFAULT_CATEGORIES = [
+  { slug: "womens-clothing", name: "Women's Clothing" },
+  { slug: "lingerie-underwear", name: "Lingerie & Intimates" },
+  { slug: "hair-extensions", name: "Hair Extensions & Wigs" },
+  { slug: "jewelry", name: "Jewelry" },
+  { slug: "accessories", name: "Fashion & Hair Accessories" },
 ] as const;
 
 export default function AdminImporterPage() {
   const [suppliers, setSuppliers] = useState<SupplierRow[]>([]);
+  const [categories, setCategories] = useState<Array<{ slug: string; name: string }>>([
+    ...DEFAULT_CATEGORIES,
+  ]);
   const [supplierId, setSupplierId] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -122,6 +134,14 @@ export default function AdminImporterPage() {
         if (ae) setSupplierId(ae.id);
         else if (mock) setSupplierId(mock.id);
       });
+    void fetch("/api/admin/categories-list")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { categories?: Array<{ slug: string; name: string }> } | null) => {
+        if (d?.categories && d.categories.length > 0) {
+          setCategories(d.categories.map((c) => ({ slug: c.slug, name: c.name })));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -1308,10 +1328,11 @@ export default function AdminImporterPage() {
                           }}
                           className="mt-1 w-full border border-[#b5aa9a] bg-white px-3 py-2 text-sm"
                         >
-                          <option value="womens-clothing">Women&apos;s Clothing</option>
-                          <option value="lingerie-underwear">Lingerie &amp; Intimates</option>
-                          <option value="hair-extensions">Hair Extensions &amp; Wigs</option>
-                          <option value="accessories">Accessories</option>
+                          {categories.map((c) => (
+                            <option key={c.slug} value={c.slug}>
+                              {c.name}
+                            </option>
+                          ))}
                         </select>
                       </div>
                       <div>

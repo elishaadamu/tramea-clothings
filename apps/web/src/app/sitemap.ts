@@ -11,6 +11,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/category/womens-clothing",
     "/category/lingerie-underwear",
     "/category/hair-extensions",
+    "/category/jewelry",
     "/category/accessories",
     "/about",
     "/contact",

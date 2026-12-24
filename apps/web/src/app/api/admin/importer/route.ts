@@ -20,6 +20,7 @@ import {
 } from "@/lib/customer-copy";
 import { safeDecryptCredentials } from "@/lib/integrations";
 import { inferSizeGuideType, type SizeGuideType } from "@/lib/size-guide";
+import { ensureCoreCategories } from "@/lib/core-categories";
 
 async function resolveProviderForSupplier(
   storeId: string,
@@ -202,6 +203,7 @@ export async function POST(req: Request) {
 
     // Publish or Draft-Create a staged SupplierProduct into the storefront catalog
     if (body.mode === "publish" && body.supplierProductId) {
+      await ensureCoreCategories(store.id);
       const sp = await db.supplierProduct.findUnique({
         where: { id: body.supplierProductId },
         include: { supplier: true, variants: true },
@@ -535,6 +537,7 @@ export async function POST(req: Request) {
       );
 
       const targetCategorySlug = body.categorySlug ?? catalogItem.categoryHint ?? "womens-clothing";
+      await ensureCoreCategories(store.id);
       const category = await db.category.findFirst({ where: { storeId: store.id, slug: targetCategorySlug } });
       const fallbackCat = category ?? (await db.category.findFirst({ where: { storeId: store.id } }));
       if (!fallbackCat) return NextResponse.json({ error: "No store category exists" }, { status: 400 });

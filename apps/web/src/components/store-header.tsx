@@ -12,6 +12,7 @@ const NAV_LINKS = [
   { href: "/category/womens-clothing", label: "Clothing" },
   { href: "/category/lingerie-underwear", label: "Lingerie" },
   { href: "/category/hair-extensions", label: "Hair & Wigs" },
+  { href: "/category/jewelry", label: "Jewelry" },
   { href: "/category/accessories", label: "Accessories" },
 ];
 

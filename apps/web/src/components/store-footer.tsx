@@ -45,6 +45,7 @@ export function StoreFooter() {
                 <li><Link href="/category/womens-clothing" className="hover:text-white">Women&apos;s Clothing</Link></li>
                 <li><Link href="/category/lingerie-underwear" className="hover:text-white">Lingerie &amp; Intimates</Link></li>
                 <li><Link href="/category/hair-extensions" className="hover:text-white">Hair Extensions &amp; Wigs</Link></li>
+                <li><Link href="/category/jewelry" className="hover:text-white">Jewelry</Link></li>
                 <li><Link href="/category/accessories" className="hover:text-white">Accessories</Link></li>
               </ul>
             </div>

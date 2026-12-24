@@ -88,7 +88,7 @@ export default async function HomePage() {
                 </h1>
 
                 <p className="mb-10 max-w-md text-sm font-light leading-[1.75] text-[#635a52] sm:text-[15px]">
-                  Women&apos;s ready-to-wear, Chantilly silk intimates, unprocessed virgin human hair, and mitered brass accessories crafted for enduring movement.
+                  Women&apos;s ready-to-wear, Chantilly silk intimates, unprocessed virgin human hair, sculptural jewelry, and accessories crafted for enduring movement.
                 </p>
 
                 <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:gap-4">
@@ -269,7 +269,7 @@ export default async function HomePage() {
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6e542e]">
-              Four Pillars
+              Five Pillars
             </p>
             <h2 className="mt-2 font-serif text-3xl font-medium sm:text-5xl">Shop by Category</h2>
           </div>
@@ -281,7 +281,7 @@ export default async function HomePage() {
           </Link>
         </div>
 
-        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-5">
           {categories.map((cat) => (
             <Link
               key={cat.id}
