@@ -614,14 +614,53 @@ export default function AdminHeroPage() {
       className={
         isHeroCover
           ? "h-full w-full object-cover object-top"
-          : "h-full w-auto max-w-full object-contain object-center"
+          : "max-h-full w-auto max-w-full object-contain object-bottom"
       }
       style={{
         transform: `translate(${config.imageOffsetX}%, ${config.imageOffsetY}%) scale(${config.imageScale})`,
-        transformOrigin: "center center",
+        transformOrigin: isHeroCover ? "center center" : "center bottom",
       }}
     />
   ) : null;
+  const previewArchComposition = (
+    <div
+      className={`relative w-full aspect-[4/5] ${
+        isPreviewMobile
+          ? "max-w-[250px]"
+          : isHeroCenter
+          ? "max-w-[280px]"
+          : "max-w-[340px]"
+      }`}
+    >
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute -bottom-2 -right-2 left-2 top-4 rotate-[2deg] rounded-b-xl rounded-t-full border ${
+          isLightText ? "border-[#d6c4a4]/45" : "border-[#8e6e3f]/45"
+        }`}
+      />
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-x-0 bottom-0 top-3 rounded-b-lg rounded-t-full ${
+          isLightText ? "bg-[#7a5b38]" : "bg-[#8b6940]"
+        }`}
+      />
+      {previewImageEl ? (
+        isHeroCover ? (
+          <div className="absolute inset-x-2 bottom-0 top-5 overflow-hidden rounded-b-md rounded-t-full bg-[#e8e1d6]">
+            {previewImageEl}
+          </div>
+        ) : (
+          <div className="absolute inset-0 flex items-end justify-center overflow-visible">
+            {previewImageEl}
+          </div>
+        )
+      ) : (
+        <div className="absolute inset-x-2 bottom-0 top-5 flex items-center justify-center rounded-b-md rounded-t-full bg-[#ede8df] px-4 text-center text-[10px] uppercase tracking-[0.14em] text-[#635a52]">
+          No Image Selected
+        </div>
+      )}
+    </div>
+  );
   const previewCopyEl = (
     <div
       className={`w-full ${
@@ -632,7 +671,7 @@ export default function AdminHeroPage() {
           : isHeroCenter
           ? "max-w-lg text-center"
           : "max-w-[420px] text-left"
-      } ${scrimAlpha > 0 ? "p-5" : ""}`}
+      } ${scrimAlpha > 0 ? "rounded-xl p-5" : ""}`}
       style={previewBackdropStyle}
     >
       {config.eyebrow && (
@@ -676,7 +715,7 @@ export default function AdminHeroPage() {
         }`}
       >
         <span
-          className={`inline-block px-6 py-3 text-center text-[10px] font-medium uppercase tracking-[0.2em] ${
+          className={`inline-block rounded-md px-6 py-3 text-center text-[10px] font-medium uppercase tracking-[0.2em] ${
             isLightText ? "bg-[#a83823] text-[#fbf9f6]" : "bg-[#161311] text-[#fbf9f6]"
           }`}
         >
@@ -684,10 +723,10 @@ export default function AdminHeroPage() {
         </span>
         {config.secondaryCtaLabel && (
           <span
-            className={`inline-block border px-6 py-3 text-center text-[10px] font-medium uppercase tracking-[0.2em] ${
+            className={`inline-block rounded-md border px-6 py-3 text-center text-[10px] font-medium uppercase tracking-[0.2em] ${
               isLightText
                 ? "border-[#f7f4ef]/60 text-[#fbf9f6]"
-                : "border-[#161311]/60 text-[#161311]"
+                : "border-[#161311]/45 text-[#161311]"
             }`}
           >
             {config.secondaryCtaLabel}
@@ -792,76 +831,22 @@ export default function AdminHeroPage() {
             style={{ backgroundColor: config.bgColor }}
           >
             {isHeroCenter ? (
-              isHeroCover ? (
-                <>
-                  {previewImageEl && (
-                    <div className="pointer-events-none absolute inset-0 overflow-hidden">
-                      {previewImageEl}
-                    </div>
-                  )}
-                  <div
-                    className={`relative z-10 flex flex-col items-center justify-center px-5 py-10 ${
-                      isPreviewMobile ? "min-h-[460px]" : "min-h-[440px]"
-                    }`}
-                  >
-                    {previewCopyEl}
-                  </div>
-                </>
-              ) : (
-                <div className="mx-auto flex max-w-2xl flex-col items-center justify-center gap-5 px-5 py-8">
-                  {previewImageEl && (
-                    <div
-                      className={`flex w-full items-end justify-center overflow-hidden ${
-                        isPreviewMobile ? "h-[240px]" : "h-[300px]"
-                      }`}
-                    >
-                      {previewImageEl}
-                    </div>
-                  )}
-                  {previewCopyEl}
-                </div>
-              )
-            ) : isHeroCover ? (
-              <div
-                className={`grid items-stretch ${
-                  isPreviewMobile ? "grid-cols-1" : "grid-cols-12"
-                }`}
-              >
-                <div
-                  className={`flex flex-col justify-center ${
-                    isPreviewMobile
-                      ? "order-2 px-5 py-7"
-                      : isHeroLeft
-                      ? "order-2 col-span-6 min-h-[440px] items-start pl-8 pr-10 py-10"
-                      : "order-1 col-span-6 min-h-[440px] items-end pl-10 pr-8 py-10"
-                  }`}
-                >
-                  {previewCopyEl}
-                </div>
-                <div
-                  className={`relative overflow-hidden ${
-                    isPreviewMobile
-                      ? "order-1 h-[260px]"
-                      : isHeroLeft
-                      ? "order-1 col-span-6 h-[440px]"
-                      : "order-2 col-span-6 h-[440px]"
-                  }`}
-                >
-                  {previewImageEl}
-                </div>
+              <div className="mx-auto flex max-w-2xl flex-col items-center justify-center gap-6 px-5 py-8">
+                {previewArchComposition}
+                {previewCopyEl}
               </div>
             ) : (
               <div
-                className={`mx-auto grid items-center gap-6 ${
+                className={`mx-auto grid items-center gap-8 ${
                   isPreviewMobile
-                    ? "grid-cols-1 px-5 py-7"
-                    : "max-w-[1120px] grid-cols-12 gap-8 px-8 py-8 min-h-[440px]"
+                    ? "grid-cols-1 px-5 py-8"
+                    : "max-w-[1120px] grid-cols-12 px-8 py-10"
                 }`}
               >
                 <div
                   className={`flex ${
                     isPreviewMobile
-                      ? "order-2"
+                      ? "order-2 justify-center"
                       : isHeroLeft
                       ? "order-2 col-span-6 justify-start"
                       : "order-1 col-span-6 justify-end"
@@ -870,15 +855,15 @@ export default function AdminHeroPage() {
                   {previewCopyEl}
                 </div>
                 <div
-                  className={`flex items-center justify-center overflow-hidden ${
+                  className={`flex ${
                     isPreviewMobile
-                      ? "order-1 h-[240px]"
+                      ? "order-1 justify-center"
                       : isHeroLeft
-                      ? "order-1 col-span-6 h-[380px] justify-end"
-                      : "order-2 col-span-6 h-[380px] justify-start"
+                      ? "order-1 col-span-6 justify-end"
+                      : "order-2 col-span-6 justify-start"
                   }`}
                 >
-                  {previewImageEl}
+                  {previewArchComposition}
                 </div>
               </div>
             )}
