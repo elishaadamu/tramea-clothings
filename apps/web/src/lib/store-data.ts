@@ -36,7 +36,7 @@ export async function getStorefrontCategories() {
   });
 }
 
-export async function getApprovedStorefrontReviews(limit = 3) {
+export async function getApprovedStorefrontReviews(limit = 6) {
   return db.review.findMany({
     where: {
       status: "APPROVED",
@@ -45,7 +45,13 @@ export async function getApprovedStorefrontReviews(limit = 3) {
     orderBy: { createdAt: "desc" },
     take: limit,
     include: {
-      product: { select: { title: true, slug: true } },
+      product: {
+        select: {
+          title: true,
+          slug: true,
+          images: { orderBy: { sortOrder: "asc" }, take: 1, select: { url: true } },
+        },
+      },
     },
   });
 }

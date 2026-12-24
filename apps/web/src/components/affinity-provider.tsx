@@ -16,6 +16,11 @@ import {
   type AffinitySignal,
   type AffinityState,
 } from "@/lib/affinity-store";
+import {
+  CONSENT_CHANGED_EVENT,
+  isPersonalizationAllowed,
+  type ConsentPreferences,
+} from "@/lib/consent-store";
 
 interface AffinityContextValue {
   state: AffinityState;
@@ -41,21 +46,39 @@ export function AffinityProvider({ children }: { children: React.ReactNode }) {
   const swatchThrottleRef = useRef<Map<string, number>>(new Map());
 
   useEffect(() => {
-    setState(loadAffinityState());
+    if (isPersonalizationAllowed()) {
+      setState(loadAffinityState());
+    } else {
+      clearStoredAffinityState();
+      setState(createEmptyAffinityState());
+    }
     setHydrated(true);
 
     function onStorage(e: StorageEvent) {
-      if (e.key === AFFINITY_STORAGE_KEY) {
+      if (e.key === AFFINITY_STORAGE_KEY && isPersonalizationAllowed()) {
         setState(parseAffinityState(e.newValue));
       }
     }
+    function onConsentChanged(e: Event) {
+      const detail = (e as CustomEvent<ConsentPreferences>).detail;
+      if (detail && !detail.personalization) {
+        clearStoredAffinityState();
+        swatchThrottleRef.current.clear();
+        setState(createEmptyAffinityState());
+      }
+    }
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    window.addEventListener(CONSENT_CHANGED_EVENT, onConsentChanged);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener(CONSENT_CHANGED_EVENT, onConsentChanged);
+    };
   }, []);
 
   const track = useCallback(
     (signal: AffinitySignal, item: { id: string; categorySlug: string }) => {
       if (!item.id || !item.categorySlug) return;
+      if (!isPersonalizationAllowed()) return;
 
       // Throttle rapid swatch hover/focus events per product
       if (signal === "swatch") {

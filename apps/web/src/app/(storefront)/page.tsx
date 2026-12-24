@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Globe, RotateCcw, ShieldCheck, Star, Truck } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Globe, RotateCcw, ShieldCheck, Truck } from "lucide-react";
 import {
   getAllStorefrontProducts,
   getApprovedStorefrontReviews,
@@ -11,6 +11,7 @@ import { NewsletterForm } from "@/components/newsletter-form";
 import { Price } from "@/components/currency-provider";
 import { EditorialMarquee } from "@/components/editorial-marquee";
 import { PromoBannerCodes, type PublicPromoCode } from "@/components/promo-banner-codes";
+import { TestimonialsCarousel, type TestimonialItem } from "@/components/testimonials-carousel";
 import { resolveHeroTextTone, splitMagazineHeadline } from "@/lib/hero-banner";
 import { getHeroBannerConfig } from "@/lib/hero-banner-server";
 import { isLightSwatch, resolveColorHex } from "@/lib/color-swatches";
@@ -164,7 +165,7 @@ export default async function HomePage() {
         className="relative overflow-x-clip border-b border-[#2e2925]"
         style={{ backgroundColor: customHeroBg }}
       >
-        <div className="relative mx-auto max-w-[1400px] px-4 pt-8 sm:px-6 sm:pt-10 lg:h-[620px] lg:px-10 lg:pt-0 xl:h-[660px]">
+        <div className="relative mx-auto max-w-[1400px] px-4 pt-8 sm:px-6 sm:pt-10 lg:h-[650px] lg:px-10 lg:pt-0 xl:h-[690px]">
           {/* ================= DESKTOP LAYERED MAGAZINE COMPOSITION ================= */}
           <div className="relative hidden h-full w-full lg:block">
             {/* Layer 0: Giant Display Word spanning left-to-center BEHIND the model */}
@@ -207,16 +208,16 @@ export default async function HomePage() {
               )}
             </div>
 
-            {/* Layer 1: Dominant Centerpiece Model / Portrait grounded flush bottom with soft alpha fade */}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-end justify-center">
+            {/* Layer 1: Dominant Centerpiece Model / Portrait grounded flush bottom with generous headroom & soft alpha fade */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 top-6 z-10 flex items-end justify-center xl:top-8">
               {centerVisualSrc ? (
                 centerVisualIsCutout ? (
-                  <div className="flex items-end justify-center" style={heroBottomFadeMask}>
+                  <div className="flex h-full items-end justify-center" style={heroBottomFadeMask}>
                     <img
                       src={centerVisualSrc}
                       alt={centerVisualAlt}
                       referrerPolicy="no-referrer"
-                      className="block h-[575px] w-auto max-w-none object-contain object-bottom xl:h-[635px]"
+                      className="block h-[540px] max-h-full w-auto max-w-none object-contain object-top xl:h-[585px]"
                       style={{
                         transform: `translate(${heroConfig.imageOffsetX}%, ${heroConfig.imageOffsetY}%) scale(${heroConfig.imageScale})`,
                         transformOrigin: "center bottom",
@@ -225,7 +226,7 @@ export default async function HomePage() {
                   </div>
                 ) : (
                   <div
-                    className="h-[530px] w-full max-w-[390px] overflow-hidden rounded-t-full border border-[#3b332c] bg-[#fbf9f6] xl:h-[585px]"
+                    className="h-[520px] max-h-full w-full max-w-[390px] overflow-hidden rounded-t-full border border-[#3b332c] bg-[#fbf9f6] xl:h-[575px]"
                     style={heroBottomFadeMask}
                   >
                     <img
@@ -723,98 +724,52 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 4. CLIENT APPRECIATION & REVIEWS (real approved reviews first; clearly labeled sample stories otherwise) */}
-      <section className="border-y border-[#e5ded3] bg-[#f1ede6]">
-        <div className="mx-auto max-w-[1400px] px-4 py-20 sm:px-6 lg:px-10">
-          <div className="text-center">
-            <div className="inline-flex items-center gap-1 text-[#8e6e3f]" aria-label="4.9 out of 5 average rating">
-              {[0, 1, 2, 3, 4].map((i) => (
-                <Star key={i} className="h-3.5 w-3.5 fill-[#8e6e3f]" strokeWidth={1.2} />
-              ))}
-              <span className="ml-2 text-xs font-normal tracking-wide text-[#3f3833]">
-                {hasRealReviews
-                  ? `${(
-                      reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
-                    ).toFixed(1)} / 5 Client Rating`
-                  : "4.9 / 5 Illustrative Rating"}
-              </span>
-            </div>
-            <h2 className="mt-3 font-serif text-3xl font-normal sm:text-4xl">
-              Worn &amp; Loved Worldwide
-            </h2>
-            {!hasRealReviews && (
-              <p className="mt-2 text-[11px] font-light tracking-wide text-[#786f66]">
-                Sample client stories — replaced automatically as verified customer reviews are published.
-              </p>
-            )}
-          </div>
+      {/* 4. CLIENT APPRECIATION & INTERACTIVE TESTIMONIALS CAROUSEL */}
+      {(() => {
+        const findCategoryImage = (slug: string) =>
+          allProducts.find((p) => p.categorySlug === slug)?.primaryImage ??
+          allProducts[0]?.primaryImage ??
+          null;
 
-          <div className="mt-12 grid gap-6 md:grid-cols-3">
-            {hasRealReviews
-              ? reviews.map((r) => (
-                  <figure
-                    key={r.id}
-                    className="flex flex-col justify-between border border-[#e5ded3] bg-[#fbf9f6] p-8"
-                  >
-                    <div>
-                      <div className="mb-4 flex gap-0.5 text-[#8e6e3f]">
-                        {Array.from({ length: r.rating }).map((_, idx) => (
-                          <Star key={idx} className="h-3 w-3 fill-[#8e6e3f]" strokeWidth={1.2} />
-                        ))}
-                      </div>
-                      <blockquote className="font-serif text-[19px] font-normal italic leading-relaxed text-[#161311]">
-                        &ldquo;{r.body}&rdquo;
-                      </blockquote>
-                    </div>
-                    <figcaption className="mt-6 border-t border-[#ece6dc] pt-4">
-                      <p className="text-[11px] font-normal uppercase tracking-[0.18em] text-[#161311]">
-                        {r.authorName}
-                      </p>
-                      <Link
-                        href={`/product/${r.product.slug}`}
-                        className="mt-1 block text-[11px] font-light text-[#8e6e3f] hover:underline"
-                      >
-                        {r.product.title}
-                      </Link>
-                    </figcaption>
-                  </figure>
-                ))
-              : SAMPLE_TESTIMONIALS.map((r) => (
-                  <figure
-                    key={r.id}
-                    className="flex flex-col justify-between border border-[#e5ded3] bg-[#fbf9f6] p-8"
-                  >
-                    <div>
-                      <div className="mb-4 flex items-center justify-between">
-                        <div className="flex gap-0.5 text-[#8e6e3f]">
-                          {Array.from({ length: r.rating }).map((_, idx) => (
-                            <Star key={idx} className="h-3 w-3 fill-[#8e6e3f]" strokeWidth={1.2} />
-                          ))}
-                        </div>
-                        <span className="text-[9px] font-normal uppercase tracking-[0.16em] text-[#9b9187]">
-                          Sample
-                        </span>
-                      </div>
-                      <blockquote className="font-serif text-[19px] font-normal italic leading-relaxed text-[#161311]">
-                        &ldquo;{r.body}&rdquo;
-                      </blockquote>
-                    </div>
-                    <figcaption className="mt-6 border-t border-[#ece6dc] pt-4">
-                      <p className="text-[11px] font-normal uppercase tracking-[0.18em] text-[#161311]">
-                        {r.authorName}
-                      </p>
-                      <Link
-                        href={r.productSlug}
-                        className="mt-1 block text-[11px] font-light text-[#8e6e3f] hover:underline"
-                      >
-                        {r.productTitle}
-                      </Link>
-                    </figcaption>
-                  </figure>
-                ))}
-          </div>
-        </div>
-      </section>
+        const testimonialItems: TestimonialItem[] = hasRealReviews
+          ? reviews.map((r) => ({
+              id: r.id,
+              authorName: r.authorName,
+              rating: r.rating,
+              body: r.body,
+              productTitle: r.product.title,
+              productHref: `/product/${r.product.slug}`,
+              imageUrl: r.product.images[0]?.url ?? null,
+              isSample: false,
+            }))
+          : SAMPLE_TESTIMONIALS.map((r, idx) => ({
+              id: r.id,
+              authorName: r.authorName,
+              rating: r.rating,
+              body: r.body,
+              productTitle: r.productTitle,
+              productHref: r.productSlug,
+              imageUrl:
+                idx === 0
+                  ? findCategoryImage("womens-clothing")
+                  : idx === 1
+                  ? findCategoryImage("lingerie-underwear")
+                  : findCategoryImage("hair-extensions"),
+              isSample: true,
+            }));
+
+        const avgRating = hasRealReviews
+          ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
+          : "4.9";
+
+        return (
+          <TestimonialsCarousel
+            items={testimonialItems}
+            hasRealReviews={hasRealReviews}
+            averageRating={avgRating}
+          />
+        );
+      })()}
 
       {/* 9. SERENE 4-COLUMN ATELIER PROMISES */}
       <section className="mx-auto max-w-[1400px] px-4 py-16 sm:px-6 lg:px-10">

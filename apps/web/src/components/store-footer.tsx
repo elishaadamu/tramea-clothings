@@ -3,6 +3,7 @@ import Link from "next/link";
 import { TrameaIcon } from "@tramea/ui";
 import { NewsletterForm } from "./newsletter-form";
 import { CurrencySelector } from "./currency-provider";
+import { CookiePreferencesButton } from "./cookie-consent-banner";
 
 export function StoreFooter() {
   return (
@@ -63,6 +64,7 @@ export function StoreFooter() {
                 <li><Link href="/account" className="hover:text-white">My Account</Link></li>
                 <li><Link href="/privacy-policy" className="hover:text-white">Privacy Policy</Link></li>
                 <li><Link href="/terms" className="hover:text-white">Terms &amp; Conditions</Link></li>
+                <li><CookiePreferencesButton className="hover:text-white" /></li>
                 <li><Link href="/admin" className="text-[#b89a6a] hover:text-[#f7f4ef]">Operations Portal</Link></li>
               </ul>
             </div>

@@ -58,6 +58,7 @@ import {
   resolveCurrencyForCountry,
 } from "../../apps/web/src/lib/geo-currency";
 import { interleaveProductsByCategory } from "../../apps/web/src/lib/catalog-mix";
+import { parseConsent } from "../../apps/web/src/lib/consent-store";
 
 describe("Decimal-safe money math", () => {
   it("avoids IEEE-754 floating-point drift (0.10 + 0.20 = 0.30)", () => {
@@ -643,5 +644,28 @@ describe("Balanced Category Interleaving", () => {
     expect(mixed.slice(0, 5).map((p) => p.id)).toEqual(["c-0", "l-0", "h-0", "j-0", "a-0"]);
     // No duplicates
     expect(new Set(mixed.map((p) => p.id)).size).toBe(products.length);
+  });
+});
+
+describe("Cookie & Privacy Consent Parser", () => {
+  it("parses valid preferences, enforces essential=true, and ignores malformed JSON", () => {
+    expect(parseConsent(null)).toBeNull();
+    expect(parseConsent("{broken")).toBeNull();
+    expect(parseConsent(JSON.stringify({ version: 2, personalization: true }))).toBeNull();
+    expect(
+      parseConsent(
+        JSON.stringify({
+          version: 1,
+          essential: false,
+          personalization: false,
+          updatedAt: "2026-12-25T00:00:00.000Z",
+        })
+      )
+    ).toEqual({
+      version: 1,
+      essential: true,
+      personalization: false,
+      updatedAt: "2026-12-25T00:00:00.000Z",
+    });
   });
 });

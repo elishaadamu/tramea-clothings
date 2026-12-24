@@ -745,7 +745,7 @@ export default function AdminHeroPage() {
                 </span>
               </div>
             ) : (
-              <div className="relative h-[460px] w-full overflow-hidden">
+              <div className="relative h-[480px] w-full overflow-hidden">
                 {/* Layer 0: Spanning top-left headline */}
                 <div className="pointer-events-none absolute left-7 top-6 z-0 max-w-[68%]">
                   {config.eyebrow && (
@@ -764,11 +764,11 @@ export default function AdminHeroPage() {
                 </div>
 
                 {/* Layer 1: Centered bottom-faded model */}
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-end justify-center">
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 top-6 z-10 flex items-end justify-center">
                   {effectivePreviewImage ? (
                     isHeroCover ? (
                       <div
-                        className="h-[400px] w-full max-w-[290px] overflow-hidden rounded-t-full border border-[#3b332c] bg-[#fbf9f6]"
+                        className="h-[390px] max-h-full w-full max-w-[290px] overflow-hidden rounded-t-full border border-[#3b332c] bg-[#fbf9f6]"
                         style={previewBottomFadeMask}
                       >
                         <img
@@ -783,12 +783,12 @@ export default function AdminHeroPage() {
                         />
                       </div>
                     ) : (
-                      <div className="flex items-end justify-center" style={previewBottomFadeMask}>
+                      <div className="flex h-full items-end justify-center" style={previewBottomFadeMask}>
                         <img
                           src={effectivePreviewImage}
                           alt=""
                           referrerPolicy="no-referrer"
-                          className="block h-[435px] w-auto max-w-none object-contain object-bottom"
+                          className="block h-[400px] max-h-full w-auto max-w-none object-contain object-top"
                           style={{
                             transform: `translate(${config.imageOffsetX}%, ${config.imageOffsetY}%) scale(${config.imageScale})`,
                             transformOrigin: "center bottom",
