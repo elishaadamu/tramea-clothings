@@ -3,8 +3,8 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { EmptyWishlistArtwork } from "@tramea/ui";
-import { formatMoney } from "@tramea/shared";
 import { useCart } from "@/components/cart-provider";
+import { useCurrency } from "@/components/currency-provider";
 
 interface WishItem {
   id: string;
@@ -19,6 +19,7 @@ interface WishItem {
 
 export default function WishlistPage() {
   const { addToCart } = useCart();
+  const { format } = useCurrency();
   const [items, setItems] = useState<WishItem[]>([]);
   const [needsAuth, setNeedsAuth] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -84,7 +85,7 @@ export default function WishlistPage() {
               <div className="p-4">
                 <p className="text-[10px] uppercase tracking-[0.14em] text-[#635a52]">{it.categoryName}</p>
                 <Link href={`/product/${it.slug}`} className="mt-1 block text-sm font-medium">{it.title}</Link>
-                <p className="mt-1 font-mono text-xs font-semibold">{formatMoney(it.basePrice, "USD")}</p>
+                <p className="mt-1 font-mono text-xs font-semibold">{format(it.basePrice, "USD")}</p>
                 <div className="mt-3 flex gap-2">
                   {it.firstVariantId && (
                     <button

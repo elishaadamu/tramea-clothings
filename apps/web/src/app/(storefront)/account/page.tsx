@@ -4,6 +4,7 @@ import { db } from "@tramea/database";
 import { CUSTOMER_FACING_STATUS_LABELS, formatMoney } from "@tramea/shared";
 import { requireCustomerPage } from "@/lib/auth";
 import { SignOutButton } from "@/components/sign-out-button";
+import { AccountCurrencyPanel } from "@/components/account-currency-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +66,11 @@ export default async function AccountDashboardPage() {
           <p className="text-[11px] uppercase tracking-[0.14em] text-[#635a52]">Wishlist Pieces</p>
           <p className="mt-2 font-mono text-3xl font-semibold tabular-nums">{wishlist?._count.items ?? 0}</p>
         </div>
+      </div>
+
+      {/* Currency & Live FX Preferences */}
+      <div className="mt-10">
+        <AccountCurrencyPanel />
       </div>
 
       {/* Order History */}

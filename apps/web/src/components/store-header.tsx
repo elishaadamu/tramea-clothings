@@ -4,9 +4,9 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Heart, Menu, Search, ShoppingBag, User, X } from "lucide-react";
-import { formatMoney } from "@tramea/shared";
 import { TrameaIcon } from "@tramea/ui";
 import { useCart } from "./cart-provider";
+import { CurrencySelector, useCurrency } from "./currency-provider";
 
 interface LiveSearchItem {
   id: string;
@@ -35,6 +35,7 @@ export function StoreHeader({
   announcementText?: string;
 }) {
   const { cart, setDrawerOpen } = useCart();
+  const { formatRange } = useCurrency();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -135,7 +136,10 @@ export function StoreHeader({
           ))}
         </nav>
 
-        <div className="flex items-center gap-3 sm:gap-5">
+        <div className="flex items-center gap-2 sm:gap-4">
+          <div className="hidden sm:block">
+            <CurrencySelector compact />
+          </div>
           <button
             type="button"
             aria-label="Search catalog"
@@ -252,9 +256,7 @@ export function StoreHeader({
                               </p>
                             </div>
                             <span className="shrink-0 font-mono text-xs font-semibold text-[#161311]">
-                              {item.maxPrice
-                                ? `${formatMoney(item.basePrice, item.currency)} – ${formatMoney(item.maxPrice, item.currency)}`
-                                : formatMoney(item.basePrice, item.currency)}
+                              {formatRange(item.basePrice, item.maxPrice, item.currency)}
                             </span>
                           </Link>
                         </li>
@@ -298,10 +300,13 @@ export function StoreHeader({
                 </Link>
               </li>
             ))}
-            <li className="border-t border-[#d6cec2] pt-4 flex gap-6 text-xs uppercase tracking-[0.12em] text-[#635a52]">
-              <Link href="/wishlist" onClick={() => setMobileOpen(false)}>Wishlist</Link>
-              <Link href="/track" onClick={() => setMobileOpen(false)}>Track Order</Link>
-              <Link href="/account" onClick={() => setMobileOpen(false)}>Account</Link>
+            <li className="border-t border-[#d6cec2] pt-4 flex flex-wrap items-center justify-between gap-4 text-xs uppercase tracking-[0.12em] text-[#635a52]">
+              <div className="flex gap-6">
+                <Link href="/wishlist" onClick={() => setMobileOpen(false)}>Wishlist</Link>
+                <Link href="/track" onClick={() => setMobileOpen(false)}>Track Order</Link>
+                <Link href="/account" onClick={() => setMobileOpen(false)}>Account</Link>
+              </div>
+              <CurrencySelector compact />
             </li>
           </ul>
         </nav>

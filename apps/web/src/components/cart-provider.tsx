@@ -3,8 +3,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
-import { formatMoney } from "@tramea/shared";
 import { EmptyBagArtwork } from "@tramea/ui";
+import { useCurrency } from "./currency-provider";
 
 export interface CartItemView {
   id: string;
@@ -49,6 +49,7 @@ const emptyCart: CartState = { id: null, items: [], itemCount: 0, subtotal: "0.0
 const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
+  const { format } = useCurrency();
   const [cart, setCart] = useState<CartState>(emptyCart);
   const [loading, setLoading] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -262,7 +263,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                             </button>
                           </div>
                           <span className="font-mono text-xs font-medium tabular-nums">
-                            {formatMoney(item.lineTotal, item.currency)}
+                            {format(item.lineTotal, item.currency)}
                           </span>
                         </div>
                       </div>
@@ -277,7 +278,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-[#635a52]">Subtotal</span>
                   <span className="font-mono font-semibold tabular-nums">
-                    {formatMoney(cart.subtotal, cart.currency)}
+                    {format(cart.subtotal, cart.currency)}
                   </span>
                 </div>
                 <p className="mt-1 text-[11px] text-[#635a52]">

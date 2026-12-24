@@ -3,8 +3,8 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { Heart } from "lucide-react";
-import { formatMoney } from "@tramea/shared";
 import { useCart } from "./cart-provider";
+import { useCurrency } from "./currency-provider";
 import { isLightSwatch, resolveColorHex } from "@/lib/color-swatches";
 
 export interface ProductCardData {
@@ -30,6 +30,7 @@ export interface ProductCardData {
 
 export function ProductCard({ product }: { product: ProductCardData }) {
   const { showToast } = useCart();
+  const { format, formatRange } = useCurrency();
   const [saved, setSaved] = useState(false);
   const [previewColor, setPreviewColor] = useState<string | null>(null);
 
@@ -129,13 +130,11 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         <div className="mt-2.5 flex items-center justify-between">
           <div className="flex items-baseline gap-2">
             <span className="font-mono text-xs font-semibold tabular-nums text-[#161311]">
-              {product.maxPrice
-                ? `${formatMoney(product.basePrice, product.currency)} – ${formatMoney(product.maxPrice, product.currency)}`
-                : formatMoney(product.basePrice, product.currency)}
+              {formatRange(product.basePrice, product.maxPrice, product.currency)}
             </span>
             {product.compareAtPrice && (
               <span className="font-mono text-[11px] tabular-nums text-[#635a52] line-through">
-                {formatMoney(product.compareAtPrice, product.currency)}
+                {format(product.compareAtPrice, product.currency)}
               </span>
             )}
           </div>

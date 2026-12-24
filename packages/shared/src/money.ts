@@ -1,5 +1,5 @@
-import type { SupportedCurrency } from "./brand";
-import { CURRENCY_META } from "./brand";
+import type { DisplayCurrency, SupportedCurrency } from "./brand";
+import { DISPLAY_CURRENCY_META } from "./brand";
 
 /**
  * Decimal-safe monetary arithmetic using integer minor units (cents/kobo).
@@ -146,7 +146,7 @@ export function applyPriceRounding(value: MoneyInput, rule: RoundingRule): strin
 
 export function formatMoney(
   value: MoneyInput,
-  currency: SupportedCurrency | string = "USD"
+  currency: DisplayCurrency | SupportedCurrency | string = "USD"
 ): string {
   const minor = toMinorUnits(value);
   const negative = minor < 0n;
@@ -154,7 +154,7 @@ export function formatMoney(
   const whole = abs / SCALE;
   const frac = (abs % SCALE).toString().padStart(2, "0");
   const wholeFormatted = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  const meta = CURRENCY_META[currency as SupportedCurrency];
+  const meta = DISPLAY_CURRENCY_META[currency as DisplayCurrency];
   const symbol = meta?.symbol ?? `${currency} `;
   return `${negative ? "-" : ""}${symbol}${wholeFormatted}.${frac}`;
 }

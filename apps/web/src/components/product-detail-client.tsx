@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Heart, Minus, Plus, Ruler, ShieldCheck, Star, Truck, X, ZoomIn } from "lucide-react";
 import { formatMoney } from "@tramea/shared";
 import { useCart } from "./cart-provider";
+import { useCurrency } from "./currency-provider";
 import { isLightSwatch, resolveColorHex } from "@/lib/color-swatches";
 import { resolveSizeGuide } from "@/lib/size-guide";
 
@@ -55,6 +56,7 @@ interface ProductDetailProps {
 
 export function ProductDetailClient({ product }: ProductDetailProps) {
   const { addToCart, showToast } = useCart();
+  const { currency, format } = useCurrency();
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
@@ -349,13 +351,18 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
             <p className="mt-2 text-sm text-[#635a52]">{product.subtitle}</p>
           )}
 
-          <div className="mt-5 flex items-baseline gap-3 border-b border-[#d6cec2] pb-5">
+          <div className="mt-5 flex flex-wrap items-baseline gap-3 border-b border-[#d6cec2] pb-5">
             <span className="font-mono text-2xl font-semibold tabular-nums">
-              {formatMoney(activeVariant?.price ?? "0.00", activeVariant?.currency ?? "USD")}
+              {format(activeVariant?.price ?? "0.00", activeVariant?.currency ?? "USD")}
             </span>
             {activeVariant?.compareAtPrice && (
               <span className="font-mono text-sm tabular-nums text-[#635a52] line-through">
-                {formatMoney(activeVariant.compareAtPrice, activeVariant.currency)}
+                {format(activeVariant.compareAtPrice, activeVariant.currency)}
+              </span>
+            )}
+            {currency !== (activeVariant?.currency ?? "USD") && activeVariant && (
+              <span className="font-mono text-[11px] text-[#635a52]">
+                ({formatMoney(activeVariant.price, activeVariant.currency)} base)
               </span>
             )}
             <span className="ml-auto font-mono text-[11px] text-[#635a52]">

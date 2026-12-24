@@ -9,6 +9,7 @@ import {
 } from "@/lib/store-data";
 import { ProductCard } from "@/components/product-card";
 import { NewsletterForm } from "@/components/newsletter-form";
+import { Price } from "@/components/currency-provider";
 
 export const dynamic = "force-dynamic";
 
@@ -218,9 +219,11 @@ export default async function HomePage() {
                         </h2>
                       </div>
                       <div className="shrink-0 text-right">
-                        <span className="font-mono text-sm font-medium tracking-wider text-[#fbf9f6]">
-                          ${heroPrimary.basePrice}
-                        </span>
+                        <Price
+                          amount={heroPrimary.basePrice}
+                          from={heroPrimary.currency}
+                          className="font-mono text-sm font-medium tracking-wider text-[#fbf9f6]"
+                        />
                         <span className="mt-1 block text-[9px] uppercase tracking-[0.2em] text-[#b7afa6] underline underline-offset-4 group-hover:text-[#fbf9f6]">
                           View Piece
                         </span>
@@ -248,9 +251,11 @@ export default async function HomePage() {
                           <h3 className="truncate font-serif text-lg font-normal text-[#fbf9f6]">
                             {item.title}
                           </h3>
-                          <span className="shrink-0 font-mono text-xs font-medium tracking-wider text-[#d9856f]">
-                            ${item.basePrice}
-                          </span>
+                          <Price
+                            amount={item.basePrice}
+                            from={item.currency}
+                            className="shrink-0 font-mono text-xs font-medium tracking-wider text-[#d9856f]"
+                          />
                         </div>
                       </Link>
                     ))}

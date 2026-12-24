@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { TrameaIcon } from "@tramea/ui";
 import { NewsletterForm } from "./newsletter-form";
+import { CurrencySelector } from "./currency-provider";
 
 export function StoreFooter() {
   return (
@@ -80,7 +81,10 @@ export function StoreFooter() {
 
         <div className="mt-14 flex flex-col items-start justify-between gap-4 border-t border-[#2e2925] pt-8 text-xs text-[#9c9288] sm:flex-row sm:items-center">
           <p>© {new Date().getFullYear()} TRAMÉA. All rights reserved. Demo commerce build — sandbox payments only.</p>
-          <p className="font-mono text-[11px] tracking-[0.08em]">USD · NGN · GBP · EUR</p>
+          <div className="flex items-center gap-3">
+            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#9c9288]">Currency</span>
+            <CurrencySelector dark compact />
+          </div>
         </div>
       </div>
     </footer>

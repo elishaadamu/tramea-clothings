@@ -3,12 +3,13 @@
 import React from "react";
 import Link from "next/link";
 import { Minus, Plus, Trash2 } from "lucide-react";
-import { formatMoney } from "@tramea/shared";
 import { EmptyBagArtwork } from "@tramea/ui";
 import { useCart } from "@/components/cart-provider";
+import { useCurrency } from "@/components/currency-provider";
 
 export default function CartPage() {
   const { cart, loading, updateQuantity, removeItem } = useCart();
+  const { format } = useCurrency();
 
   return (
     <div className="mx-auto max-w-[1200px] px-6 py-14 lg:px-10">
@@ -50,7 +51,7 @@ export default function CartPage() {
                         <p className="mt-1 text-xs text-[#635a52]">{item.variantTitle} · SKU {item.sku}</p>
                       </div>
                       <span className="font-mono text-sm font-semibold tabular-nums">
-                        {formatMoney(item.lineTotal, item.currency)}
+                        {format(item.lineTotal, item.currency)}
                       </span>
                     </div>
                     <div className="mt-4 flex items-center justify-between">
@@ -95,7 +96,7 @@ export default function CartPage() {
               <div className="flex justify-between">
                 <span className="text-[#635a52]">Subtotal</span>
                 <span className="font-mono font-semibold tabular-nums">
-                  {formatMoney(cart.subtotal, cart.currency)}
+                  {format(cart.subtotal, cart.currency)}
                 </span>
               </div>
               <div className="flex justify-between text-xs text-[#635a52]">

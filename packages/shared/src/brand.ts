@@ -17,9 +17,38 @@ export const CURRENCY_META: Record<
   { symbol: string; decimals: number; defaultRateFromUsd: string; label: string }
 > = {
   USD: { symbol: "$", decimals: 2, defaultRateFromUsd: "1.00", label: "US Dollar" },
-  NGN: { symbol: "₦", decimals: 2, defaultRateFromUsd: "1550.00", label: "Nigerian Naira" },
-  GBP: { symbol: "£", decimals: 2, defaultRateFromUsd: "0.79", label: "British Pound" },
-  EUR: { symbol: "€", decimals: 2, defaultRateFromUsd: "0.92", label: "Euro" },
+  NGN: { symbol: "₦", decimals: 2, defaultRateFromUsd: "1396.46", label: "Nigerian Naira" },
+  GBP: { symbol: "£", decimals: 2, defaultRateFromUsd: "0.78", label: "British Pound" },
+  EUR: { symbol: "€", decimals: 2, defaultRateFromUsd: "0.94", label: "Euro" },
+};
+
+export const DISPLAY_CURRENCIES = [
+  "USD",
+  "NGN",
+  "GBP",
+  "EUR",
+  "CAD",
+  "AUD",
+  "GHS",
+  "ZAR",
+  "AED",
+] as const;
+
+export type DisplayCurrency = (typeof DISPLAY_CURRENCIES)[number];
+
+export const DISPLAY_CURRENCY_META: Record<
+  DisplayCurrency,
+  { symbol: string; decimals: number; defaultRateFromUsd: string; label: string }
+> = {
+  USD: { symbol: "$", decimals: 2, defaultRateFromUsd: "1.00", label: "US Dollar" },
+  NGN: { symbol: "₦", decimals: 2, defaultRateFromUsd: "1396.46", label: "Nigerian Naira" },
+  GBP: { symbol: "£", decimals: 2, defaultRateFromUsd: "0.7828", label: "British Pound" },
+  EUR: { symbol: "€", decimals: 2, defaultRateFromUsd: "0.9350", label: "Euro" },
+  CAD: { symbol: "CA$", decimals: 2, defaultRateFromUsd: "1.4364", label: "Canadian Dollar" },
+  AUD: { symbol: "A$", decimals: 2, defaultRateFromUsd: "1.5345", label: "Australian Dollar" },
+  GHS: { symbol: "GH₵", decimals: 2, defaultRateFromUsd: "12.0046", label: "Ghanaian Cedi" },
+  ZAR: { symbol: "R", decimals: 2, defaultRateFromUsd: "17.7504", label: "South African Rand" },
+  AED: { symbol: "AED ", decimals: 2, defaultRateFromUsd: "3.6725", label: "UAE Dirham" },
 };
 
 export const PALETTE = {
