@@ -1,6 +1,11 @@
 import crypto from "node:crypto";
 import { db } from "@tramea/database";
-import { getEmailAdapter, renderNewProductEmail } from "@tramea/notifications";
+import {
+  getEmailAdapter,
+  renderNewProductEmail,
+  renderNewsletterWelcomeEmail,
+  renderUnsubscribeLinkEmail,
+} from "@tramea/notifications";
 import { sanitizeCustomerDescription } from "./customer-copy";
 
 function getAppUrl(): string {
@@ -34,6 +39,79 @@ export function verifyUnsubscribeSignature(email: string, sig: string): boolean 
   const a = Buffer.from(expected, "utf8");
   const b = Buffer.from(sig, "utf8");
   return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+export async function sendNewsletterWelcomeEmail(rawEmail: string): Promise<{
+  status: "SENT" | "LOGGED_SANDBOX" | "FAILED";
+}> {
+  const email = rawEmail.trim().toLowerCase();
+  const appUrl = getAppUrl();
+  const rendered = renderNewsletterWelcomeEmail({
+    unsubscribeUrl: buildUnsubscribeUrl(email),
+    shopUrl: `${appUrl}/shop`,
+    appUrl,
+  });
+  const result = await getEmailAdapter().send({
+    to: email,
+    subject: rendered.subject,
+    html: rendered.html,
+    templateKey: "newsletter-welcome",
+  });
+
+  try {
+    const store = await db.store.findUnique({ where: { slug: "tramea" }, select: { id: true } });
+    if (store) {
+      await db.notification.create({
+        data: {
+          storeId: store.id,
+          channel: "EMAIL",
+          recipient: email,
+          templateKey: "newsletter-welcome",
+          subject: rendered.subject,
+          status:
+            result.status === "SENT"
+              ? "SENT"
+              : result.status === "FAILED"
+              ? "FAILED"
+              : "LOGGED_SANDBOX",
+          metadata: {
+            provider: result.provider,
+            messageId: result.messageId,
+            error: result.error ?? null,
+          },
+          sentAt: result.status === "SENT" ? new Date() : null,
+        },
+      });
+    }
+  } catch {
+    // Non-fatal logging failure
+  }
+
+  return { status: result.status };
+}
+
+export async function sendUnsubscribeLinkEmail(rawEmail: string): Promise<{
+  status: "SENT" | "LOGGED_SANDBOX" | "FAILED" | "NOT_SUBSCRIBED";
+}> {
+  const email = rawEmail.trim().toLowerCase();
+  const existing = await db.newsletterSubscriber.findUnique({
+    where: { email },
+    select: { id: true },
+  });
+  if (!existing) return { status: "NOT_SUBSCRIBED" };
+
+  const appUrl = getAppUrl();
+  const rendered = renderUnsubscribeLinkEmail({
+    unsubscribeUrl: buildUnsubscribeUrl(email),
+    appUrl,
+  });
+  const result = await getEmailAdapter().send({
+    to: email,
+    subject: rendered.subject,
+    html: rendered.html,
+    templateKey: "newsletter-unsubscribe-request",
+  });
+  return { status: result.status };
 }
 
 /**

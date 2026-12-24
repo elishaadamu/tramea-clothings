@@ -8,6 +8,7 @@ import { authClient } from "@/lib/auth-client";
 import { PasswordInput } from "@/components/password-input";
 import { useCurrency } from "@/components/currency-provider";
 import { Skeleton } from "@/components/skeleton";
+import { NewsletterPreferenceCard } from "@/components/newsletter-preference-card";
 
 interface AddressSummary {
   id: string;
@@ -406,6 +407,8 @@ export default function AccountProfilePage() {
           </Link>
         </section>
       </div>
+
+      <NewsletterPreferenceCard />
 
       {/* Password & Security */}
       <form onSubmit={savePassword} className="space-y-4 border border-[#d6cec2] bg-white p-7">

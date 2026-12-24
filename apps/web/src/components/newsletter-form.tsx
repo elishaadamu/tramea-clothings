@@ -22,6 +22,11 @@ export function NewsletterForm({ dark = false }: { dark?: boolean }) {
         setStatus({ kind: "err", msg: data.error ?? "Subscription failed." });
       } else {
         setEmail("");
+        try {
+          window.localStorage.setItem("tramea_newsletter_subscribed", "1");
+        } catch {
+          // Ignore storage errors
+        }
         setStatus({ kind: "ok", msg: data.message ?? "You are on the list." });
       }
     } catch {

@@ -379,6 +379,72 @@ export function renderNewProductEmail(input: {
   };
 }
 
+export function renderNewsletterWelcomeEmail(input: {
+  unsubscribeUrl: string;
+  shopUrl: string;
+  appUrl?: string;
+}) {
+  const html = wrapEmailLayout({
+    title: `Welcome to ${BRAND.name} Private Dispatches`,
+    preheader: "Your subscription is confirmed. You'll receive quiet alerts whenever new arrivals launch.",
+    appUrl: input.appUrl,
+    bodyHtml: `
+      <div style="font-size:10px;font-weight:500;letter-spacing:2.5px;text-transform:uppercase;color:${PALETTE.accentSecondary};margin-bottom:10px;">
+        Subscription Confirmed
+      </div>
+      <h1 style="font-family:Georgia,'Times New Roman',serif;font-size:28px;font-weight:400;margin:0 0 14px 0;color:${PALETTE.textPrimary};">
+        Welcome to the Private List.
+      </h1>
+      <p style="font-size:14px;line-height:1.7;color:${PALETTE.textMuted};margin:0 0 24px 0;">
+        Thank you for subscribing to ${BRAND.name}. You will be among the first to hear when new ready-to-wear silhouettes, silk intimates, virgin human hair, jewelry, and accessories arrive.
+      </p>
+      <a href="${escapeHtml(input.shopUrl)}" style="display:inline-block;background-color:${PALETTE.bgDark};color:${PALETTE.textInverse};text-decoration:none;padding:13px 28px;font-size:11px;font-weight:500;letter-spacing:2px;text-transform:uppercase;">
+        Explore New Arrivals
+      </a>
+      <p style="margin:28px 0 0 0;padding-top:16px;border-top:1px solid ${PALETTE.border};font-size:11px;line-height:1.6;color:${PALETTE.textMuted};">
+        Prefer not to receive new listing alerts? You can
+        <a href="${escapeHtml(input.unsubscribeUrl)}" style="color:${PALETTE.textPrimary};text-decoration:underline;">unsubscribe in one click</a>
+        at any time.
+      </p>
+    `,
+  });
+
+  return {
+    subject: `You're subscribed — ${BRAND.name} Private List`,
+    html,
+  };
+}
+
+export function renderUnsubscribeLinkEmail(input: {
+  unsubscribeUrl: string;
+  appUrl?: string;
+}) {
+  const html = wrapEmailLayout({
+    title: `Manage your ${BRAND.name} subscription`,
+    preheader: "Confirm unsubscribing from TRAMÉA newsletter emails.",
+    appUrl: input.appUrl,
+    bodyHtml: `
+      <h1 style="font-family:Georgia,'Times New Roman',serif;font-size:26px;font-weight:400;margin:0 0 12px 0;color:${PALETTE.textPrimary};">
+        Confirm unsubscribe
+      </h1>
+      <p style="font-size:14px;line-height:1.7;color:${PALETTE.textMuted};margin:0 0 24px 0;">
+        We received a request to stop sending ${BRAND.name} new arrival emails to this address. Click the button below to unsubscribe immediately.
+      </p>
+      <a href="${escapeHtml(input.unsubscribeUrl)}" style="display:inline-block;background-color:${PALETTE.accentPrimary};color:${PALETTE.textInverse};text-decoration:none;padding:13px 28px;font-size:11px;font-weight:500;letter-spacing:2px;text-transform:uppercase;">
+        Unsubscribe Now
+      </a>
+      <p style="margin:20px 0 0 0;font-size:12px;color:${PALETTE.textMuted};">
+        If you did not request this, simply ignore this email and you will remain subscribed.
+      </p>
+    `,
+  });
+
+  return {
+    subject: `Manage your ${BRAND.name} newsletter subscription`,
+    html,
+  };
+}
+
 export function renderAdminAlertEmail(input: { title: string; message: string; adminUrl: string }) {
   const html = wrapEmailLayout({
     title: input.title,

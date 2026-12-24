@@ -5,6 +5,7 @@ import { CUSTOMER_FACING_STATUS_LABELS, formatMoney } from "@tramea/shared";
 import { requireCustomerPage } from "@/lib/auth";
 import { SignOutButton } from "@/components/sign-out-button";
 import { AccountCurrencyPanel } from "@/components/account-currency-panel";
+import { NewsletterPreferenceCard } from "@/components/newsletter-preference-card";
 
 export const dynamic = "force-dynamic";
 
@@ -160,8 +161,9 @@ export default async function AccountDashboardPage() {
       </div>
 
       {/* Currency & Live FX Preferences */}
-      <div className="mt-10">
+      <div className="mt-10 space-y-6">
         <AccountCurrencyPanel />
+        <NewsletterPreferenceCard />
       </div>
 
       {/* Order History */}

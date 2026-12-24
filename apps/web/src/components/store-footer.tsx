@@ -50,6 +50,7 @@ export function StoreFooter() {
                 <li><Link href="/returns-policy" className="hover:text-white">Returns &amp; Exchanges</Link></li>
                 <li><Link href="/faq" className="hover:text-white">FAQ &amp; Hair Care</Link></li>
                 <li><Link href="/contact" className="hover:text-white">Contact Concierge</Link></li>
+                <li><Link href="/unsubscribe" className="hover:text-white">Email Preferences</Link></li>
               </ul>
             </div>
 
