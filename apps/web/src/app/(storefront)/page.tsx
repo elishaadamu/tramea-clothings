@@ -141,32 +141,50 @@ export default async function HomePage() {
       className={`relative w-full ${
         heroIsCenter
           ? "max-w-[300px] sm:max-w-[340px] aspect-[4/5]"
-          : "max-w-[350px] sm:max-w-[420px] lg:max-w-[480px] aspect-[4/5]"
+          : "max-w-[360px] sm:max-w-[430px] lg:max-w-[500px] aspect-[4/5]"
       }`}
     >
-      {/* Delicate offset hairline outline behind the arch */}
-      <div
-        aria-hidden="true"
-        className={`pointer-events-none absolute -bottom-2.5 -right-2.5 left-2.5 top-5 rotate-[2deg] rounded-b-xl rounded-t-full border ${
-          customHeroLightText ? "border-[#d6c4a4]/45" : "border-[#8e6e3f]/45"
-        }`}
-      />
-      {/* Solid warm bronze arch backdrop (zero gradients) */}
-      <div
-        aria-hidden="true"
-        className={`pointer-events-none absolute inset-x-0 bottom-0 top-4 rounded-b-lg rounded-t-full ${
-          customHeroLightText ? "bg-[#7a5b38]" : "bg-[#8b6940]"
-        }`}
-      />
-      {/* Image layer: clipped inside arch for cover photos, overlaps freely in front for cutouts */}
       {heroIsCover ? (
-        <div className="absolute inset-x-2 bottom-0 top-6 overflow-hidden rounded-b-md rounded-t-full bg-[#e8e1d6]">
-          {heroImageEl}
-        </div>
+        <>
+          {/* Tilted hairline outline behind arched cover photo */}
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute -bottom-1 left-[5%] right-[2%] top-6 rotate-[2.5deg] rounded-t-full border ${
+              customHeroLightText ? "border-[#d6c4a4]/45" : "border-[#8e6e3f]/45"
+            }`}
+          />
+          {/* Solid warm bronze arch backdrop */}
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-x-[4%] bottom-0 top-4 rounded-t-full ${
+              customHeroLightText ? "bg-[#7a5b38]" : "bg-[#8b6940]"
+            }`}
+          />
+          <div className="absolute inset-x-[6%] bottom-0 top-6 overflow-hidden rounded-t-full bg-[#e8e1d6]">
+            {heroImageEl}
+          </div>
+        </>
       ) : (
-        <div className="absolute inset-0 flex items-end justify-center overflow-visible">
-          {heroImageEl}
-        </div>
+        <>
+          {/* Crisp tilted rectangular hairline frame behind the arch */}
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute bottom-0 left-[15%] right-[7%] top-[26%] rotate-[3.5deg] border ${
+              customHeroLightText ? "border-[#d6c4a4]/45" : "border-[#8e6e3f]/45"
+            }`}
+          />
+          {/* Smaller, offset solid bronze arch so head & limbs overlap boldly outside */}
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute bottom-0 left-[18%] right-[12%] top-[28%] rounded-t-full ${
+              customHeroLightText ? "bg-[#7a5b38]" : "bg-[#8b6940]"
+            }`}
+          />
+          {/* Grounded transparent cutout rising above & outside the bronze arch */}
+          <div className="absolute inset-x-0 bottom-0 top-0 flex items-end justify-center overflow-visible">
+            {heroImageEl}
+          </div>
+        </>
       )}
     </div>
   ) : null;
@@ -284,14 +302,14 @@ export default async function HomePage() {
           style={{ backgroundColor: heroConfig.bgColor }}
         >
           {heroIsCenter ? (
-            <div className="mx-auto flex max-w-[1400px] flex-col items-center justify-center gap-7 px-4 py-10 sm:px-6 lg:px-10 lg:py-12">
-              {heroArchComposition}
+            <div className="mx-auto flex max-w-[1400px] flex-col items-center justify-center gap-7 px-4 pt-10 sm:px-6 lg:px-10 lg:pt-12">
               {heroCopyEl}
+              <div className="flex w-full justify-center">{heroArchComposition}</div>
             </div>
           ) : (
-            <div className="mx-auto grid max-w-[1400px] grid-cols-1 items-center gap-8 px-4 py-9 sm:px-6 sm:py-11 lg:grid-cols-12 lg:gap-10 lg:px-10 lg:py-12">
+            <div className="mx-auto grid max-w-[1400px] grid-cols-1 items-center gap-6 px-4 pb-0 pt-8 sm:px-6 sm:pt-10 lg:grid-cols-12 lg:gap-10 lg:px-10 lg:pt-8">
               <div
-                className={`flex justify-center ${
+                className={`flex justify-center pb-4 lg:pb-14 ${
                   heroIsLeft
                     ? "order-2 lg:order-2 lg:col-span-7 lg:justify-end"
                     : "order-2 lg:order-1 lg:col-span-7 lg:justify-start"
@@ -300,7 +318,7 @@ export default async function HomePage() {
                 {heroCopyEl}
               </div>
               <div
-                className={`flex justify-center ${
+                className={`flex justify-center self-end ${
                   heroIsLeft
                     ? "order-1 lg:order-1 lg:col-span-5 lg:justify-start"
                     : "order-1 lg:order-2 lg:col-span-5 lg:justify-end"
