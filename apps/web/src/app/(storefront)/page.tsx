@@ -63,171 +63,206 @@ export default async function HomePage() {
 
   return (
     <div>
-      {/* 3. PREMIUM EDITORIAL SPLIT HERO (zero stretched product cutouts, zero gradients) */}
-      <section className="relative overflow-hidden border-b border-[#d6cec2] bg-[#ede8df]">
-        <div className="mx-auto grid max-w-[1400px] items-stretch gap-8 px-6 py-12 lg:grid-cols-12 lg:gap-10 lg:px-10 lg:py-16">
-          {/* Left Editorial Masthead Panel */}
-          <div className="relative flex flex-col justify-center border border-[#d6cec2] bg-[#f7f4ef] p-8 clip-corner-tr sm:p-11 lg:col-span-6 lg:p-14">
-            <svg viewBox="0 0 60 60" className="absolute right-0 top-0 h-14 w-14" aria-hidden="true">
-              <polygon points="0,0 60,0 60,60" fill="#a83823" />
-              <polygon points="0,0 16,0 60,44 60,60" fill="#8e6e3f" opacity="0.6" />
-            </svg>
+      {/* 3. PREMIUM EDITORIAL SPLIT HERO (5/7 asymmetric luxury showcase, zero gradients) */}
+      <section className="relative overflow-hidden border-b border-[#ddd7ce] bg-[#efece6]">
+        <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-8 sm:py-10 lg:px-12 lg:py-12">
+          <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12 lg:gap-8">
+            {/* Left Column: Editorial Story Card (5 cols) */}
+            <div className="relative flex flex-col justify-between overflow-hidden rounded-sm border border-[#ddd7ce] bg-[#fbf9f6] p-8 sm:p-12 lg:col-span-5 lg:p-14">
+              {/* Subtle Architectural Corner Ribbons (solid colours) */}
+              <div className="pointer-events-none absolute -right-8 -top-2 h-2.5 w-28 rotate-45 bg-[#a83823]" aria-hidden="true" />
+              <div className="pointer-events-none absolute -right-14 -top-2 h-1.5 w-28 rotate-45 bg-[#161311]" aria-hidden="true" />
 
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#a83823]">
-              Edition 04 · Architectural Poise
-            </p>
-            <h1 className="mt-4 font-serif text-4xl font-medium leading-[1.06] tracking-[-0.01em] text-[#161311] sm:text-6xl">
-              Composed in silk, tailored in <em className="italic text-[#a83823]">stone.</em>
-            </h1>
-            <p className="mt-5 max-w-md text-sm leading-relaxed text-[#3f3833] sm:text-base">
-              Women&apos;s ready-to-wear, Chantilly silk intimates, unprocessed virgin human hair, and mitered brass accessories crafted for enduring movement.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-4">
-              <Link
-                href="/shop"
-                className="inline-flex items-center gap-2.5 bg-[#161311] px-7 py-3.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#f7f4ef] transition hover:bg-[#a83823]"
-              >
-                Shop Collection
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-              {heroProduct ? (
-                <Link
-                  href={`/product/${heroProduct.slug}`}
-                  className="inline-flex items-center gap-2 border border-[#161311] px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#161311] transition hover:bg-[#161311] hover:text-[#f7f4ef]"
-                >
-                  View Featured Piece
-                </Link>
-              ) : (
-                <Link
-                  href="/category/hair-extensions"
-                  className="inline-flex items-center gap-2 border border-[#161311] px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#161311] transition hover:bg-[#161311] hover:text-[#f7f4ef]"
-                >
-                  Virgin Hair Salon
-                </Link>
-              )}
-            </div>
-            <div className="mt-8 flex flex-wrap gap-6 border-t border-[#d6cec2] pt-5 text-[11px] uppercase tracking-[0.12em] text-[#635a52]">
-              <span className="inline-flex items-center gap-1.5">
-                <Truck className="h-3.5 w-3.5 text-[#8e6e3f]" /> Tracked Worldwide
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#8e6e3f]" /> 14-Day Returns
-              </span>
-            </div>
-          </div>
+              <div>
+                <div className="mb-8 flex items-center gap-3 sm:mb-10">
+                  <span className="h-px w-6 bg-[#a83823]" aria-hidden="true" />
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.26em] text-[#a83823] sm:text-[11px]">
+                    Edition 04 &middot; Architectural Poise
+                  </p>
+                </div>
 
-          {/* Right Architectural Gallery Stage — keeps product images crisply framed with object-contain */}
-          <div className="relative overflow-hidden border border-[#161311] bg-[#161311] p-5 sm:p-7 lg:col-span-6">
-            <EditorialFacetBackdrop className="pointer-events-none absolute inset-0 h-full w-full" />
+                <h1 className="mb-7 font-serif text-[2.75rem] font-normal leading-[1.03] tracking-[-0.01em] text-[#161311] sm:text-[3.5rem] xl:text-[4.1rem]">
+                  Composed in silk,
+                  <br />
+                  tailored in <em className="font-normal italic text-[#a83823]">stone.</em>
+                </h1>
 
-            {!heroPrimary ? (
-              <div className="relative z-10 flex h-full min-h-[380px] flex-col items-center justify-center border border-[#2e2925] bg-[#161311]/70 px-8 text-center text-[#f7f4ef]">
-                <p className="font-mono text-[10px] uppercase tracking-[0.26em] text-[#8e6e3f]">
-                  TRAMÉA Atelier
+                <p className="mb-10 max-w-md text-sm font-light leading-[1.75] text-[#635a52] sm:text-[15px]">
+                  Women&apos;s ready-to-wear, Chantilly silk intimates, unprocessed virgin human hair, and mitered brass accessories crafted for enduring movement.
                 </p>
-                <p className="mt-3 font-serif text-3xl font-medium">
-                  New Season Curation
-                </p>
-                <p className="mt-2 max-w-xs text-xs text-[#b7afa6]">
-                  Mark any published piece as Featured in Admin to spotlight it here.
-                </p>
+
+                <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:gap-4">
+                  <Link
+                    href="/shop"
+                    className="group inline-flex items-center justify-center gap-3 rounded-sm bg-[#161311] px-7 py-4 text-[11px] font-medium uppercase tracking-[0.2em] text-[#fbf9f6] transition-colors duration-300 hover:bg-[#a83823]"
+                  >
+                    <span>Shop Collection</span>
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1" />
+                  </Link>
+                  {heroProduct ? (
+                    <Link
+                      href={`/product/${heroProduct.slug}`}
+                      className="inline-flex items-center justify-center rounded-sm border border-[#d6cec2] px-7 py-4 text-[11px] font-medium uppercase tracking-[0.2em] text-[#161311] transition-colors duration-300 hover:border-[#161311] hover:bg-[#ede8df]"
+                    >
+                      View Featured Piece
+                    </Link>
+                  ) : (
+                    <Link
+                      href="/category/hair-extensions"
+                      className="inline-flex items-center justify-center rounded-sm border border-[#d6cec2] px-7 py-4 text-[11px] font-medium uppercase tracking-[0.2em] text-[#161311] transition-colors duration-300 hover:border-[#161311] hover:bg-[#ede8df]"
+                    >
+                      Virgin Hair Salon
+                    </Link>
+                  )}
+                </div>
               </div>
-            ) : heroSecondary.length === 0 ? (
-              <Link
-                href={`/product/${heroPrimary.slug}`}
-                className="group relative z-10 flex h-full flex-col justify-between border border-[#2e2925] bg-[#211d1a] p-4 transition hover:border-[#8e6e3f]"
+
+              <div className="mt-12 flex flex-wrap items-center gap-x-8 gap-y-3 border-t border-[#ddd7ce] pt-6 text-[10px] font-medium uppercase tracking-[0.2em] text-[#635a52]">
+                <span className="inline-flex items-center gap-2.5">
+                  <Truck className="h-4 w-4 text-[#8e6e3f]" strokeWidth={1.5} />
+                  Tracked Worldwide
+                </span>
+                <span className="inline-flex items-center gap-2.5">
+                  <ShieldCheck className="h-4 w-4 text-[#8e6e3f]" strokeWidth={1.5} />
+                  14-Day Returns
+                </span>
+              </div>
+            </div>
+
+            {/* Right Column: Dark Luxury Dynamic Product Showcase (7 cols) */}
+            <div className="relative overflow-hidden rounded-sm bg-[#181412] p-4 text-[#fbf9f6] sm:p-6 lg:col-span-7">
+              {/* Solid polygonal diagonal accent (zero CSS gradients) */}
+              <svg
+                viewBox="0 0 200 400"
+                preserveAspectRatio="none"
+                className="pointer-events-none absolute right-10 top-0 h-full w-40 opacity-20"
+                aria-hidden="true"
               >
-                <div className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-white p-4 sm:aspect-square sm:max-h-[400px]">
-                  <img
-                    src={heroPrimary.primaryImage}
-                    alt={heroPrimary.title}
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-contain transition duration-500 group-hover:scale-[1.03]"
-                  />
+                <polygon points="80,0 165,0 85,400 0,400" fill="#a83823" />
+              </svg>
+              <EditorialFacetBackdrop className="pointer-events-none absolute inset-0 h-full w-full opacity-55" />
+
+              {!heroPrimary ? (
+                <div className="relative z-10 flex h-full min-h-[420px] flex-col items-center justify-center rounded-sm border border-[#2e2925] bg-[#211d1a] px-8 text-center">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.26em] text-[#8e6e3f]">
+                    TRAMÉA Atelier
+                  </p>
+                  <p className="mt-3 font-serif text-3xl font-normal">
+                    New Season Curation
+                  </p>
+                  <p className="mt-2 max-w-xs text-xs text-[#b7afa6]">
+                    Mark any published piece as Featured in Admin to spotlight it here.
+                  </p>
                 </div>
-                <div className="mt-4 flex items-end justify-between gap-4 text-[#f7f4ef]">
-                  <div className="min-w-0">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#8e6e3f]">
-                      Featured · {heroPrimary.categoryName}
-                    </p>
-                    <p className="mt-1 line-clamp-1 font-serif text-xl font-medium">
-                      {heroPrimary.title}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className="font-mono text-sm font-semibold tabular-nums">
-                      ${heroPrimary.basePrice}
-                    </p>
-                    <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.14em] text-[#d6cec2] group-hover:text-[#a83823]">
-                      View <ArrowRight className="h-3 w-3" />
-                    </span>
-                  </div>
-                </div>
-              </Link>
-            ) : (
-              <div className="relative z-10 grid h-full gap-4 sm:grid-cols-12">
-                {/* Primary Featured Card */}
+              ) : heroSecondary.length === 0 ? (
                 <Link
                   href={`/product/${heroPrimary.slug}`}
-                  className="group flex flex-col justify-between border border-[#2e2925] bg-[#211d1a] p-3.5 transition hover:border-[#8e6e3f] sm:col-span-7"
+                  className="group relative z-10 flex h-full flex-col overflow-hidden rounded-sm border border-[#2e2925] bg-[#2a231f] transition-colors duration-300 hover:border-[#a83823]"
                 >
-                  <div className="flex aspect-square w-full flex-1 items-center justify-center overflow-hidden bg-white p-3">
+                  <div className="relative flex min-h-[340px] flex-1 items-center justify-center overflow-hidden bg-[#fbf9f6] p-6 sm:min-h-[420px]">
                     <img
                       src={heroPrimary.primaryImage}
                       alt={heroPrimary.title}
                       referrerPolicy="no-referrer"
-                      className="h-full w-full object-contain transition duration-500 group-hover:scale-[1.03]"
+                      className="max-h-[420px] w-full object-contain transition-transform duration-700 ease-out group-hover:scale-105"
                     />
+                    <div className="absolute left-4 top-4 border border-[#2e2925] bg-[#181412] px-3 py-1.5 text-[9px] uppercase tracking-[0.22em] text-[#fbf9f6]">
+                      Featured Edit
+                    </div>
                   </div>
-                  <div className="mt-3 text-[#f7f4ef]">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#8e6e3f]">
-                        Featured Edit
+                  <div className="flex items-end justify-between gap-4 bg-[#2a231f] p-5">
+                    <div className="min-w-0">
+                      <p className="mb-1 text-[10px] font-medium uppercase tracking-[0.2em] text-[#d9856f]">
+                        {heroPrimary.categoryName}
                       </p>
-                      <span className="font-mono text-xs font-semibold tabular-nums">
+                      <h2 className="line-clamp-1 font-serif text-xl font-normal leading-snug text-[#fbf9f6] sm:text-2xl">
+                        {heroPrimary.title}
+                      </h2>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <span className="font-mono text-sm font-medium tracking-wider text-[#fbf9f6]">
                         ${heroPrimary.basePrice}
                       </span>
+                      <span className="mt-1 block text-[9px] uppercase tracking-[0.2em] text-[#b7afa6] underline underline-offset-4 group-hover:text-[#fbf9f6]">
+                        View Piece
+                      </span>
                     </div>
-                    <p className="mt-1 line-clamp-2 font-serif text-lg leading-snug font-medium group-hover:text-[#ded0bc]">
-                      {heroPrimary.title}
-                    </p>
                   </div>
                 </Link>
-
-                {/* Stacked Secondary Highlights */}
-                <div className="grid grid-cols-2 gap-4 sm:col-span-5 sm:grid-cols-1">
-                  {heroSecondary.map((item) => (
-                    <Link
-                      key={item.id}
-                      href={`/product/${item.slug}`}
-                      className="group flex flex-col justify-between border border-[#2e2925] bg-[#211d1a] p-2.5 transition hover:border-[#8e6e3f]"
-                    >
-                      <div className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-white p-2">
-                        <img
-                          src={item.primaryImage}
-                          alt={item.title}
-                          referrerPolicy="no-referrer"
-                          className="h-full w-full object-contain transition duration-500 group-hover:scale-[1.04]"
-                        />
+              ) : (
+                <div className="relative z-10 grid h-full grid-cols-1 gap-4 sm:gap-5 md:grid-cols-12">
+                  {/* Primary Featured Piece */}
+                  <Link
+                    href={`/product/${heroPrimary.slug}`}
+                    className="group flex flex-col overflow-hidden rounded-sm border border-[#2e2925] bg-[#2a231f] transition-colors duration-300 hover:border-[#a83823] md:col-span-7"
+                  >
+                    <div className="relative flex min-h-[290px] flex-1 items-center justify-center overflow-hidden bg-[#fbf9f6] p-4 sm:min-h-[360px]">
+                      <img
+                        src={heroPrimary.primaryImage}
+                        alt={heroPrimary.title}
+                        referrerPolicy="no-referrer"
+                        className="h-full max-h-[380px] w-full object-contain transition-transform duration-700 ease-out group-hover:scale-105"
+                      />
+                      <div className="absolute left-4 top-4 border border-[#2e2925] bg-[#181412] px-3 py-1.5 text-[9px] uppercase tracking-[0.22em] text-[#fbf9f6]">
+                        Featured Edit
                       </div>
-                      <div className="mt-2 flex items-center justify-between gap-2 text-[#f7f4ef]">
-                        <p className="line-clamp-1 text-xs font-medium group-hover:text-[#ded0bc]">
-                          {item.title}
+                    </div>
+
+                    <div className="flex items-end justify-between gap-4 bg-[#2a231f] p-5">
+                      <div className="min-w-0">
+                        <p className="mb-1 text-[10px] font-medium uppercase tracking-[0.2em] text-[#d9856f]">
+                          {heroPrimary.categoryName}
                         </p>
-                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#8e6e3f]">
-                          ${item.basePrice}
+                        <h2 className="line-clamp-2 font-serif text-xl font-normal leading-snug text-[#fbf9f6] sm:text-2xl">
+                          {heroPrimary.title}
+                        </h2>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <span className="font-mono text-sm font-medium tracking-wider text-[#fbf9f6]">
+                          ${heroPrimary.basePrice}
+                        </span>
+                        <span className="mt-1 block text-[9px] uppercase tracking-[0.2em] text-[#b7afa6] underline underline-offset-4 group-hover:text-[#fbf9f6]">
+                          View Piece
                         </span>
                       </div>
-                    </Link>
-                  ))}
+                    </div>
+                  </Link>
+
+                  {/* Stacked Secondary Pieces */}
+                  <div className="flex flex-col gap-4 sm:gap-5 md:col-span-5">
+                    {heroSecondary.map((item) => (
+                      <Link
+                        key={item.id}
+                        href={`/product/${item.slug}`}
+                        className="group flex flex-1 flex-col overflow-hidden rounded-sm border border-[#2e2925] bg-[#2a231f] transition-colors duration-300 hover:border-[#a83823]"
+                      >
+                        <div className="relative flex h-44 items-center justify-center overflow-hidden bg-[#fbf9f6] p-3 sm:h-48 md:h-auto md:flex-1">
+                          <img
+                            src={item.primaryImage}
+                            alt={item.title}
+                            referrerPolicy="no-referrer"
+                            className="h-full max-h-[190px] w-full object-contain transition-transform duration-700 ease-out group-hover:scale-105"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between gap-3 bg-[#2a231f] p-4">
+                          <h3 className="truncate font-serif text-lg font-normal text-[#fbf9f6]">
+                            {item.title}
+                          </h3>
+                          <span className="shrink-0 font-mono text-xs font-medium tracking-wider text-[#d9856f]">
+                            ${item.basePrice}
+                          </span>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
       </section>
 
-      <FacetDivider topColor="#ede8df" bottomColor="#f7f4ef" accent />
+      <FacetDivider topColor="#efece6" bottomColor="#f7f4ef" accent />
 
       {/* 4. SHOP BY CATEGORY */}
       <section className="mx-auto max-w-[1400px] px-6 py-20 lg:px-10">
