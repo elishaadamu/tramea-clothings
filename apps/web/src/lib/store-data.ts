@@ -72,9 +72,14 @@ export interface ProductFilterParams {
   pageSize?: number;
 }
 
+export async function getAllStorefrontProducts() {
+  const result = await queryStorefrontProducts({ page: 1, pageSize: 240, sort: "newest" });
+  return result.items;
+}
+
 export async function queryStorefrontProducts(params: ProductFilterParams = {}) {
   const page = Math.max(1, params.page ?? 1);
-  const pageSize = Math.min(48, Math.max(1, params.pageSize ?? 12));
+  const pageSize = Math.min(240, Math.max(1, params.pageSize ?? 12));
 
   const where: Record<string, unknown> = { status: "ACTIVE" };
   if (params.categorySlug) where.category = { slug: params.categorySlug };

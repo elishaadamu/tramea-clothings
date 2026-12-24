@@ -22,6 +22,7 @@ export interface ProductCardData {
   currency: string;
   isNewArrival?: boolean;
   isBestseller?: boolean;
+  isFeatured?: boolean;
   primaryImage: string;
   secondaryImage: string;
   colorImages?: Record<string, string>;
@@ -70,14 +71,14 @@ export function ProductCard({ product }: { product: ProductCardData }) {
     <article className="group flex min-w-0 flex-col">
       <Link
         href={productHref}
-        className="relative aspect-[3/4] w-full overflow-hidden bg-[#f0ece5]"
+        className="relative flex aspect-[4/5] w-full items-center justify-center overflow-hidden border border-[#ece6dc] bg-white p-2.5"
       >
         <img
           src={previewImage}
           alt={product.title}
           loading="lazy"
           referrerPolicy="no-referrer"
-          className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+          className="h-full w-full object-contain transition duration-500 group-hover:scale-[1.03]"
         />
         {!previewColor && product.secondaryImage !== product.primaryImage && (
           <img
@@ -86,7 +87,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             aria-hidden="true"
             loading="lazy"
             referrerPolicy="no-referrer"
-            className="absolute inset-0 h-full w-full object-cover opacity-0 transition duration-500 group-hover:opacity-100"
+            className="absolute inset-0 h-full w-full bg-white object-contain p-2.5 opacity-0 transition duration-500 group-hover:opacity-100"
           />
         )}
 

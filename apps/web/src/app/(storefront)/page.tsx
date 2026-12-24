@@ -2,11 +2,11 @@ import React from "react";
 import Link from "next/link";
 import { ArrowRight, Globe, RotateCcw, ShieldCheck, Star, Truck } from "lucide-react";
 import {
+  getAllStorefrontProducts,
   getApprovedStorefrontReviews,
   getStorefrontCategories,
-  queryStorefrontProducts,
 } from "@/lib/store-data";
-import { ProductCard } from "@/components/product-card";
+import { HomeCatalogExplorer } from "@/components/home-catalog-explorer";
 import { NewsletterForm } from "@/components/newsletter-form";
 import { Price } from "@/components/currency-provider";
 import { EditorialMarquee } from "@/components/editorial-marquee";
@@ -44,35 +44,16 @@ const SAMPLE_TESTIMONIALS = [
   },
 ] as const;
 
-function CategoryFallback({ label }: { label: string }) {
-  return (
-    <div className="flex h-full w-full flex-col items-center justify-center bg-[#f1ede6] px-6 text-center text-[#161311]">
-      <span className="text-[10px] font-normal uppercase tracking-[0.28em] text-[#8e6e3f]">
-        TRAMÉA
-      </span>
-      <p className="mt-2 font-serif text-xl font-normal tracking-wide">{label}</p>
-    </div>
-  );
-}
-
 export default async function HomePage() {
   const [
     categories,
-    newArrivals,
-    bestsellers,
-    hairCollection,
-    featured,
-    recentLookbook,
+    allProducts,
     reviews,
     rawCoupons,
     heroConfig,
   ] = await Promise.all([
     getStorefrontCategories(),
-    queryStorefrontProducts({ isNewArrival: true, pageSize: 4 }),
-    queryStorefrontProducts({ isBestseller: true, pageSize: 4 }),
-    queryStorefrontProducts({ categorySlug: "hair-extensions", pageSize: 4 }),
-    queryStorefrontProducts({ isFeatured: true, pageSize: 3 }),
-    queryStorefrontProducts({ sort: "newest", pageSize: 6 }),
+    getAllStorefrontProducts(),
     getApprovedStorefrontReviews(3),
     db.coupon.findMany({
       where: {
@@ -98,10 +79,13 @@ export default async function HomePage() {
       expiresAt: c.expiresAt ? c.expiresAt.toISOString() : null,
     }));
 
-  const heroProduct =
-    featured.items[0] ?? newArrivals.items[0] ?? recentLookbook.items[0] ?? null;
-  const heroPool = [...featured.items, ...newArrivals.items, ...recentLookbook.items];
-  const heroShowcase: typeof recentLookbook.items = [];
+  const heroPool = [
+    ...allProducts.filter((p) => p.isFeatured),
+    ...allProducts.filter((p) => p.isNewArrival),
+    ...allProducts,
+  ];
+  const heroProduct = heroPool[0] ?? null;
+  const heroShowcase: typeof allProducts = [];
   const seenHeroIds = new Set<string>();
   for (const item of heroPool) {
     if (seenHeroIds.has(item.id)) continue;
@@ -111,13 +95,12 @@ export default async function HomePage() {
   }
   const heroPrimary = heroShowcase[0] ?? null;
   const heroSecondary = heroShowcase.slice(1, 3);
-  const featuredHeroProduct =
-    featured.items[0] ?? newArrivals.items[0] ?? bestsellers.items[0] ?? recentLookbook.items[0] ?? null;
-  const hairSpotlightOne = hairCollection.items[0] ?? null;
-  const hairSpotlightTwo = hairCollection.items[1] ?? null;
-  const capsuleList =
-    featured.items.length > 0 ? featured.items : recentLookbook.items.slice(0, 3);
-  const lookbookProducts = recentLookbook.items.slice(0, 6);
+  const categoryOptions = categories.map((cat) => ({
+    id: cat.id,
+    name: cat.name,
+    slug: cat.slug,
+    count: cat._count.products,
+  }));
   const hasRealReviews = reviews.length > 0;
   const customHeroImgUrl = heroConfig.enabled
     ? heroConfig.hasProcessedImage
@@ -497,162 +480,10 @@ export default async function HomePage() {
         ]}
       />
 
-      {/* 2. SHOP BY CATEGORY */}
-      <section className="mx-auto max-w-[1400px] px-4 py-14 sm:px-6 sm:py-20 lg:px-10">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <p className="text-[10px] font-normal uppercase tracking-[0.26em] text-[#8e6e3f]">
-              Five Collections
-            </p>
-            <h2 className="mt-2 font-serif text-3xl font-normal sm:text-5xl">Shop by Category</h2>
-          </div>
-          <Link
-            href="/shop"
-            className="inline-flex w-fit items-center gap-2 border-b border-[#161311] pb-1 text-[11px] font-normal uppercase tracking-[0.2em] hover:border-[#a83823] hover:text-[#a83823]"
-          >
-            View All Pieces <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.3} />
-          </Link>
-        </div>
+      {/* 2. ALL PRODUCTS — UNIFIED CATALOG WITH STICKY SIDE FILTER & CATEGORY COUNTS */}
+      <HomeCatalogExplorer products={allProducts} categories={categoryOptions} />
 
-        <div className="mt-8 grid grid-cols-2 gap-3.5 sm:mt-10 sm:gap-6 lg:grid-cols-5">
-          {categories.map((cat) => (
-            <Link
-              key={cat.id}
-              href={`/category/${cat.slug}`}
-              className="group flex min-w-0 flex-col overflow-hidden border border-[#e5ded3] bg-[#f7f4ef]"
-            >
-              <div className="relative aspect-[3/4] overflow-hidden bg-[#f1ede6]">
-                {cat.displayImageUrl ? (
-                  <img
-                    src={cat.displayImageUrl}
-                    alt={cat.name}
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.04]"
-                  />
-                ) : (
-                  <CategoryFallback label={cat.name} />
-                )}
-              </div>
-              <div className="flex items-center justify-between gap-2 border-t border-[#e5ded3] bg-[#fbf9f6] px-3 py-3 sm:px-4 sm:py-4">
-                <div className="min-w-0">
-                  <h3 className="truncate font-serif text-base font-normal text-[#161311] group-hover:text-[#a83823] sm:text-lg">
-                    {cat.name}
-                  </h3>
-                  <p className="mt-0.5 text-[10px] font-light uppercase tracking-[0.14em] text-[#786f66] sm:tracking-[0.16em]">
-                    {cat._count.products} {cat._count.products === 1 ? "piece" : "pieces"}
-                  </p>
-                </div>
-                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#8e6e3f] transition group-hover:translate-x-1" strokeWidth={1.3} />
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* 3. NEW ARRIVALS */}
-      {newArrivals.items.length > 0 && (
-        <section className="border-y border-[#e5ded3] bg-[#f1ede6]">
-          <div className="mx-auto max-w-[1400px] px-4 py-14 sm:px-6 sm:py-20 lg:px-10">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-              <div>
-                <p className="text-[10px] font-normal uppercase tracking-[0.26em] text-[#a83823]">
-                  Just Released
-                </p>
-                <h2 className="mt-2 font-serif text-3xl font-normal sm:text-5xl">New Arrivals</h2>
-              </div>
-              <Link
-                href="/shop?sort=newest"
-                className="inline-flex w-fit items-center gap-2 border-b border-[#161311] pb-1 text-[11px] font-normal uppercase tracking-[0.2em] hover:border-[#a83823] hover:text-[#a83823]"
-              >
-                Shop New In <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.3} />
-              </Link>
-            </div>
-            <div className="mt-8 grid grid-cols-2 gap-x-3.5 gap-y-7 sm:mt-10 sm:gap-6 lg:grid-cols-4">
-              {newArrivals.items.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* 4. BESTSELLERS */}
-      {bestsellers.items.length > 0 && (
-        <section className="mx-auto max-w-[1400px] px-4 py-14 sm:px-6 sm:py-20 lg:px-10">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <p className="text-[10px] font-normal uppercase tracking-[0.26em] text-[#8e6e3f]">
-                Client Favorites
-              </p>
-              <h2 className="mt-2 font-serif text-3xl font-normal sm:text-5xl">Bestsellers</h2>
-            </div>
-            <Link
-              href="/shop?sort=bestseller"
-              className="inline-flex w-fit items-center gap-2 border-b border-[#161311] pb-1 text-[11px] font-normal uppercase tracking-[0.2em] hover:border-[#a83823] hover:text-[#a83823]"
-            >
-              View All <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.3} />
-            </Link>
-          </div>
-          <div className="mt-8 grid grid-cols-2 gap-x-3.5 gap-y-7 sm:mt-10 sm:gap-6 lg:grid-cols-4">
-            {bestsellers.items.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* 5. FEATURED CAPSULE SPLIT */}
-      {featuredHeroProduct && (
-        <section className="mx-auto max-w-[1400px] px-6 pb-20 lg:px-10">
-          <div className="grid overflow-hidden border border-[#e5ded3] bg-[#fbf9f6] lg:grid-cols-12">
-            <div className="flex min-h-[280px] min-w-0 items-center justify-center bg-[#f1ede6] p-6 sm:min-h-[380px] lg:col-span-7 lg:p-10">
-              <div className="flex aspect-square max-h-[460px] w-full items-center justify-center border border-[#e5ded3] bg-white p-4">
-                <img
-                  src={featuredHeroProduct.primaryImage}
-                  alt={featuredHeroProduct.title}
-                  referrerPolicy="no-referrer"
-                  className="h-full w-full object-contain"
-                />
-              </div>
-            </div>
-            <div className="flex min-w-0 flex-col justify-center p-6 sm:p-12 lg:col-span-5">
-              <span className="inline-flex w-fit border border-[#e2dbd0] bg-[#f7f4ef] px-3 py-1 text-[10px] font-normal uppercase tracking-[0.22em] text-[#8e6e3f]">
-                Curated Edit
-              </span>
-              <h2 className="mt-5 font-serif text-3xl font-normal leading-tight sm:text-4xl">
-                The Neutral &amp; Terracotta Edit
-              </h2>
-              <p className="mt-4 text-sm font-light leading-[1.85] text-[#635a52]">
-                Timeless pieces selected from our active collection — prepared with care for seamless tracked delivery across continents.
-              </p>
-              <div className="mt-8 space-y-3 border-t border-[#e5ded3] pt-6">
-                {capsuleList.map((p) => (
-                  <Link
-                    key={p.id}
-                    href={`/product/${p.slug}`}
-                    className="flex min-w-0 items-center justify-between gap-4 text-sm font-light text-[#161311] transition hover:text-[#a83823]"
-                  >
-                    <span className="min-w-0 flex-1 truncate">{p.title}</span>
-                    <Price
-                      amount={p.basePrice}
-                      from={p.currency}
-                      className="shrink-0 text-xs font-normal tabular-nums text-[#635a52]"
-                    />
-                  </Link>
-                ))}
-              </div>
-              <Link
-                href="/shop"
-                className="mt-8 inline-flex w-fit items-center gap-2 bg-[#161311] px-8 py-3.5 text-[11px] font-normal uppercase tracking-[0.2em] text-[#fbf9f6] transition hover:bg-[#a83823]"
-              >
-                Explore Capsule <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.3} />
-              </Link>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* 6. SEASONAL OFFER BANNER (driven by live admin discount codes) */}
+      {/* 3. SEASONAL OFFER BANNER (driven by live admin discount codes) */}
       <section className="bg-[#181412] text-[#f7f4ef]">
         <div className="mx-auto flex max-w-[1400px] flex-col items-start justify-between gap-8 px-6 py-20 lg:flex-row lg:items-center lg:px-10">
           <div className="w-full max-w-xl">
@@ -689,59 +520,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 7. HAIR EXTENSION COLLECTION SPOTLIGHT */}
-      {hairCollection.items.length > 0 && (
-        <section className="mx-auto max-w-[1400px] px-4 py-14 sm:px-6 sm:py-20 lg:px-10">
-          <div className="grid gap-8 sm:gap-10 lg:grid-cols-12">
-            <div className="flex min-w-0 flex-col justify-between lg:col-span-5">
-              <div>
-                <p className="text-[10px] font-normal uppercase tracking-[0.26em] text-[#a83823]">
-                  Virgin Human Hair
-                </p>
-                <h2 className="mt-2 font-serif text-3xl font-normal sm:text-5xl">
-                  Soft, natural movement.
-                </h2>
-                <p className="mt-4 text-sm font-light leading-[1.85] text-[#635a52]">
-                  Cuticle-aligned bundles, transparent lace frontals, and glueless closure wigs finished for effortless everyday wear.
-                </p>
-                <Link
-                  href="/category/hair-extensions"
-                  className="mt-7 inline-flex items-center gap-2 border border-[#161311] px-7 py-3 text-[11px] font-normal uppercase tracking-[0.2em] hover:bg-[#161311] hover:text-[#fbf9f6]"
-                >
-                  Shop All Hair <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.3} />
-                </Link>
-              </div>
-              {(hairSpotlightOne || hairSpotlightTwo) && (
-                <div className="mt-8 grid grid-cols-2 gap-3.5 sm:gap-4">
-                  {hairSpotlightOne && (
-                    <img
-                      src={hairSpotlightOne.primaryImage}
-                      alt={hairSpotlightOne.title}
-                      referrerPolicy="no-referrer"
-                      className="aspect-[3/4] w-full bg-[#f1ede6] object-cover"
-                    />
-                  )}
-                  {hairSpotlightTwo && (
-                    <img
-                      src={hairSpotlightTwo.primaryImage}
-                      alt={hairSpotlightTwo.title}
-                      referrerPolicy="no-referrer"
-                      className="aspect-[3/4] w-full bg-[#f1ede6] object-cover"
-                    />
-                  )}
-                </div>
-              )}
-            </div>
-            <div className="grid min-w-0 grid-cols-2 gap-x-3.5 gap-y-7 sm:gap-6 lg:col-span-7">
-              {hairCollection.items.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* 8. CLIENT APPRECIATION & REVIEWS (real approved reviews first; clearly labeled sample stories otherwise) */}
+      {/* 4. CLIENT APPRECIATION & REVIEWS (real approved reviews first; clearly labeled sample stories otherwise) */}
       <section className="border-y border-[#e5ded3] bg-[#f1ede6]">
         <div className="mx-auto max-w-[1400px] px-6 py-20 lg:px-10">
           <div className="text-center">
@@ -856,7 +635,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 10. NEWSLETTER BAND */}
+      {/* 6. NEWSLETTER BAND */}
       <section className="bg-[#f7f4ef]">
         <div className="mx-auto flex max-w-[1400px] flex-col items-start justify-between gap-8 px-6 pb-20 lg:flex-row lg:items-center lg:px-10">
           <div>
@@ -873,44 +652,6 @@ export default async function HomePage() {
           <NewsletterForm />
         </div>
       </section>
-
-      {/* 11. LOOKBOOK GRID */}
-      {lookbookProducts.length > 0 && (
-        <section className="border-t border-[#e5ded3] bg-[#fbf9f6] px-6 py-20 lg:px-10">
-          <div className="mx-auto max-w-[1400px]">
-            <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-end">
-              <div>
-                <p className="text-[10px] font-normal uppercase tracking-[0.26em] text-[#8e6e3f]">
-                  @tramea.atelier
-                </p>
-                <h2 className="mt-2 font-serif text-3xl font-normal">In the Frame</h2>
-              </div>
-              <p className="text-[11px] font-light uppercase tracking-[0.2em] text-[#786f66]">
-                Lagos · London · Paris
-              </p>
-            </div>
-            <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              {lookbookProducts.map((product) => (
-                <Link
-                  key={product.id}
-                  href={`/product/${product.slug}`}
-                  className="group relative aspect-[3/4] overflow-hidden bg-[#f1ede6]"
-                >
-                  <img
-                    src={product.primaryImage}
-                    alt={product.title}
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 bg-[#161311]/75 px-3 py-2 text-[10px] font-light uppercase tracking-[0.14em] text-[#fbf9f6] opacity-0 transition group-hover:opacity-100">
-                    <span className="line-clamp-1">{product.title}</span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
     </div>
   );
 }
