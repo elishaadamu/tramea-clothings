@@ -7,7 +7,7 @@ import { CurrencySelector } from "./currency-provider";
 export function StoreFooter() {
   return (
     <footer className="border-t border-[#2b2622] bg-[#161311] text-[#f7f4ef]">
-      <div className="mx-auto max-w-[1400px] px-6 py-16 lg:px-10">
+      <div className="mx-auto max-w-[1400px] px-4 py-12 sm:px-6 sm:py-16 lg:px-10">
         <div className="grid gap-12 lg:grid-cols-12">
           <div className="lg:col-span-4">
             <Link href="/" className="inline-flex items-center gap-3">

@@ -148,7 +148,7 @@ export default async function ProductDetailPage({
               Complete the Silhouette
             </p>
             <h2 className="mt-2 font-serif text-3xl font-medium">You May Also Like</h2>
-            <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-8 grid grid-cols-2 gap-x-3.5 gap-y-7 sm:gap-6 lg:grid-cols-4">
               {relatedFiltered.map((p) => (
                 <ProductCard key={p.id} product={p} />
               ))}

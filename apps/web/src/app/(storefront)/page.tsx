@@ -115,22 +115,22 @@ export default async function HomePage() {
         <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-8 sm:py-12 lg:px-12 lg:py-14">
           <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12 lg:gap-8">
             {/* Left Column: Calm Editorial Story */}
-            <div className="flex min-w-0 flex-col justify-between border border-[#e5ded3] bg-[#fbf9f6] p-8 sm:p-12 lg:col-span-5 lg:p-14">
+            <div className="flex min-w-0 flex-col justify-between border border-[#e5ded3] bg-[#fbf9f6] p-6 sm:p-12 lg:col-span-5 lg:p-14">
               <div>
-                <div className="mb-8 flex items-center gap-3 sm:mb-10">
+                <div className="mb-6 flex items-center gap-3 sm:mb-10">
                   <span className="h-px w-8 bg-[#8e6e3f]" aria-hidden="true" />
                   <p className="text-[10px] font-normal uppercase tracking-[0.28em] text-[#8e6e3f]">
                     New Season Edit
                   </p>
                 </div>
 
-                <h1 className="mb-7 font-serif text-[2.6rem] font-normal leading-[1.08] tracking-[-0.01em] text-[#161311] sm:text-[3.35rem] xl:text-[3.85rem]">
+                <h1 className="mb-5 font-serif text-[2.15rem] font-normal leading-[1.1] tracking-[-0.01em] text-[#161311] sm:mb-7 sm:text-[3.35rem] sm:leading-[1.08] xl:text-[3.85rem]">
                   Timeless pieces,
                   <br />
                   composed for <em className="italic text-[#a83823]">effortless</em> poise.
                 </h1>
 
-                <p className="mb-10 max-w-md text-[14px] font-light leading-[1.85] text-[#635a52] sm:text-[15px]">
+                <p className="mb-7 max-w-md text-[14px] font-light leading-[1.75] text-[#635a52] sm:mb-10 sm:text-[15px] sm:leading-[1.85]">
                   Thoughtfully curated women&apos;s ready-to-wear, delicate silk intimates, unprocessed virgin human hair, fine jewelry, and finishing accessories for the discerning woman.
                 </p>
 
@@ -314,7 +314,7 @@ export default async function HomePage() {
       />
 
       {/* 2. SHOP BY CATEGORY */}
-      <section className="mx-auto max-w-[1400px] px-6 py-20 lg:px-10">
+      <section className="mx-auto max-w-[1400px] px-4 py-14 sm:px-6 sm:py-20 lg:px-10">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <p className="text-[10px] font-normal uppercase tracking-[0.26em] text-[#8e6e3f]">
@@ -324,18 +324,18 @@ export default async function HomePage() {
           </div>
           <Link
             href="/shop"
-            className="inline-flex items-center gap-2 border-b border-[#161311] pb-1 text-[11px] font-normal uppercase tracking-[0.2em] hover:border-[#a83823] hover:text-[#a83823]"
+            className="inline-flex w-fit items-center gap-2 border-b border-[#161311] pb-1 text-[11px] font-normal uppercase tracking-[0.2em] hover:border-[#a83823] hover:text-[#a83823]"
           >
             View All Pieces <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.3} />
           </Link>
         </div>
 
-        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="mt-8 grid grid-cols-2 gap-3.5 sm:mt-10 sm:gap-6 lg:grid-cols-5">
           {categories.map((cat) => (
             <Link
               key={cat.id}
               href={`/category/${cat.slug}`}
-              className="group flex flex-col overflow-hidden border border-[#e5ded3] bg-[#f7f4ef]"
+              className="group flex min-w-0 flex-col overflow-hidden border border-[#e5ded3] bg-[#f7f4ef]"
             >
               <div className="relative aspect-[3/4] overflow-hidden bg-[#f1ede6]">
                 {cat.displayImageUrl ? (
@@ -349,12 +349,12 @@ export default async function HomePage() {
                   <CategoryFallback label={cat.name} />
                 )}
               </div>
-              <div className="flex items-center justify-between border-t border-[#e5ded3] bg-[#fbf9f6] px-4 py-4">
+              <div className="flex items-center justify-between gap-2 border-t border-[#e5ded3] bg-[#fbf9f6] px-3 py-3 sm:px-4 sm:py-4">
                 <div className="min-w-0">
-                  <h3 className="truncate font-serif text-lg font-normal text-[#161311] group-hover:text-[#a83823]">
+                  <h3 className="truncate font-serif text-base font-normal text-[#161311] group-hover:text-[#a83823] sm:text-lg">
                     {cat.name}
                   </h3>
-                  <p className="mt-0.5 text-[10px] font-light uppercase tracking-[0.16em] text-[#786f66]">
+                  <p className="mt-0.5 text-[10px] font-light uppercase tracking-[0.14em] text-[#786f66] sm:tracking-[0.16em]">
                     {cat._count.products} {cat._count.products === 1 ? "piece" : "pieces"}
                   </p>
                 </div>
@@ -368,7 +368,7 @@ export default async function HomePage() {
       {/* 3. NEW ARRIVALS */}
       {newArrivals.items.length > 0 && (
         <section className="border-y border-[#e5ded3] bg-[#f1ede6]">
-          <div className="mx-auto max-w-[1400px] px-6 py-20 lg:px-10">
+          <div className="mx-auto max-w-[1400px] px-4 py-14 sm:px-6 sm:py-20 lg:px-10">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div>
                 <p className="text-[10px] font-normal uppercase tracking-[0.26em] text-[#a83823]">
@@ -378,12 +378,12 @@ export default async function HomePage() {
               </div>
               <Link
                 href="/shop?sort=newest"
-                className="inline-flex items-center gap-2 border-b border-[#161311] pb-1 text-[11px] font-normal uppercase tracking-[0.2em] hover:border-[#a83823] hover:text-[#a83823]"
+                className="inline-flex w-fit items-center gap-2 border-b border-[#161311] pb-1 text-[11px] font-normal uppercase tracking-[0.2em] hover:border-[#a83823] hover:text-[#a83823]"
               >
                 Shop New In <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.3} />
               </Link>
             </div>
-            <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-8 grid grid-cols-2 gap-x-3.5 gap-y-7 sm:mt-10 sm:gap-6 lg:grid-cols-4">
               {newArrivals.items.map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}
@@ -394,7 +394,7 @@ export default async function HomePage() {
 
       {/* 4. BESTSELLERS */}
       {bestsellers.items.length > 0 && (
-        <section className="mx-auto max-w-[1400px] px-6 py-20 lg:px-10">
+        <section className="mx-auto max-w-[1400px] px-4 py-14 sm:px-6 sm:py-20 lg:px-10">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <p className="text-[10px] font-normal uppercase tracking-[0.26em] text-[#8e6e3f]">
@@ -404,12 +404,12 @@ export default async function HomePage() {
             </div>
             <Link
               href="/shop?sort=bestseller"
-              className="inline-flex items-center gap-2 border-b border-[#161311] pb-1 text-[11px] font-normal uppercase tracking-[0.2em] hover:border-[#a83823] hover:text-[#a83823]"
+              className="inline-flex w-fit items-center gap-2 border-b border-[#161311] pb-1 text-[11px] font-normal uppercase tracking-[0.2em] hover:border-[#a83823] hover:text-[#a83823]"
             >
               View All <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.3} />
             </Link>
           </div>
-          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-8 grid grid-cols-2 gap-x-3.5 gap-y-7 sm:mt-10 sm:gap-6 lg:grid-cols-4">
             {bestsellers.items.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
@@ -507,8 +507,8 @@ export default async function HomePage() {
 
       {/* 7. HAIR EXTENSION COLLECTION SPOTLIGHT */}
       {hairCollection.items.length > 0 && (
-        <section className="mx-auto max-w-[1400px] px-6 py-20 lg:px-10">
-          <div className="grid gap-10 lg:grid-cols-12">
+        <section className="mx-auto max-w-[1400px] px-4 py-14 sm:px-6 sm:py-20 lg:px-10">
+          <div className="grid gap-8 sm:gap-10 lg:grid-cols-12">
             <div className="flex min-w-0 flex-col justify-between lg:col-span-5">
               <div>
                 <p className="text-[10px] font-normal uppercase tracking-[0.26em] text-[#a83823]">
@@ -528,7 +528,7 @@ export default async function HomePage() {
                 </Link>
               </div>
               {(hairSpotlightOne || hairSpotlightTwo) && (
-                <div className="mt-8 grid grid-cols-2 gap-4">
+                <div className="mt-8 grid grid-cols-2 gap-3.5 sm:gap-4">
                   {hairSpotlightOne && (
                     <img
                       src={hairSpotlightOne.primaryImage}
@@ -548,7 +548,7 @@ export default async function HomePage() {
                 </div>
               )}
             </div>
-            <div className="grid min-w-0 gap-6 sm:grid-cols-2 lg:col-span-7">
+            <div className="grid min-w-0 grid-cols-2 gap-x-3.5 gap-y-7 sm:gap-6 lg:col-span-7">
               {hairCollection.items.map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}

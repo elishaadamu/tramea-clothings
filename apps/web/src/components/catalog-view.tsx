@@ -58,12 +58,12 @@ export async function CatalogView({
     <div>
       {/* Editorial Header Band */}
       <section className="border-b border-[#d6cec2] bg-[#ede8df]">
-        <div className="mx-auto grid max-w-[1400px] items-center gap-8 px-6 py-14 lg:grid-cols-12 lg:px-10">
-          <div className={bannerImage ? "lg:col-span-8" : "lg:col-span-12"}>
+        <div className="mx-auto grid max-w-[1400px] items-center gap-8 px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-12 lg:px-10">
+          <div className={bannerImage ? "min-w-0 lg:col-span-8" : "min-w-0 lg:col-span-12"}>
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#a83823]">
               TRAMÉA Collection
             </p>
-            <h1 className="mt-2 font-serif text-4xl font-normal sm:text-5xl">{title}</h1>
+            <h1 className="mt-2 font-serif text-3xl font-normal sm:text-5xl">{title}</h1>
             <p className="mt-3 max-w-2xl text-sm font-light leading-relaxed text-[#635a52]">{description}</p>
             <p className="mt-4 text-xs font-light uppercase tracking-[0.14em] text-[#786f66]">
               {result.total} {result.total === 1 ? "piece" : "pieces"} available
@@ -80,7 +80,7 @@ export async function CatalogView({
       </section>
 
       {/* Filter & Sort Controls */}
-      <div className="mx-auto max-w-[1400px] px-6 py-10 lg:px-10">
+      <div className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6 sm:py-10 lg:px-10">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <CatalogSearchBar
             basePath={basePath}
@@ -104,11 +104,11 @@ export async function CatalogView({
           )}
         </div>
 
-        <div className="flex flex-col justify-between gap-5 border-b border-[#d6cec2] pb-6 lg:flex-row lg:items-center">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col justify-between gap-4 border-b border-[#d6cec2] pb-6 sm:gap-5 lg:flex-row lg:items-center">
+          <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
             <Link
               href="/shop"
-              className={`border px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] transition ${
+              className={`shrink-0 whitespace-nowrap border px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] transition sm:px-4 ${
                 !categorySlug
                   ? "border-[#161311] bg-[#161311] text-[#f7f4ef]"
                   : "border-[#d6cec2] bg-transparent text-[#161311] hover:border-[#161311]"
@@ -120,7 +120,7 @@ export async function CatalogView({
               <Link
                 key={c.id}
                 href={`/category/${c.slug}`}
-                className={`border px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] transition ${
+                className={`shrink-0 whitespace-nowrap border px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] transition sm:px-4 ${
                   categorySlug === c.slug
                     ? "border-[#161311] bg-[#161311] text-[#f7f4ef]"
                     : "border-[#d6cec2] bg-transparent text-[#161311] hover:border-[#161311]"
@@ -131,13 +131,17 @@ export async function CatalogView({
             ))}
           </div>
 
-          <form method="GET" action={basePath} className="flex flex-wrap items-center gap-3">
+          <form
+            method="GET"
+            action={basePath}
+            className="grid w-full grid-cols-2 items-center gap-2.5 sm:flex sm:w-auto sm:flex-wrap sm:gap-3"
+          >
             {searchParams.q && <input type="hidden" name="q" value={searchParams.q} />}
             <select
               name="sort"
               defaultValue={searchParams.sort ?? "newest"}
               aria-label="Sort products"
-              className="border border-[#b5aa9a] bg-white px-3 py-2 text-xs text-[#161311]"
+              className="col-span-2 border border-[#b5aa9a] bg-white px-3 py-2 text-xs text-[#161311] sm:col-span-1"
             >
               <option value="newest">Newest</option>
               <option value="bestseller">Bestsellers</option>
@@ -150,14 +154,14 @@ export async function CatalogView({
               name="min"
               defaultValue={searchParams.min ?? ""}
               placeholder="Min $"
-              className="w-20 border border-[#b5aa9a] bg-white px-2.5 py-2 text-xs"
+              className="w-full border border-[#b5aa9a] bg-white px-2.5 py-2 text-xs sm:w-20"
             />
             <input
               type="number"
               name="max"
               defaultValue={searchParams.max ?? ""}
               placeholder="Max $"
-              className="w-20 border border-[#b5aa9a] bg-white px-2.5 py-2 text-xs"
+              className="w-full border border-[#b5aa9a] bg-white px-2.5 py-2 text-xs sm:w-20"
             />
             <label className="inline-flex items-center gap-1.5 text-xs text-[#635a52]">
               <input type="checkbox" name="stock" value="1" defaultChecked={searchParams.stock === "1"} />
@@ -185,7 +189,7 @@ export async function CatalogView({
             </Link>
           </div>
         ) : (
-          <div className="mt-10 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-8 grid grid-cols-2 gap-x-3.5 gap-y-7 sm:mt-10 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-4">
             {result.items.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
@@ -194,7 +198,7 @@ export async function CatalogView({
 
         {/* Pagination */}
         {result.totalPages > 1 && (
-          <div className="mt-14 flex items-center justify-center gap-2">
+          <div className="mt-12 flex flex-wrap items-center justify-center gap-2 sm:mt-14">
             {Array.from({ length: result.totalPages }, (_, i) => i + 1).map((pNum) => (
               <Link
                 key={pNum}

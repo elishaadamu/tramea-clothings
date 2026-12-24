@@ -99,7 +99,7 @@ export async function runSeed(connectionString?: string) {
         standardShippingRate: "12.00",
         expressShippingRate: "28.00",
         taxRatePercent: "7.50",
-        announcementText: "Complimentary standard shipping over $180 — Demo storefront (no live charges)",
+        announcementText: "",
         requireManualSupplierApproval: true,
         demoModeBannerEnabled: true,
         activePaymentProviders: ["DEMO_SANDBOX", "PAYSTACK", "FLUTTERWAVE"],

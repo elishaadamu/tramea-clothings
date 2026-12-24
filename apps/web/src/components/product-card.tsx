@@ -115,42 +115,42 @@ export function ProductCard({ product }: { product: ProductCardData }) {
           type="button"
           aria-label={saved ? "Remove from wishlist" : "Save to wishlist"}
           onClick={(e) => void toggleWishlist(e)}
-          className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center bg-[#f7f4ef]/90 text-[#161311] transition hover:bg-[#161311] hover:text-[#f7f4ef]"
+          className="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center bg-[#f7f4ef]/90 text-[#161311] transition hover:bg-[#161311] hover:text-[#f7f4ef] sm:right-3 sm:top-3 sm:h-8 sm:w-8"
         >
           <Heart className="h-3.5 w-3.5" fill={saved ? "#a83823" : "none"} stroke={saved ? "#a83823" : "currentColor"} />
         </button>
       </Link>
 
-      <div className="mt-3.5 flex flex-1 flex-col justify-between">
+      <div className="mt-2.5 flex flex-1 flex-col justify-between sm:mt-3.5">
         <div>
-          <p className="text-[10px] font-normal uppercase tracking-[0.18em] text-[#786f66]">
+          <p className="truncate text-[9px] font-normal uppercase tracking-[0.16em] text-[#786f66] sm:text-[10px] sm:tracking-[0.18em]">
             {product.categoryName}
           </p>
           <Link
             href={productHref}
-            className="mt-1 block text-[13px] font-normal leading-snug text-[#161311] transition group-hover:text-[#a83823]"
+            className="mt-1 line-clamp-2 text-[12px] font-normal leading-snug text-[#161311] transition group-hover:text-[#a83823] sm:text-[13px]"
           >
             {product.title}
           </Link>
         </div>
 
-        <div className="mt-2 flex items-center justify-between">
-          <div className="flex items-baseline gap-2">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+          <div className="flex flex-wrap items-baseline gap-1.5 sm:gap-2">
             {priceLoading ? (
               <PriceSkeleton widthClass="w-16" />
             ) : (
-              <span className="text-[13px] font-normal tabular-nums tracking-wide text-[#161311]">
+              <span className="text-[12px] font-normal tabular-nums tracking-wide text-[#161311] sm:text-[13px]">
                 {priceLabel}
               </span>
             )}
             {product.compareAtPrice && !priceLoading && compareLabel && (
-              <span className="text-[11px] font-light tabular-nums text-[#786f66] line-through">
+              <span className="text-[10px] font-light tabular-nums text-[#786f66] line-through sm:text-[11px]">
                 {compareLabel}
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-1.5" aria-label="Available colours">
+          <div className="flex items-center gap-1 sm:gap-1.5" aria-label="Available colours">
             {product.colors.slice(0, 4).map((c) => {
               const hex = resolveColorHex(c.name, c.hex);
               const light = isLightSwatch(hex);

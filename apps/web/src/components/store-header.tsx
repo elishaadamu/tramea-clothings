@@ -30,11 +30,7 @@ const NAV_LINKS = [
   { href: "/category/accessories", label: "Accessories" },
 ];
 
-export function StoreHeader({
-  announcementText = "Complimentary standard shipping on orders over $180 — Demo storefront",
-}: {
-  announcementText?: string;
-}) {
+export function StoreHeader() {
   const { cart, setDrawerOpen } = useCart();
   const { formatRange, currency, refreshing } = useCurrency();
   const router = useRouter();
@@ -112,17 +108,9 @@ export function StoreHeader({
   return (
     <>
     <header className="sticky top-0 z-40 w-full border-b border-[#d6cec2] bg-[#f7f4ef]">
-      {/* Announcement Bar */}
-      <div className="bg-[#161311] px-4 py-2 text-center text-[11px] font-medium uppercase tracking-[0.14em] text-[#f7f4ef]">
-        <span>{announcementText}</span>
-        <Link href="/track" className="ml-4 hidden border-b border-[#8e6e3f] text-[#ded0bc] hover:text-white sm:inline">
-          Track Order
-        </Link>
-      </div>
-
       {/* Main Nav */}
-      <div className="mx-auto flex h-18 max-w-[1400px] items-center justify-between px-4 sm:px-6 lg:px-10">
-        <div className="flex items-center gap-4">
+      <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-2 px-3 sm:h-18 sm:px-6 lg:px-10">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-4">
           <button
             type="button"
             aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
@@ -139,9 +127,9 @@ export function StoreHeader({
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
 
-          <Link href="/" className="flex items-center gap-2.5" aria-label="TRAMÉA Home">
-            <TrameaIcon className="h-7 w-7" />
-            <span className="font-serif text-[25px] font-normal tracking-[0.2em] text-[#161311]">
+          <Link href="/" className="flex shrink-0 items-center gap-2 sm:gap-2.5" aria-label="TRAMÉA Home">
+            <TrameaIcon className="h-6 w-6 sm:h-7 sm:w-7" />
+            <span className="font-serif text-[20px] font-normal tracking-[0.16em] text-[#161311] sm:text-[25px] sm:tracking-[0.2em]">
               TRAMÉA
             </span>
           </Link>
@@ -159,7 +147,7 @@ export function StoreHeader({
           ))}
         </nav>
 
-        <div className="flex items-center gap-2 sm:gap-4">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-4">
           <div className="hidden sm:block">
             <CurrencySelector compact />
           </div>
@@ -203,9 +191,9 @@ export function StoreHeader({
 
       {/* Expandable Live Search Bar */}
       {searchOpen && (
-        <div className="border-t border-[#d6cec2] bg-[#ede8df] px-4 py-4">
+        <div className="border-t border-[#d6cec2] bg-[#ede8df] px-3 py-3 sm:px-4 sm:py-4">
           <div className="mx-auto max-w-2xl">
-            <form onSubmit={submitSearch} className="flex items-center gap-3">
+            <form onSubmit={submitSearch} className="flex min-w-0 items-center gap-2 sm:gap-3">
               <Search className="h-4 w-4 shrink-0 text-[#635a52]" />
               <input
                 type="search"
@@ -214,8 +202,8 @@ export function StoreHeader({
                 onKeyDown={(e) => {
                   if (e.key === "Escape") setSearchOpen(false);
                 }}
-                placeholder="Search dresses, silk lingerie, HD lace wigs, jewelry..."
-                className="flex-1 border-b border-[#161311] bg-transparent py-2 text-sm text-[#161311] placeholder:text-[#635a52] focus:outline-none"
+                placeholder="Search dresses, lingerie, wigs, jewelry..."
+                className="min-w-0 flex-1 border-b border-[#161311] bg-transparent py-2 text-sm text-[#161311] placeholder:text-[#635a52] focus:outline-none"
                 autoFocus
               />
               {query && (
@@ -223,14 +211,14 @@ export function StoreHeader({
                   type="button"
                   aria-label="Clear search"
                   onClick={() => setQuery("")}
-                  className="p-1 text-[#635a52] hover:text-[#161311]"
+                  className="shrink-0 p-1 text-[#635a52] hover:text-[#161311]"
                 >
                   <X className="h-4 w-4" />
                 </button>
               )}
               <button
                 type="submit"
-                className="bg-[#161311] px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#f7f4ef] hover:bg-[#a83823]"
+                className="shrink-0 bg-[#161311] px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#f7f4ef] hover:bg-[#a83823] sm:px-5"
               >
                 Search
               </button>
