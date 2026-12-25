@@ -93,22 +93,20 @@ export function TestimonialsCarousel({
 
         {/* Active Editorial Portrait-Quote Card */}
         <div className="mt-10 grid items-center gap-8 md:grid-cols-12 md:gap-12">
-          <div className="md:col-span-4">
+          <div className="flex justify-center md:col-span-4 md:justify-start">
             <Link
               href={current.productHref}
-              className="group block overflow-hidden rounded-2xl border border-[#dfd7cb] bg-white p-3"
+              className="group block w-fit max-w-full overflow-hidden rounded-2xl"
             >
               {current.imageUrl ? (
-                <div className="flex aspect-[4/5] w-full items-center justify-center overflow-hidden rounded-xl bg-[#fbf9f6]">
-                  <img
-                    src={current.imageUrl}
-                    alt={current.productTitle}
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-contain p-2 transition-transform duration-500 group-hover:scale-[1.03]"
-                  />
-                </div>
+                <img
+                  src={current.imageUrl}
+                  alt={current.productTitle}
+                  referrerPolicy="no-referrer"
+                  className="block h-auto max-h-[420px] w-auto max-w-full object-contain transition-transform duration-500 group-hover:scale-[1.03]"
+                />
               ) : (
-                <div className="flex aspect-[4/5] w-full items-center justify-center rounded-xl bg-[#181412] text-center text-[#fbf9f6]">
+                <div className="flex aspect-[4/5] w-64 items-center justify-center rounded-2xl bg-[#181412] text-center text-[#fbf9f6]">
                   <p className="font-serif text-3xl font-normal tracking-[0.12em]">TRAMÉA</p>
                 </div>
               )}
