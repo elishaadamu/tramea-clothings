@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowRight, ChevronLeft, ChevronRight, Sparkles, X } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Tag, X } from "lucide-react";
 import type { ProductCardData } from "./product-card";
 import { useCurrency } from "./currency-provider";
 import { useAffinity } from "./affinity-provider";
@@ -194,7 +194,7 @@ export function NewProductModal() {
           />
           <div className="absolute left-3 top-3 flex items-center gap-1.5">
             <span className="inline-flex items-center gap-1 rounded-full bg-[#161311] px-2.5 py-1 text-[9px] font-medium uppercase tracking-[0.16em] text-[#fbf9f6]">
-              <Sparkles className="h-2.5 w-2.5 text-[#d6c4a4]" strokeWidth={1.6} />
+              <Tag className="h-2.5 w-2.5 text-[#d6c4a4]" strokeWidth={1.7} />
               Just In
             </span>
             {timeLeftLabel && (

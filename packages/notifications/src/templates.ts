@@ -22,16 +22,60 @@ function wrapEmailLayout(params: { title: string; preheader: string; bodyHtml: s
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>${escapeHtml(params.title)}</title>
+  <style type="text/css">
+    @media only screen and (max-width: 560px) {
+      .email-outer { padding: 14px 8px !important; }
+      .email-header { padding: 22px 18px !important; }
+      .email-brand { font-size: 22px !important; letter-spacing: 6px !important; }
+      .email-body { padding: 24px 18px !important; }
+      .email-footer { padding: 20px 18px !important; }
+      .digest-img-cell,
+      .digest-text-cell,
+      .review-item-cell,
+      .review-btn-cell {
+        display: block !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
+      }
+      .digest-img-cell {
+        border-right: none !important;
+        border-bottom: 1px solid ${PALETTE.border} !important;
+        padding: 16px !important;
+        text-align: center !important;
+      }
+      .digest-img {
+        width: 100% !important;
+        max-width: 240px !important;
+        height: auto !important;
+        max-height: 240px !important;
+        margin: 0 auto !important;
+      }
+      .digest-text-cell {
+        padding: 18px 18px 20px 18px !important;
+      }
+      .review-btn-cell {
+        text-align: left !important;
+        padding-top: 4px !important;
+        padding-bottom: 14px !important;
+      }
+      .email-btn-full {
+        display: block !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
+        text-align: center !important;
+      }
+    }
+  </style>
 </head>
-<body style="margin:0;padding:0;background-color:${PALETTE.bgPrimary};font-family:'DM Sans',Arial,Helvetica,sans-serif;color:${PALETTE.textPrimary};">
+<body style="margin:0;padding:0;background-color:${PALETTE.bgPrimary};font-family:'DM Sans',Arial,Helvetica,sans-serif;color:${PALETTE.textPrimary};-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
   <span style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(params.preheader)}</span>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:${PALETTE.bgPrimary};padding:32px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="email-outer" style="background-color:${PALETTE.bgPrimary};padding:32px 16px;">
     <tr>
       <td align="center">
         <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background-color:${PALETTE.bgElevated};border:1px solid ${PALETTE.border};">
           <tr>
-            <td style="background-color:${PALETTE.bgDark};padding:28px 32px;border-bottom:4px solid ${PALETTE.accentSecondary};text-align:center;">
-              <div style="font-family:Georgia,'Times New Roman',serif;font-size:28px;font-weight:600;letter-spacing:8px;color:${PALETTE.textInverse};">
+            <td class="email-header" style="background-color:${PALETTE.bgDark};padding:28px 32px;border-bottom:4px solid ${PALETTE.accentSecondary};text-align:center;">
+              <div class="email-brand" style="font-family:Georgia,'Times New Roman',serif;font-size:28px;font-weight:500;letter-spacing:8px;color:${PALETTE.textInverse};">
                 ${BRAND.name}
               </div>
               <div style="margin-top:6px;font-size:10px;letter-spacing:3px;text-transform:uppercase;color:${PALETTE.accentSecondary};">
@@ -40,12 +84,12 @@ function wrapEmailLayout(params: { title: string; preheader: string; bodyHtml: s
             </td>
           </tr>
           <tr>
-            <td style="padding:36px 32px;">
+            <td class="email-body" style="padding:36px 32px;">
               ${params.bodyHtml}
             </td>
           </tr>
           <tr>
-            <td style="background-color:${PALETTE.bgDark};padding:24px 32px;color:#B7AFA6;font-size:12px;line-height:1.6;">
+            <td class="email-footer" style="background-color:${PALETTE.bgDark};padding:24px 32px;color:#B7AFA6;font-size:12px;line-height:1.6;">
               <div style="color:${PALETTE.textInverse};font-weight:600;letter-spacing:2px;font-size:11px;text-transform:uppercase;margin-bottom:8px;">
                 ${BRAND.name} Client Concierge
               </div>
@@ -220,11 +264,11 @@ export function renderReviewRequestEmail(input: {
     .map(
       (item) => `
       <tr>
-        <td style="padding:14px 0;border-bottom:1px solid ${PALETTE.border};">
+        <td class="review-item-cell" style="padding:14px 12px 14px 0;border-bottom:1px solid ${PALETTE.border};">
           <div style="font-size:14px;font-weight:600;color:${PALETTE.textPrimary};">${escapeHtml(item.title)}</div>
           <div style="font-size:12px;color:${PALETTE.textMuted};margin-top:2px;">${escapeHtml(item.variantLabel)}</div>
         </td>
-        <td align="right" style="padding:14px 0;border-bottom:1px solid ${PALETTE.border};">
+        <td align="right" class="review-btn-cell" style="padding:14px 0;border-bottom:1px solid ${PALETTE.border};white-space:nowrap;">
           <a href="${escapeHtml(item.reviewUrl)}" style="display:inline-block;background-color:${PALETTE.accentPrimary};color:${PALETTE.textInverse};text-decoration:none;padding:9px 16px;font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;">
             Rate &amp; Review
           </a>
@@ -359,11 +403,11 @@ export function renderNewProductEmail(input: {
         ${escapeHtml(input.title)}
       </h1>
       ${imgBlock}
-      <p style="font-family:'Courier New',Courier,monospace;font-size:18px;font-weight:700;color:${PALETTE.textPrimary};margin:0 0 12px 0;">
+      <p style="font-family:Arial,Helvetica,sans-serif;font-size:18px;font-weight:600;color:${PALETTE.textPrimary};margin:0 0 12px 0;">
         From ${escapeHtml(priceLabel)}
       </p>
       ${cleanExcerpt ? `<p style="font-size:14px;line-height:1.65;color:${PALETTE.textMuted};margin:0 0 24px 0;">${escapeHtml(cleanExcerpt)}${input.excerpt && input.excerpt.length > 220 ? "..." : ""}</p>` : ""}
-      <a href="${escapeHtml(input.productUrl)}" style="display:inline-block;background-color:${PALETTE.bgDark};color:${PALETTE.textInverse};text-decoration:none;padding:14px 30px;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;">
+      <a class="email-btn-full" href="${escapeHtml(input.productUrl)}" style="display:inline-block;background-color:${PALETTE.bgDark};color:${PALETTE.textInverse};text-decoration:none;padding:14px 30px;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;">
         Explore Piece
       </a>
       <p style="margin:28px 0 0 0;padding-top:16px;border-top:1px solid ${PALETTE.border};font-size:11px;color:${PALETTE.textMuted};">
@@ -400,31 +444,31 @@ export function renderNewProductsDigestEmail(input: {
     .map((item, idx) => {
       const priceLabel = formatMoney(item.price, item.currency ?? "USD");
       const imgCell = item.imageUrl
-        ? `<td width="110" valign="top" style="padding:14px 16px 14px 14px;background-color:${PALETTE.bgSecondary};">
+        ? `<td class="digest-img-cell" width="144" valign="middle" style="width:144px;padding:16px;background-color:${PALETTE.bgSecondary};border-right:1px solid ${PALETTE.border};">
              <a href="${escapeHtml(item.productUrl)}" style="text-decoration:none;display:block;">
-               <img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title)}" width="96" style="width:96px;max-width:96px;height:120px;object-fit:cover;display:block;border:1px solid ${PALETTE.border};" />
+               <img class="digest-img" src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title)}" width="112" style="width:112px;max-width:112px;height:132px;object-fit:contain;background-color:#FFFFFF;display:block;border:1px solid ${PALETTE.border};" />
              </a>
            </td>`
         : "";
       const badge =
         idx === 0
-          ? `<span style="display:inline-block;background-color:${PALETTE.accentPrimary};color:${PALETTE.textInverse};padding:2px 7px;font-size:9px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;margin-left:8px;vertical-align:middle;">Best Price</span>`
+          ? `<span style="display:inline-block;background-color:${PALETTE.accentPrimary};color:${PALETTE.textInverse};padding:3px 7px;font-size:9px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;margin-left:8px;vertical-align:middle;">Best Price</span>`
           : "";
       return `
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px 0;border:1px solid ${PALETTE.border};background-color:${PALETTE.bgElevated};">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px 0;border:1px solid ${PALETTE.border};background-color:${PALETTE.bgElevated};border-collapse:collapse;">
         <tr>
           ${imgCell}
-          <td valign="middle" style="padding:16px 16px 16px ${item.imageUrl ? "0" : "16px"};">
-            <div style="font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:${PALETTE.accentSecondary};margin-bottom:6px;">
+          <td class="digest-text-cell" valign="middle" style="padding:18px 20px 18px ${item.imageUrl ? "22px" : "20px"};">
+            <div style="font-size:10px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:${PALETTE.accentSecondary};margin-bottom:8px;line-height:1.4;">
               ${escapeHtml(item.categoryName)}${badge}
             </div>
-            <div style="font-family:Georgia,'Times New Roman',serif;font-size:17px;font-weight:500;line-height:1.3;color:${PALETTE.textPrimary};margin-bottom:8px;">
+            <div style="font-family:Georgia,'Times New Roman',serif;font-size:17px;font-weight:400;line-height:1.35;color:${PALETTE.textPrimary};margin-bottom:10px;">
               ${escapeHtml(item.title)}
             </div>
-            <div style="font-family:'Courier New',Courier,monospace;font-size:15px;font-weight:700;color:${PALETTE.textPrimary};margin-bottom:12px;">
+            <div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:600;color:${PALETTE.textPrimary};margin-bottom:14px;">
               From ${escapeHtml(priceLabel)}
             </div>
-            <a href="${escapeHtml(item.productUrl)}" style="display:inline-block;border:1px solid ${PALETTE.bgDark};color:${PALETTE.textPrimary};text-decoration:none;padding:7px 14px;font-size:10px;font-weight:600;letter-spacing:1.6px;text-transform:uppercase;">
+            <a class="email-btn-full" href="${escapeHtml(item.productUrl)}" style="display:inline-block;border:1px solid ${PALETTE.bgDark};color:${PALETTE.textPrimary};text-decoration:none;padding:9px 18px;font-size:10px;font-weight:600;letter-spacing:1.6px;text-transform:uppercase;">
               View Piece
             </a>
           </td>
@@ -454,7 +498,7 @@ export function renderNewProductsDigestEmail(input: {
       </p>
       ${cardsHtml}
       <div style="margin-top:24px;">
-        <a href="${escapeHtml(input.shopUrl)}" style="display:inline-block;background-color:${PALETTE.bgDark};color:${PALETTE.textInverse};text-decoration:none;padding:14px 28px;font-size:11px;font-weight:600;letter-spacing:2px;text-transform:uppercase;">
+        <a class="email-btn-full" href="${escapeHtml(input.shopUrl)}" style="display:inline-block;background-color:${PALETTE.bgDark};color:${PALETTE.textInverse};text-decoration:none;padding:14px 28px;font-size:11px;font-weight:600;letter-spacing:2px;text-transform:uppercase;">
           Explore All New Arrivals
         </a>
       </div>
