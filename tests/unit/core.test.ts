@@ -70,6 +70,7 @@ import {
   isProductNewArrival,
   NEW_ARRIVAL_WINDOW_MS,
 } from "../../apps/web/src/lib/new-arrival";
+import { resolvePromoForCategory } from "../../apps/web/src/lib/promo-utils";
 
 describe("Decimal-safe money math", () => {
   it("avoids IEEE-754 floating-point drift (0.10 + 0.20 = 0.30)", () => {
@@ -727,5 +728,26 @@ describe("48-Hour New Arrival Window", () => {
 
     expect(formatNewArrivalTimeLeft(twelveHoursAgo, now)).toBe("36h left in New");
     expect(formatNewArrivalTimeLeft(expired, now)).toBeNull();
+  });
+});
+
+describe("Category-Scoped Discount Code Resolution", () => {
+  it("prefers exact category codes, falls back to storewide, and never leaks another category code", () => {
+    const promos = [
+      { code: "STORE10", categorySlug: null },
+      { code: "HAIR20", categorySlug: "hair-extensions" },
+      { code: "SILK15", categorySlug: "lingerie-underwear" },
+    ];
+
+    expect(resolvePromoForCategory(promos, "hair-extensions")?.code).toBe("HAIR20");
+    expect(resolvePromoForCategory(promos, "LINGERIE-UNDERWEAR")?.code).toBe("SILK15");
+    expect(resolvePromoForCategory(promos, "jewelry")?.code).toBe("STORE10");
+
+    const categoryOnly = [
+      { code: "HAIR20", categorySlug: "hair-extensions" },
+      { code: "JEWEL12", categorySlug: "jewelry" },
+    ];
+    expect(resolvePromoForCategory(categoryOnly, "hair-extensions")?.code).toBe("HAIR20");
+    expect(resolvePromoForCategory(categoryOnly, "womens-clothing")).toBeNull();
   });
 });

@@ -4,6 +4,11 @@ import { couponSchema } from "@tramea/validation";
 import { AppError } from "@tramea/shared";
 import { requireAdminApi } from "@/lib/auth";
 import { getDefaultStore, logAuditEvent } from "@/lib/audit";
+import {
+  deleteCouponCategoryScope,
+  getCouponCategoryScopes,
+  setCouponCategoryScope,
+} from "@/lib/coupon-scopes";
 
 export const dynamic = "force-dynamic";
 
@@ -11,17 +16,32 @@ export async function GET() {
   try {
     await requireAdminApi("discounts:manage");
     const store = await getDefaultStore();
-    const coupons = await db.coupon.findMany({
-      where: { storeId: store.id },
-      orderBy: [{ isActive: "desc" }, { createdAt: "desc" }],
-    });
+    const [coupons, scopes, categories] = await Promise.all([
+      db.coupon.findMany({
+        where: { storeId: store.id },
+        orderBy: [{ isActive: "desc" }, { createdAt: "desc" }],
+      }),
+      getCouponCategoryScopes(),
+      db.category.findMany({
+        where: { storeId: store.id, isActive: true },
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        select: { id: true, name: true, slug: true },
+      }),
+    ]);
+    const catNameBySlug = new Map(categories.map((cat) => [cat.slug.toLowerCase(), cat.name]));
     return NextResponse.json({
-      coupons: coupons.map((c) => ({
-        ...c,
-        discountValue: c.discountValue.toString(),
-        minOrderAmount: c.minOrderAmount.toString(),
-        maxDiscountAmount: c.maxDiscountAmount?.toString() ?? null,
-      })),
+      coupons: coupons.map((c) => {
+        const categorySlug = scopes[c.code.toUpperCase()] ?? null;
+        return {
+          ...c,
+          discountValue: c.discountValue.toString(),
+          minOrderAmount: c.minOrderAmount.toString(),
+          maxDiscountAmount: c.maxDiscountAmount?.toString() ?? null,
+          categorySlug,
+          categoryName: categorySlug ? (catNameBySlug.get(categorySlug) ?? categorySlug) : null,
+        };
+      }),
+      categories,
     });
   } catch (err) {
     if (err instanceof AppError) {
@@ -54,6 +74,22 @@ export async function POST(req: Request) {
       expiresAtRaw && !Number.isNaN(expiresAtRaw.getTime()) ? expiresAtRaw : null;
 
     const store = await getDefaultStore();
+    const requestedCategorySlug =
+      typeof body.categorySlug === "string" ? body.categorySlug.trim().toLowerCase() : "";
+    let resolvedCategorySlug: string | null = null;
+    let resolvedCategoryName: string | null = null;
+    if (requestedCategorySlug) {
+      const cat = await db.category.findFirst({
+        where: { storeId: store.id, slug: requestedCategorySlug, isActive: true },
+        select: { slug: true, name: true },
+      });
+      if (!cat) {
+        return NextResponse.json({ error: "Selected category was not found." }, { status: 422 });
+      }
+      resolvedCategorySlug = cat.slug.toLowerCase();
+      resolvedCategoryName = cat.name;
+    }
+
     const coupon = await db.coupon.create({
       data: {
         storeId: store.id,
@@ -68,6 +104,7 @@ export async function POST(req: Request) {
         isActive: parsed.data.isActive,
       },
     });
+    await setCouponCategoryScope(coupon.code, resolvedCategorySlug);
     await logAuditEvent({
       storeId: store.id,
       actorId: session.userId,
@@ -75,9 +112,23 @@ export async function POST(req: Request) {
       action: "COUPON_CREATED",
       entityType: "Coupon",
       entityId: coupon.id,
-      after: { code: coupon.code, value: coupon.discountValue.toString(), isActive: coupon.isActive },
+      after: {
+        code: coupon.code,
+        value: coupon.discountValue.toString(),
+        isActive: coupon.isActive,
+        categorySlug: resolvedCategorySlug,
+      },
     });
-    return NextResponse.json({ coupon }, { status: 201 });
+    return NextResponse.json(
+      {
+        coupon: {
+          ...coupon,
+          categorySlug: resolvedCategorySlug,
+          categoryName: resolvedCategoryName,
+        },
+      },
+      { status: 201 }
+    );
   } catch (err) {
     if (err instanceof AppError) {
       return NextResponse.json({ error: err.message }, { status: err.statusCode });
@@ -103,6 +154,7 @@ export async function PATCH(req: Request) {
       usageLimit?: number | null;
       expiresAt?: string | null;
       isActive?: boolean;
+      categorySlug?: string | null;
     };
     if (!body.id) {
       return NextResponse.json({ error: "Coupon ID required" }, { status: 422 });
@@ -111,6 +163,21 @@ export async function PATCH(req: Request) {
     const existing = await db.coupon.findFirst({ where: { id: body.id, storeId: store.id } });
     if (!existing) {
       return NextResponse.json({ error: "Coupon not found" }, { status: 404 });
+    }
+
+    let nextCategorySlug: string | null | undefined = undefined;
+    if (body.categorySlug === null || body.categorySlug === "") {
+      nextCategorySlug = null;
+    } else if (typeof body.categorySlug === "string") {
+      const cleanSlug = body.categorySlug.trim().toLowerCase();
+      const cat = await db.category.findFirst({
+        where: { storeId: store.id, slug: cleanSlug, isActive: true },
+        select: { slug: true },
+      });
+      if (!cat) {
+        return NextResponse.json({ error: "Selected category was not found." }, { status: 422 });
+      }
+      nextCategorySlug = cat.slug.toLowerCase();
     }
 
     const parsedDate =
@@ -153,6 +220,14 @@ export async function PATCH(req: Request) {
       },
     });
 
+    if (nextCategorySlug !== undefined) {
+      await setCouponCategoryScope(coupon.code, nextCategorySlug, existing.code);
+    } else if (existing.code.toUpperCase() !== coupon.code.toUpperCase()) {
+      const currentScopes = await getCouponCategoryScopes();
+      const carriedScope = currentScopes[existing.code.toUpperCase()] ?? null;
+      await setCouponCategoryScope(coupon.code, carriedScope, existing.code);
+    }
+
     await logAuditEvent({
       storeId: store.id,
       actorId: session.userId,
@@ -160,7 +235,11 @@ export async function PATCH(req: Request) {
       action: "COUPON_UPDATED",
       entityType: "Coupon",
       entityId: coupon.id,
-      after: { code: coupon.code, isActive: coupon.isActive },
+      after: {
+        code: coupon.code,
+        isActive: coupon.isActive,
+        ...(nextCategorySlug !== undefined ? { categorySlug: nextCategorySlug } : {}),
+      },
     });
     return NextResponse.json({ coupon });
   } catch (err) {
@@ -185,6 +264,7 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "Coupon not found" }, { status: 404 });
     }
     await db.coupon.delete({ where: { id: existing.id } });
+    await deleteCouponCategoryScope(existing.code);
     await logAuditEvent({
       storeId: store.id,
       actorId: session.userId,

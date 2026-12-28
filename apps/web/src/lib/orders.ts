@@ -10,6 +10,7 @@ import {
 import { estimatePaymentFee, type PaymentProviderKey } from "@tramea/payments";
 import { getDefaultStore, logAuditEvent } from "./audit";
 import { dispatchMiterlineJob } from "./suppliers";
+import { getCouponCategoryScopes } from "./coupon-scopes";
 
 export async function generateNextOrderNumber(prefix: "ORD" | "SUP"): Promise<string> {
   if (prefix === "ORD") {
@@ -24,12 +25,18 @@ export async function generateNextOrderNumber(prefix: "ORD" | "SUP"): Promise<st
   return clash ? `${prefix}-${50001 + count + Math.floor(Math.random() * 900)}` : candidate;
 }
 
+export interface CouponCartItemLine {
+  categorySlug: string;
+  lineTotal: string;
+}
+
 export async function computeCouponDiscount(
   couponCode: string | undefined,
-  subtotal: string
-): Promise<{ discount: string; appliedCode: string | null; error?: string }> {
+  subtotal: string,
+  cartItems?: CouponCartItemLine[]
+): Promise<{ discount: string; appliedCode: string | null; categorySlug?: string | null; error?: string }> {
   const code = couponCode?.trim().toUpperCase();
-  if (!code) return { discount: "0.00", appliedCode: null };
+  if (!code) return { discount: "0.00", appliedCode: null, categorySlug: null };
 
   const coupon = await db.coupon.findUnique({ where: { code } });
   if (!coupon || !coupon.isActive) {
@@ -45,26 +52,57 @@ export async function computeCouponDiscount(
   if (coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) {
     return { discount: "0.00", appliedCode: null, error: "Promo code usage limit reached." };
   }
-  if (compareMoney(subtotal, coupon.minOrderAmount.toString()) < 0) {
+
+  const scopes = await getCouponCategoryScopes();
+  const scopedCategory = scopes[code] ?? null;
+  let eligibleSubtotal = subtotal;
+
+  if (scopedCategory && cartItems && cartItems.length > 0) {
+    let matchedSum = "0.00";
+    for (const item of cartItems) {
+      if (item.categorySlug.trim().toLowerCase() === scopedCategory) {
+        matchedSum = addMoney(matchedSum, item.lineTotal);
+      }
+    }
+    if (compareMoney(matchedSum, "0.00") <= 0) {
+      const cat = await db.category.findFirst({
+        where: { slug: scopedCategory },
+        select: { name: true },
+      });
+      const label = cat?.name ?? scopedCategory;
+      return {
+        discount: "0.00",
+        appliedCode: null,
+        categorySlug: scopedCategory,
+        error: `Code ${code} applies only to ${label} pieces.`,
+      };
+    }
+    eligibleSubtotal = matchedSum;
+  }
+
+  if (compareMoney(eligibleSubtotal, coupon.minOrderAmount.toString()) < 0) {
     return {
       discount: "0.00",
       appliedCode: null,
-      error: `Minimum order of $${coupon.minOrderAmount.toString()} required for ${code}.`,
+      categorySlug: scopedCategory,
+      error: scopedCategory
+        ? `Minimum spend of $${coupon.minOrderAmount.toString()} in eligible pieces required for ${code}.`
+        : `Minimum order of $${coupon.minOrderAmount.toString()} required for ${code}.`,
     };
   }
 
   let discount =
     coupon.discountType === "PERCENTAGE"
-      ? percentageOfMoney(subtotal, coupon.discountValue.toString())
+      ? percentageOfMoney(eligibleSubtotal, coupon.discountValue.toString())
       : coupon.discountValue.toString();
 
   if (coupon.maxDiscountAmount && compareMoney(discount, coupon.maxDiscountAmount.toString()) > 0) {
     discount = coupon.maxDiscountAmount.toString();
   }
-  if (compareMoney(discount, subtotal) > 0) {
-    discount = subtotal;
+  if (compareMoney(discount, eligibleSubtotal) > 0) {
+    discount = eligibleSubtotal;
   }
-  return { discount, appliedCode: code };
+  return { discount, appliedCode: code, categorySlug: scopedCategory };
 }
 
 /**

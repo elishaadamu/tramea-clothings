@@ -10,6 +10,8 @@ export interface PublicPromoCode {
   discountValue: string;
   minOrderAmount: string;
   expiresAt: string | null;
+  categorySlug?: string | null;
+  categoryName?: string | null;
 }
 
 export function PromoBannerCodes({ promos }: { promos: PublicPromoCode[] }) {
@@ -45,7 +47,8 @@ export function PromoBannerCodes({ promos }: { promos: PublicPromoCode[] }) {
               </p>
               <p className="mt-0.5 text-[10px] font-light leading-snug text-[#d6cec2]">
                 {valueLabel}
-                {minNum > 0 ? ` · orders $${minNum.toFixed(0)}+` : ""}
+                {p.categoryName ? ` · ${p.categoryName}` : " · Storewide"}
+                {minNum > 0 ? ` · $${minNum.toFixed(0)}+` : ""}
               </p>
             </div>
             {copied === p.code ? (

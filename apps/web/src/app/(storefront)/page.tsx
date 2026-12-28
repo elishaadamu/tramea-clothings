@@ -14,6 +14,7 @@ import { PromoBannerCodes, type PublicPromoCode } from "@/components/promo-banne
 import { TestimonialsCarousel, type TestimonialItem } from "@/components/testimonials-carousel";
 import { resolveHeroTextTone, splitMagazineHeadline } from "@/lib/hero-banner";
 import { getHeroBannerConfig } from "@/lib/hero-banner-server";
+import { getCouponCategoryScopes } from "@/lib/coupon-scopes";
 import { isLightSwatch, resolveColorHex } from "@/lib/color-swatches";
 import { db } from "@tramea/database";
 
@@ -52,6 +53,7 @@ export default async function HomePage() {
     allProducts,
     reviews,
     rawCoupons,
+    couponScopes,
     heroConfig,
   ] = await Promise.all([
     getStorefrontCategories(),
@@ -64,22 +66,29 @@ export default async function HomePage() {
         AND: [{ OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }],
       },
       orderBy: { updatedAt: "desc" },
-      take: 4,
+      take: 24,
     }),
+    getCouponCategoryScopes(),
     getHeroBannerConfig({ includeImageData: false }),
   ]);
 
+  const categoryNameBySlug = new Map(categories.map((cat) => [cat.slug.toLowerCase(), cat.name]));
   const activePromos: PublicPromoCode[] = rawCoupons
     .filter((c) => c.usageLimit === null || c.usedCount < c.usageLimit)
-    .slice(0, 3)
-    .map((c) => ({
-      code: c.code,
-      description: c.description,
-      discountType: c.discountType,
-      discountValue: c.discountValue.toString(),
-      minOrderAmount: c.minOrderAmount.toString(),
-      expiresAt: c.expiresAt ? c.expiresAt.toISOString() : null,
-    }));
+    .slice(0, 8)
+    .map((c) => {
+      const categorySlug = couponScopes[c.code.toUpperCase()] ?? null;
+      return {
+        code: c.code,
+        description: c.description,
+        discountType: c.discountType,
+        discountValue: c.discountValue.toString(),
+        minOrderAmount: c.minOrderAmount.toString(),
+        expiresAt: c.expiresAt ? c.expiresAt.toISOString() : null,
+        categorySlug,
+        categoryName: categorySlug ? (categoryNameBySlug.get(categorySlug) ?? categorySlug) : null,
+      };
+    });
 
   const heroPool = [
     ...allProducts.filter((p) => p.isFeatured),
@@ -402,7 +411,11 @@ export default async function HomePage() {
 
               {activePromos.length > 0 && (
                 <Link
-                  href="#collection"
+                  href={
+                    activePromos[0]!.categorySlug
+                      ? `/category/${activePromos[0]!.categorySlug}`
+                      : "#collection"
+                  }
                   className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[10px] font-medium uppercase tracking-[0.16em] transition ${
                     customHeroLightText
                       ? "border-[#8e6e3f]/70 bg-[#241f1c] text-[#e8d9bf] hover:border-[#e7a592]"
@@ -414,6 +427,7 @@ export default async function HomePage() {
                     {activePromos[0]!.discountType === "PERCENTAGE"
                       ? `${Number(activePromos[0]!.discountValue)}% off`
                       : `$${Number(activePromos[0]!.discountValue).toFixed(0)} off`}
+                    {activePromos[0]!.categoryName ? ` ${activePromos[0]!.categoryName}` : ""}
                   </span>
                 </Link>
               )}
@@ -695,17 +709,25 @@ export default async function HomePage() {
               {activePromos.length > 0 ? "Seasonal Offer" : "New Season Atelier"}
             </p>
             <h2 className="mt-3 font-serif text-4xl font-normal sm:text-5xl">
-              {activePromos.length > 0
+              {activePromos.length > 1
+                ? "Exclusive offers by category."
+                : activePromos.length === 1
                 ? activePromos[0]!.discountType === "PERCENTAGE"
-                  ? `${Number(activePromos[0]!.discountValue)}% off your next order.`
-                  : `$${Number(activePromos[0]!.discountValue).toFixed(0)} off your next order.`
+                  ? `${Number(activePromos[0]!.discountValue)}% off ${
+                      activePromos[0]!.categoryName ?? "your next order"
+                    }.`
+                  : `$${Number(activePromos[0]!.discountValue).toFixed(0)} off ${
+                      activePromos[0]!.categoryName ?? "your next order"
+                    }.`
                 : "Effortless pieces curated for every room."}
             </h2>
             {activePromos.length > 0 ? (
               <>
                 <p className="mt-4 text-sm font-light leading-relaxed text-[#d6cec2]">
-                  {activePromos[0]!.description ||
-                    "Click any code below to copy and apply it at checkout."}
+                  {activePromos.length > 1
+                    ? "Each category carries its own privilege code. Click any code below to copy and apply at checkout."
+                    : activePromos[0]!.description ||
+                      "Click any code below to copy and apply it at checkout."}
                 </p>
                 <PromoBannerCodes promos={activePromos} />
               </>

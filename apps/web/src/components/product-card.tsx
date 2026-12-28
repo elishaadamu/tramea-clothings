@@ -6,7 +6,7 @@ import { Check, Heart, Maximize2, ShoppingBag, Star, Tag } from "lucide-react";
 import { useCart } from "./cart-provider";
 import { useCurrency } from "./currency-provider";
 import { useAffinity } from "./affinity-provider";
-import { useFeaturedPromo } from "./promo-context";
+import { useStorePromos } from "./promo-context";
 import { PriceSkeleton } from "./skeleton";
 import { isLightSwatch, resolveColorHex } from "@/lib/color-swatches";
 
@@ -44,7 +44,8 @@ export function ProductCard({ product }: { product: ProductCardData }) {
   const { addToCart, showToast } = useCart();
   const { format, formatRange, currency, refreshing } = useCurrency();
   const { track } = useAffinity();
-  const featuredPromo = useFeaturedPromo();
+  const { getPromoForCategory } = useStorePromos();
+  const featuredPromo = getPromoForCategory(product.categorySlug);
 
   const priceLabel = formatRange(product.basePrice, product.maxPrice, product.currency);
   const compareLabel = product.compareAtPrice
@@ -351,7 +352,13 @@ export function ProductCard({ product }: { product: ProductCardData }) {
               type="button"
               onClick={(e) => void handleCopyPromo(e)}
               title={
-                Number(featuredPromo.minOrderAmount) > 0
+                featuredPromo.categoryName
+                  ? `Copy ${featuredPromo.categoryName} code ${featuredPromo.code}${
+                      Number(featuredPromo.minOrderAmount) > 0
+                        ? ` (min. $${Number(featuredPromo.minOrderAmount).toFixed(0)} in category)`
+                        : ""
+                    }`
+                  : Number(featuredPromo.minOrderAmount) > 0
                   ? `Copy code ${featuredPromo.code} (min. order $${Number(featuredPromo.minOrderAmount).toFixed(0)})`
                   : `Copy discount code ${featuredPromo.code}`
               }

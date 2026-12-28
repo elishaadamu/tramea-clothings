@@ -54,7 +54,12 @@ export async function POST(req: Request) {
         variant: {
           include: {
             inventory: true,
-            product: { include: { images: { orderBy: { sortOrder: "asc" }, take: 1 } } },
+            product: {
+              include: {
+                category: { select: { slug: true } },
+                images: { orderBy: { sortOrder: "asc" }, take: 1 },
+              },
+            },
             mappings: { where: { isPrimary: true }, include: { supplierVariant: true }, take: 1 },
           },
         },
@@ -66,6 +71,7 @@ export async function POST(req: Request) {
 
     // Re-validate stock & authoritative pricing server-side (never trust client prices!)
     let subtotal = "0.00";
+    const couponCartLines: Array<{ categorySlug: string; lineTotal: string }> = [];
     for (const item of cartItems) {
       const stock = item.variant.inventory?.localStock ?? 0;
       if (
@@ -81,10 +87,15 @@ export async function POST(req: Request) {
           { status: 409 }
         );
       }
-      subtotal = addMoney(subtotal, multiplyMoneyByInt(item.variant.price.toString(), item.quantity));
+      const lineTotal = multiplyMoneyByInt(item.variant.price.toString(), item.quantity);
+      subtotal = addMoney(subtotal, lineTotal);
+      couponCartLines.push({
+        categorySlug: item.variant.product.category.slug,
+        lineTotal,
+      });
     }
 
-    const couponRes = await computeCouponDiscount(data.couponCode, subtotal);
+    const couponRes = await computeCouponDiscount(data.couponCode, subtotal, couponCartLines);
     if (data.couponCode && couponRes.error) {
       return NextResponse.json({ error: couponRes.error }, { status: 422 });
     }

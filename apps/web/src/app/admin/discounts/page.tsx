@@ -4,6 +4,12 @@ import React, { useEffect, useState } from "react";
 import { Check, Copy, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Skeleton } from "@/components/skeleton";
 
+interface CategoryOption {
+  id: string;
+  name: string;
+  slug: string;
+}
+
 interface CouponRow {
   id: string;
   code: string;
@@ -15,11 +21,14 @@ interface CouponRow {
   usedCount: number;
   expiresAt: string | null;
   isActive: boolean;
+  categorySlug?: string | null;
+  categoryName?: string | null;
 }
 
 const EMPTY_FORM = {
   code: "",
   description: "",
+  categorySlug: "",
   discountType: "PERCENTAGE" as "PERCENTAGE" | "FIXED",
   discountValue: "10",
   minOrderAmount: "0.00",
@@ -30,6 +39,7 @@ const EMPTY_FORM = {
 
 export default function AdminDiscountsPage() {
   const [coupons, setCoupons] = useState<CouponRow[]>([]);
+  const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [openForm, setOpenForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -43,8 +53,11 @@ export default function AdminDiscountsPage() {
     try {
       const res = await fetch("/api/admin/coupons", { cache: "no-store" });
       if (res.ok) {
-        const d = (await res.json()) as { coupons: CouponRow[] };
+        const d = (await res.json()) as { coupons: CouponRow[]; categories?: CategoryOption[] };
         setCoupons(d.coupons);
+        if (Array.isArray(d.categories)) {
+          setCategories(d.categories);
+        }
       } else {
         setMsg({ kind: "err", text: "Unable to load discount codes." });
       }
@@ -68,6 +81,7 @@ export default function AdminDiscountsPage() {
     setForm({
       code: c.code,
       description: c.description ?? "",
+      categorySlug: c.categorySlug ?? "",
       discountType: c.discountType,
       discountValue: c.discountValue,
       minOrderAmount: c.minOrderAmount,
@@ -87,6 +101,7 @@ export default function AdminDiscountsPage() {
         ...(editingId ? { id: editingId } : {}),
         code: form.code.trim().toUpperCase(),
         description: form.description.trim(),
+        categorySlug: form.categorySlug.trim() || null,
         discountType: form.discountType,
         discountValue: form.discountValue.trim(),
         minOrderAmount: form.minOrderAmount.trim() || "0.00",
@@ -164,7 +179,7 @@ export default function AdminDiscountsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Discounts &amp; Promo Codes</h1>
           <p className="text-xs text-[#635a52]">
-            Active, non-expired codes automatically appear on the landing page promo banner and occasional visitor promo modal.
+            Assign a unique code to each category or leave it Storewide. Product cards display only their matching category code, and checkout enforces category eligibility automatically.
           </p>
         </div>
         <button
@@ -236,16 +251,36 @@ export default function AdminDiscountsPage() {
                 className="mt-1 w-full border border-[#b5aa9a] px-3 py-2 font-mono text-sm"
               />
             </div>
-            <div className="sm:col-span-3">
+            <div className="sm:col-span-2">
               <label className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#635a52]">
                 Promo Message (shown on landing page &amp; modal)
               </label>
               <input
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
-                placeholder="Enjoy 15% off our new season collection"
+                placeholder="Enjoy 15% off our new season hair edit"
                 className="mt-1 w-full border border-[#b5aa9a] px-3 py-2 text-sm"
               />
+            </div>
+            <div>
+              <label className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#635a52]">
+                Category Scope
+              </label>
+              <select
+                value={form.categorySlug}
+                onChange={(e) => setForm({ ...form, categorySlug: e.target.value })}
+                className="mt-1 w-full border border-[#b5aa9a] bg-white px-3 py-2 text-sm"
+              >
+                <option value="">All Categories (Storewide)</option>
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.slug}>
+                    {cat.name}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-[10px] text-[#786f66]">
+                Category-specific codes override storewide codes on that category&apos;s cards.
+              </p>
             </div>
             <div>
               <label className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#635a52]">
@@ -315,6 +350,7 @@ export default function AdminDiscountsPage() {
           <thead className="border-b border-[#d6cec2] bg-[#ede8df] uppercase tracking-[0.1em] text-[#635a52]">
             <tr>
               <th className="px-4 py-3">Code</th>
+              <th className="px-4 py-3">Category</th>
               <th className="px-4 py-3">Message</th>
               <th className="px-4 py-3">Value</th>
               <th className="px-4 py-3">Min Order</th>
@@ -328,14 +364,14 @@ export default function AdminDiscountsPage() {
             {loading ? (
               Array.from({ length: 3 }).map((_, idx) => (
                 <tr key={idx}>
-                  <td colSpan={8} className="px-4 py-3">
+                  <td colSpan={9} className="px-4 py-3">
                     <Skeleton className="h-5 w-full" />
                   </td>
                 </tr>
               ))
             ) : coupons.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-4 py-10 text-center text-[#635a52]">
+                <td colSpan={9} className="px-4 py-10 text-center text-[#635a52]">
                   No discount codes yet. Click <strong>New Discount Code</strong> to launch a promo.
                 </td>
               </tr>
@@ -358,6 +394,17 @@ export default function AdminDiscountsPage() {
                           <Copy className="h-3 w-3 text-[#8a7e72]" />
                         )}
                       </button>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      {c.categoryName ? (
+                        <span className="inline-block border border-[#d6c4a4] bg-[#efeae1] px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.06em] text-[#2b241d]">
+                          {c.categoryName}
+                        </span>
+                      ) : (
+                        <span className="inline-block bg-[#f4f1ec] px-2 py-0.5 text-[10px] uppercase tracking-[0.06em] text-[#786f66]">
+                          Storewide
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 max-w-xs truncate">{c.description ?? "—"}</td>
                     <td className="px-4 py-3 font-mono">

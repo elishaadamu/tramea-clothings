@@ -116,7 +116,7 @@ export function PromoModal() {
         </button>
 
         <p className="text-[10px] font-normal uppercase tracking-[0.28em] text-[#a83823]">
-          Exclusive Offer
+          {promo.categoryName ? `Exclusive Offer · ${promo.categoryName}` : "Exclusive Offer"}
         </p>
         <h2
           id="promo-modal-title"
@@ -125,7 +125,10 @@ export function PromoModal() {
           {valueLabel}
         </h2>
         <p className="mt-2.5 text-sm font-light leading-relaxed text-[#635a52]">
-          {promo.description?.trim() || "Enjoy a quiet privilege on your next TRAMÉA order."}
+          {promo.description?.trim() ||
+            (promo.categoryName
+              ? `Enjoy this privilege on ${promo.categoryName} pieces.`
+              : "Enjoy a quiet privilege on your next TRAMÉA order.")}
         </p>
         {(minNum > 0 || promo.expiresAt) && (
           <p className="mt-1.5 text-[11px] font-light text-[#786f66]">
@@ -155,11 +158,11 @@ export function PromoModal() {
         </button>
 
         <Link
-          href="/shop"
+          href={promo.categorySlug ? `/category/${promo.categorySlug}` : "/shop"}
           onClick={dismiss}
           className="mt-4 block w-full bg-[#161311] py-3.5 text-[11px] font-normal uppercase tracking-[0.22em] text-[#fbf9f6] transition hover:bg-[#a83823]"
         >
-          Shop Collection
+          {promo.categoryName ? `Shop ${promo.categoryName}` : "Shop Collection"}
         </Link>
 
         <button
