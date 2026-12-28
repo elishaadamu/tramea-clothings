@@ -14,6 +14,7 @@ import { CartProvider } from "@/components/cart-provider";
 import { CurrencyProvider } from "@/components/currency-provider";
 import { AffinityProvider } from "@/components/affinity-provider";
 import { StorePromoProvider } from "@/components/promo-context";
+import { WishlistProvider } from "@/components/wishlist-provider";
 
 const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
@@ -44,7 +45,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <CurrencyProvider>
           <AffinityProvider>
             <StorePromoProvider>
-              <CartProvider>{children}</CartProvider>
+              <WishlistProvider>
+                <CartProvider>{children}</CartProvider>
+              </WishlistProvider>
             </StorePromoProvider>
           </AffinityProvider>
         </CurrencyProvider>

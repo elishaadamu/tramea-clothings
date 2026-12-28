@@ -7,6 +7,7 @@ import { formatMoney } from "@tramea/shared";
 import { useCart } from "./cart-provider";
 import { useCurrency } from "./currency-provider";
 import { useAffinity } from "./affinity-provider";
+import { useWishlist } from "./wishlist-provider";
 import { PriceSkeleton } from "./skeleton";
 import { isLightSwatch, resolveColorHex } from "@/lib/color-swatches";
 import { resolveSizeGuide } from "@/lib/size-guide";
@@ -60,6 +61,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
   const { addToCart, showToast } = useCart();
   const { currency, format, refreshing } = useCurrency();
   const { track } = useAffinity();
+  const { isWishlisted, toggleWishlist: toggleWishlistItem } = useWishlist();
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [magnify, setMagnify] = useState<{ active: boolean; x: number; y: number }>({
@@ -70,7 +72,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
   const [qty, setQty] = useState(1);
   const [adding, setAdding] = useState(false);
-  const [wishlisted, setWishlisted] = useState(false);
+  const wishlisted = isWishlisted(product.id);
 
   const colors = useMemo(
     () =>
@@ -259,22 +261,18 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
   }
 
   async function handleWishlist() {
-    const res = await fetch("/api/wishlist", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ productId: product.id, variantId: activeVariant?.id }),
-    });
-    if (res.status === 401) {
+    const result = await toggleWishlistItem(product.id, activeVariant?.id);
+    if (result === "auth_required") {
       showToast("Sign in to save items to your wishlist");
       return;
     }
-    if (res.ok) {
-      const data = (await res.json()) as { saved: boolean };
-      setWishlisted(data.saved);
-      if (data.saved) {
-        track("wishlist", { id: product.id, categorySlug: product.categorySlug });
-      }
-      showToast(data.saved ? "Saved to wishlist" : "Removed from wishlist");
+    if (result === "saved") {
+      track("wishlist", { id: product.id, categorySlug: product.categorySlug });
+      showToast("Saved to wishlist");
+    } else if (result === "removed") {
+      showToast("Removed from wishlist");
+    } else {
+      showToast("Could not update wishlist right now");
     }
   }
 
@@ -611,11 +609,16 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
             </button>
             <button
               type="button"
-              aria-label="Save to wishlist"
+              aria-label={wishlisted ? "Remove from wishlist" : "Save to wishlist"}
+              aria-pressed={wishlisted}
               onClick={() => void handleWishlist()}
-              className="inline-flex shrink-0 items-center justify-center border border-[#161311] px-3 transition hover:bg-[#161311] hover:text-[#f7f4ef] sm:px-4"
+              className={`inline-flex shrink-0 items-center justify-center border px-3 transition sm:px-4 ${
+                wishlisted
+                  ? "border-[#a83823] bg-[#fdf3f0] text-[#a83823] hover:bg-[#a83823] hover:text-[#f7f4ef]"
+                  : "border-[#161311] hover:bg-[#161311] hover:text-[#f7f4ef]"
+              }`}
             >
-              <Heart className="h-4 w-4" fill={wishlisted ? "#a83823" : "none"} />
+              <Heart className="h-4 w-4" fill={wishlisted ? "currentColor" : "none"} />
             </button>
           </div>
 

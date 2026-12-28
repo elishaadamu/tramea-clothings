@@ -2,10 +2,31 @@ import { NextResponse } from "next/server";
 import { db } from "@tramea/database";
 import { requireSessionApi } from "@/lib/auth";
 import { AppError } from "@tramea/shared";
+import { mapProductToCard, PRODUCT_CARD_INCLUDE } from "@/lib/store-data";
 
-export async function GET() {
+export const dynamic = "force-dynamic";
+
+export async function GET(req: Request) {
   try {
     const session = await requireSessionApi();
+    const idsOnly = new URL(req.url).searchParams.get("idsOnly") === "1";
+
+    if (idsOnly) {
+      const wishlist = await db.wishlist.findUnique({
+        where: { userId: session.userId },
+        select: {
+          items: {
+            select: { productId: true },
+          },
+        },
+      });
+      const productIds = (wishlist?.items ?? []).map((it) => it.productId);
+      return NextResponse.json(
+        { productIds },
+        { headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+
     const wishlist = await db.wishlist.findUnique({
       where: { userId: session.userId },
       include: {
@@ -13,28 +34,24 @@ export async function GET() {
           orderBy: { createdAt: "desc" },
           include: {
             product: {
-              include: {
-                images: { orderBy: { sortOrder: "asc" }, take: 1 },
-                category: true,
-                variants: { where: { isActive: true }, take: 1 },
-              },
+              include: PRODUCT_CARD_INCLUDE,
             },
           },
         },
       },
     });
-    return NextResponse.json({
-      items: (wishlist?.items ?? []).map((it) => ({
-        id: it.id,
-        productId: it.productId,
-        slug: it.product.slug,
-        title: it.product.title,
-        categoryName: it.product.category.name,
-        basePrice: it.product.basePrice.toString(),
-        imageUrl: it.product.images[0]?.url ?? "/images/cat-clothing.jpg",
-        firstVariantId: it.product.variants[0]?.id ?? null,
-      })),
-    });
+
+    const items = (wishlist?.items ?? [])
+      .filter((it) => it.product && it.product.status === "ACTIVE")
+      .map((it) => mapProductToCard(it.product));
+
+    return NextResponse.json(
+      {
+        items,
+        productIds: items.map((p) => p.id),
+      },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
   } catch (err) {
     if (err instanceof AppError) {
       return NextResponse.json({ error: err.message }, { status: err.statusCode });
@@ -62,12 +79,12 @@ export async function POST(req: Request) {
     });
     if (existing) {
       await db.wishlistItem.delete({ where: { id: existing.id } });
-      return NextResponse.json({ saved: false });
+      return NextResponse.json({ saved: false, productId: body.productId });
     }
     await db.wishlistItem.create({
       data: { wishlistId: wishlist.id, productId: body.productId, variantId: body.variantId ?? null },
     });
-    return NextResponse.json({ saved: true }, { status: 201 });
+    return NextResponse.json({ saved: true, productId: body.productId }, { status: 201 });
   } catch (err) {
     if (err instanceof AppError) {
       return NextResponse.json({ error: err.message }, { status: err.statusCode });

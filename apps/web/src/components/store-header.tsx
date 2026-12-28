@@ -8,6 +8,7 @@ import { TrameaIcon } from "@tramea/ui";
 import { authClient } from "@/lib/auth-client";
 import { useCart } from "./cart-provider";
 import { useCurrency } from "./currency-provider";
+import { useWishlist } from "./wishlist-provider";
 import { PriceSkeleton, Skeleton } from "./skeleton";
 
 interface LiveSearchItem {
@@ -34,6 +35,7 @@ const NAV_LINKS = [
 export function StoreHeader() {
   const { cart, setDrawerOpen, showToast } = useCart();
   const { formatRange, currency, refreshing } = useCurrency();
+  const { count: wishlistCount } = useWishlist();
   const { data: session } = authClient.useSession();
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
@@ -177,10 +179,22 @@ export function StoreHeader() {
           </button>
           <Link
             href="/wishlist"
-            aria-label="Wishlist"
-            className="hidden p-1.5 text-[#161311] transition hover:text-[#a83823] sm:inline-flex"
+            aria-label={
+              wishlistCount > 0 ? `Wishlist, ${wishlistCount} saved items` : "Wishlist"
+            }
+            className="relative hidden items-center gap-1.5 p-1.5 text-[#161311] transition hover:text-[#a83823] sm:inline-flex"
           >
-            <Heart className="h-[18px] w-[18px]" strokeWidth={1.6} />
+            <Heart
+              className="h-[18px] w-[18px]"
+              strokeWidth={1.6}
+              fill={wishlistCount > 0 ? "#a83823" : "none"}
+              stroke={wishlistCount > 0 ? "#a83823" : "currentColor"}
+            />
+            {wishlistCount > 0 && (
+              <span className="inline-flex h-5 min-w-5 items-center justify-center bg-[#a83823] px-1 font-mono text-[10px] font-semibold text-[#f7f4ef]">
+                {wishlistCount}
+              </span>
+            )}
           </Link>
           <Link
             href="/account"
@@ -414,7 +428,7 @@ export function StoreHeader() {
               onClick={() => setMobileOpen(false)}
               className="transition hover:text-[#161311]"
             >
-              Wishlist
+              {wishlistCount > 0 ? `Wishlist (${wishlistCount})` : "Wishlist"}
             </Link>
             <Link
               href="/track"
