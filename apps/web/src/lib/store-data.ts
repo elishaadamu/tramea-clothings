@@ -94,6 +94,12 @@ export const PRODUCT_CARD_INCLUDE = {
     include: { inventory: true },
   },
   reviews: { where: { status: "APPROVED" as const }, select: { rating: true } },
+  orderItems: {
+    where: {
+      order: { status: { notIn: ["CANCELLED", "REFUNDED", "PENDING_PAYMENT"] as ("CANCELLED" | "REFUNDED" | "PENDING_PAYMENT")[] } },
+    },
+    select: { quantity: true },
+  },
 };
 
 type ProductCardSource = {
@@ -112,6 +118,7 @@ type ProductCardSource = {
   category: { name: string; slug: string };
   images: Array<{ url: string; variantColor: string | null }>;
   variants: Array<{
+    id?: string;
     price: { toString(): string };
     color: string | null;
     colorHex: string | null;
@@ -120,13 +127,16 @@ type ProductCardSource = {
     availabilityStatus: string;
   }>;
   reviews: Array<{ rating: number }>;
+  orderItems?: Array<{ quantity: number }>;
 };
 
 export function mapProductToCard(p: ProductCardSource) {
   const avgRating =
     p.reviews.length > 0
       ? p.reviews.reduce((sum, r) => sum + r.rating, 0) / p.reviews.length
-      : 5;
+      : 0;
+  const soldCount = (p.orderItems ?? []).reduce((sum, it) => sum + (it.quantity || 0), 0);
+  const firstInStockVariant = p.variants.find((v) => v.availabilityStatus !== "OUT_OF_STOCK");
   const variantPrices = p.variants
     .map((v) => Number(v.price.toString()))
     .filter((n) => Number.isFinite(n) && n > 0);
@@ -179,7 +189,10 @@ export function mapProductToCard(p: ProductCardSource) {
         )
       )
     ),
-    inStock: p.variants.some((v) => v.availabilityStatus !== "OUT_OF_STOCK"),
+    inStock: Boolean(firstInStockVariant),
+    firstInStockVariantId: firstInStockVariant?.id ?? null,
+    variantCount: p.variants.length,
+    soldCount,
     reviewCount: p.reviews.length,
     avgRating: Number(avgRating.toFixed(1)),
   };

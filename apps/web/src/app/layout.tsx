@@ -13,6 +13,7 @@ import { BRAND } from "@tramea/shared";
 import { CartProvider } from "@/components/cart-provider";
 import { CurrencyProvider } from "@/components/currency-provider";
 import { AffinityProvider } from "@/components/affinity-provider";
+import { StorePromoProvider } from "@/components/promo-context";
 
 const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
@@ -42,7 +43,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen bg-[#f7f4ef] text-[#161311] antialiased">
         <CurrencyProvider>
           <AffinityProvider>
-            <CartProvider>{children}</CartProvider>
+            <StorePromoProvider>
+              <CartProvider>{children}</CartProvider>
+            </StorePromoProvider>
           </AffinityProvider>
         </CurrencyProvider>
       </body>
