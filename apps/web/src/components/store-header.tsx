@@ -189,19 +189,6 @@ export function StoreHeader() {
           >
             <User className="h-[18px] w-[18px]" strokeWidth={1.6} />
           </Link>
-          {session?.user && (
-            <button
-              type="button"
-              disabled={signingOut}
-              onClick={() => void handleLogout()}
-              aria-label="Log out"
-              title={`Log out (${session.user.email})`}
-              className="hidden items-center gap-1.5 p-1.5 text-[11px] font-normal uppercase tracking-[0.14em] text-[#161311] transition hover:text-[#8b1e24] disabled:opacity-50 sm:inline-flex"
-            >
-              <LogOut className="h-[17px] w-[17px]" strokeWidth={1.6} />
-              <span className="hidden xl:inline">{signingOut ? "Exiting..." : "Log Out"}</span>
-            </button>
-          )}
           <button
             type="button"
             aria-label={`Open shopping bag, ${cart.itemCount} items`}
@@ -215,6 +202,19 @@ export function StoreHeader() {
               </span>
             )}
           </button>
+          {session?.user && (
+            <button
+              type="button"
+              disabled={signingOut}
+              onClick={() => void handleLogout()}
+              aria-label="Log out"
+              title={`Log out (${session.user.email})`}
+              className="hidden items-center gap-1.5 p-1.5 text-[11px] font-normal uppercase tracking-[0.14em] text-[#161311] transition hover:text-[#8b1e24] disabled:opacity-50 sm:inline-flex"
+            >
+              <LogOut className="h-[17px] w-[17px]" strokeWidth={1.6} />
+              <span className="hidden xl:inline">{signingOut ? "Exiting..." : "Log Out"}</span>
+            </button>
+          )}
         </div>
       </div>
 
