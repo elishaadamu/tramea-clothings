@@ -88,6 +88,13 @@ export function CookieConsentBanner() {
                   </Link>{" "}
                   ·{" "}
                   <Link
+                    href="/cookie-policy"
+                    className="text-[#e8d9bf] underline underline-offset-4 hover:text-white"
+                  >
+                    Cookies
+                  </Link>{" "}
+                  ·{" "}
+                  <Link
                     href="/terms"
                     className="text-[#e8d9bf] underline underline-offset-4 hover:text-white"
                   >
