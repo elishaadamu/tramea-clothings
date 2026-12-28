@@ -3,8 +3,9 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Heart, Menu, Search, ShoppingBag, User, X } from "lucide-react";
+import { ArrowRight, Heart, LogOut, Menu, Search, ShoppingBag, User, X } from "lucide-react";
 import { TrameaIcon } from "@tramea/ui";
+import { authClient } from "@/lib/auth-client";
 import { useCart } from "./cart-provider";
 import { useCurrency } from "./currency-provider";
 import { PriceSkeleton, Skeleton } from "./skeleton";
@@ -31,9 +32,11 @@ const NAV_LINKS = [
 ];
 
 export function StoreHeader() {
-  const { cart, setDrawerOpen } = useCart();
+  const { cart, setDrawerOpen, showToast } = useCart();
   const { formatRange, currency, refreshing } = useCurrency();
+  const { data: session } = authClient.useSession();
   const router = useRouter();
+  const [signingOut, setSigningOut] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -105,6 +108,22 @@ export function StoreHeader() {
     router.push(`/search?q=${encodeURIComponent(q)}`);
   }
 
+  async function handleLogout() {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await authClient.signOut();
+      setMobileOpen(false);
+      showToast("You have been signed out");
+      router.push("/");
+      router.refresh();
+    } catch {
+      showToast("Could not sign out right now");
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
   return (
     <>
     <header className="sticky top-0 z-40 w-full border-b border-[#d6cec2] bg-[#f7f4ef]">
@@ -170,6 +189,19 @@ export function StoreHeader() {
           >
             <User className="h-[18px] w-[18px]" strokeWidth={1.6} />
           </Link>
+          {session?.user && (
+            <button
+              type="button"
+              disabled={signingOut}
+              onClick={() => void handleLogout()}
+              aria-label="Log out"
+              title={`Log out (${session.user.email})`}
+              className="hidden items-center gap-1.5 p-1.5 text-[11px] font-normal uppercase tracking-[0.14em] text-[#161311] transition hover:text-[#8b1e24] disabled:opacity-50 sm:inline-flex"
+            >
+              <LogOut className="h-[17px] w-[17px]" strokeWidth={1.6} />
+              <span className="hidden xl:inline">{signingOut ? "Exiting..." : "Log Out"}</span>
+            </button>
+          )}
           <button
             type="button"
             aria-label={`Open shopping bag, ${cart.itemCount} items`}
@@ -399,6 +431,22 @@ export function StoreHeader() {
               Account
             </Link>
           </div>
+          {session?.user && (
+            <div className="flex items-center justify-between gap-3 border-t border-[#d6cec2] pt-3.5">
+              <span className="min-w-0 truncate text-[11px] font-light text-[#635a52]">
+                {session.user.email}
+              </span>
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={() => void handleLogout()}
+                className="inline-flex shrink-0 items-center gap-1.5 border border-[#b5aa9a] bg-white px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-[#161311] transition hover:border-[#8b1e24] hover:text-[#8b1e24] disabled:opacity-50"
+              >
+                <LogOut className="h-3 w-3" strokeWidth={1.6} />
+                {signingOut ? "Exiting..." : "Log Out"}
+              </button>
+            </div>
+          )}
         </div>
       </aside>
     </>
