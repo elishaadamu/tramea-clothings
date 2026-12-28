@@ -6,10 +6,26 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { TrameaIcon } from "@tramea/ui";
 import { authClient } from "@/lib/auth-client";
 import { PasswordInput } from "@/components/password-input";
+import { GoogleAuthButton } from "@/components/google-auth-button";
 
 function sanitizeNextPath(raw: string | null): string {
   if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return "/account";
   return raw;
+}
+
+function formatOAuthError(code: string | null): string | null {
+  if (!code) return null;
+  const normalized = code.toLowerCase();
+  if (normalized.includes("access_denied") || normalized.includes("cancel")) {
+    return "Google sign-in was cancelled.";
+  }
+  if (normalized.includes("state_mismatch")) {
+    return "Sign-in session expired. Please try again.";
+  }
+  if (normalized.includes("account_not_linked")) {
+    return "An account already exists with this email. Please sign in with your password first.";
+  }
+  return "Could not complete Google sign-in. Please try again or use your email and password.";
 }
 
 function LoginForm() {
@@ -18,7 +34,7 @@ function LoginForm() {
   const nextUrl = sanitizeNextPath(sp.get("next"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => formatOAuthError(sp.get("error")));
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
@@ -56,7 +72,17 @@ function LoginForm() {
           </div>
         )}
 
-        <form onSubmit={onSubmit} className="mt-6 space-y-4">
+        <div className="mt-6">
+          <GoogleAuthButton callbackURL={nextUrl} onError={setError} />
+        </div>
+
+        <div className="my-5 flex items-center gap-3 text-[10px] uppercase tracking-[0.18em] text-[#786f66]">
+          <span className="h-px flex-1 bg-[#e5ded3]" aria-hidden="true" />
+          <span>or with email</span>
+          <span className="h-px flex-1 bg-[#e5ded3]" aria-hidden="true" />
+        </div>
+
+        <form onSubmit={onSubmit} className="space-y-4">
           <div>
             <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#635a52]">
               Email

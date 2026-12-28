@@ -12,12 +12,50 @@ import {
 } from "@tramea/shared";
 import { getEmailAdapter, renderPasswordResetEmail } from "@tramea/notifications";
 
+const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
+const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+const authBaseUrl =
+  process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+
+export function isGoogleAuthConfigured(): boolean {
+  return Boolean(googleClientId && googleClientSecret);
+}
+
+const trustedOrigins = Array.from(
+  new Set(
+    [
+      authBaseUrl,
+      process.env.NEXT_PUBLIC_APP_URL,
+      process.env.BETTER_AUTH_URL,
+      "https://tramea-clothings.vercel.app",
+      "http://localhost:3000",
+    ].filter((u): u is string => Boolean(u && u.trim()))
+  )
+);
+
 export const auth = betterAuth({
   database: prismaAdapter(db, {
     provider: "postgresql",
   }),
   secret: process.env.BETTER_AUTH_SECRET ?? "tramea-local-dev-secret-replace-before-prod-0123456789",
-  baseURL: process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
+  baseURL: authBaseUrl,
+  trustedOrigins,
+  socialProviders:
+    googleClientId && googleClientSecret
+      ? {
+          google: {
+            clientId: googleClientId,
+            clientSecret: googleClientSecret,
+            prompt: "select_account",
+          },
+        }
+      : undefined,
+  account: {
+    accountLinking: {
+      enabled: true,
+      trustedProviders: ["google"],
+    },
+  },
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: false,

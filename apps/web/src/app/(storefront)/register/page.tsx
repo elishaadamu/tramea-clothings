@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { TrameaIcon } from "@tramea/ui";
 import { authClient } from "@/lib/auth-client";
 import { PasswordInput } from "@/components/password-input";
+import { GoogleAuthButton } from "@/components/google-auth-button";
 
 function getPasswordStrength(pw: string): { label: string; score: number; color: string } {
   if (!pw) return { label: "", score: 0, color: "#d6cec2" };
@@ -84,7 +85,17 @@ export default function RegisterPage() {
           </div>
         )}
 
-        <form onSubmit={onSubmit} className="mt-6 space-y-4">
+        <div className="mt-6">
+          <GoogleAuthButton callbackURL="/account" label="Sign up with Google" onError={setError} />
+        </div>
+
+        <div className="my-5 flex items-center gap-3 text-[10px] uppercase tracking-[0.18em] text-[#786f66]">
+          <span className="h-px flex-1 bg-[#e5ded3]" aria-hidden="true" />
+          <span>or with email</span>
+          <span className="h-px flex-1 bg-[#e5ded3]" aria-hidden="true" />
+        </div>
+
+        <form onSubmit={onSubmit} className="space-y-4">
           <div>
             <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#635a52]">Full Name</label>
             <input required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className="mt-1 w-full border border-[#b5aa9a] px-3 py-2.5 text-sm focus:border-[#161311] focus:outline-none" />
