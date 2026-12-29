@@ -88,18 +88,21 @@ export function StoreHeader() {
   }, [query, searchOpen]);
 
   useEffect(() => {
-    if (!mobileOpen) return;
+    if (!mobileOpen && !searchOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setMobileOpen(false);
+      if (e.key === "Escape") {
+        setMobileOpen(false);
+        setSearchOpen(false);
+      }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [mobileOpen]);
+  }, [mobileOpen, searchOpen]);
 
   function submitSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -232,132 +235,172 @@ export function StoreHeader() {
         </div>
       </div>
 
-      {/* Expandable Live Search Bar */}
+    </header>
+
+      {/* Centered Live Search Modal */}
       {searchOpen && (
-        <div className="border-t border-[#d6cec2] bg-[#ede8df] px-3 py-3 sm:px-4 sm:py-4">
-          <div className="mx-auto max-w-2xl">
-            <form onSubmit={submitSearch} className="flex min-w-0 items-center gap-2 sm:gap-3">
-              <Search className="h-4 w-4 shrink-0 text-[#635a52]" />
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Search catalog"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-[#161311]/60 px-4 pt-14 backdrop-blur-[2px] sm:pt-20"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSearchOpen(false);
+          }}
+        >
+          <div className="flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#d6cec2] bg-[#fbf9f6] shadow-2xl">
+            {/* Search Input Header (single X button to close modal) */}
+            <form
+              onSubmit={submitSearch}
+              className="flex min-w-0 items-center gap-2.5 border-b border-[#e5ded3] bg-[#f7f4ef] px-4 py-3.5 sm:gap-3 sm:px-5"
+            >
+              <Search className="h-4 w-4 shrink-0 text-[#635a52]" strokeWidth={1.6} />
               <input
-                type="search"
+                type="text"
+                inputMode="search"
+                enterKeyHint="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") setSearchOpen(false);
-                }}
                 placeholder="Search dresses, lingerie, wigs, jewelry..."
-                className="min-w-0 flex-1 border-b border-[#161311] bg-transparent py-2 text-sm text-[#161311] placeholder:text-[#635a52] focus:outline-none"
+                aria-label="Search products"
+                className="min-w-0 flex-1 bg-transparent py-1 text-sm text-[#161311] placeholder:text-[#786f66] focus:outline-none focus-visible:outline-none"
                 autoFocus
               />
               {query && (
                 <button
                   type="button"
-                  aria-label="Clear search"
                   onClick={() => setQuery("")}
-                  className="shrink-0 p-1 text-[#635a52] hover:text-[#161311]"
+                  className="shrink-0 text-[11px] font-medium uppercase tracking-[0.12em] text-[#635a52] transition hover:text-[#161311]"
                 >
-                  <X className="h-4 w-4" />
+                  Clear
                 </button>
               )}
               <button
                 type="submit"
-                className="shrink-0 bg-[#161311] px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#f7f4ef] hover:bg-[#a83823] sm:px-5"
+                className="shrink-0 rounded-full bg-[#161311] px-4 py-2 text-[10px] font-medium uppercase tracking-[0.16em] text-[#fbf9f6] transition hover:bg-[#a83823] sm:px-5"
               >
                 Search
               </button>
+              <button
+                type="button"
+                aria-label="Close search"
+                onClick={() => setSearchOpen(false)}
+                className="shrink-0 rounded-full p-1.5 text-[#635a52] transition hover:bg-[#ede8df] hover:text-[#161311]"
+              >
+                <X className="h-4 w-4" strokeWidth={1.6} />
+              </button>
             </form>
 
-            {query.trim().length > 0 && (
-              <div className="mt-3 border border-[#d6cec2] bg-[#fbf9f6]">
-                {searchLoading && searchResults.length === 0 ? (
-                  <div className="divide-y divide-[#ece6dc] px-4 py-1" aria-label="Loading search results">
-                    {[0, 1, 2].map((i) => (
-                      <div key={i} className="flex items-center gap-3 py-2.5">
-                        <Skeleton className="h-12 w-10 shrink-0" />
-                        <div className="flex-1 space-y-2">
-                          <Skeleton className="h-3.5 w-2/3" />
-                          <Skeleton className="h-2.5 w-1/3" />
-                        </div>
-                        <Skeleton className="h-3.5 w-14 shrink-0" />
-                      </div>
-                    ))}
-                  </div>
-                ) : searchResults.length === 0 ? (
-                  <p className="px-4 py-4 text-xs text-[#635a52]">
-                    No pieces found for &ldquo;{query.trim()}&rdquo;.
+            {/* Live Product Results Below Input */}
+            <div className="min-h-0 flex-1">
+              {query.trim().length === 0 ? (
+                <div className="px-5 py-6">
+                  <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-[#786f66]">
+                    Browse Categories
                   </p>
-                ) : (
-                  <>
-                    <ul className="max-h-80 divide-y divide-[#ddd7ce] overflow-y-auto">
-                      {searchResults.map((item) => (
-                        <li key={item.id}>
-                          <Link
-                            href={`/product/${item.slug}`}
-                            onClick={() => {
-                              setSearchOpen(false);
-                              setMobileOpen(false);
-                            }}
-                            className="flex items-center gap-3 px-4 py-2.5 transition hover:bg-[#ede8df]"
-                          >
-                            <div className="flex h-12 w-10 shrink-0 items-center justify-center overflow-hidden border border-[#d6cec2] bg-white p-0.5">
-                              <img
-                                src={item.primaryImage}
-                                alt={item.title}
-                                referrerPolicy="no-referrer"
-                                className="h-full w-full object-contain"
-                              />
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-medium text-[#161311]">
-                                {item.title}
-                              </p>
-                              <p className="text-[11px] text-[#635a52]">
-                                {item.categoryName}
-                                {!item.inStock && (
-                                  <span className="ml-2 font-medium text-[#8b1e24]">
-                                    Out of stock
-                                  </span>
-                                )}
-                              </p>
-                            </div>
-                            {(() => {
-                              const formatted = formatRange(item.basePrice, item.maxPrice, item.currency);
-                              if (formatted === null || (currency !== item.currency.toUpperCase() && refreshing)) {
-                                return <PriceSkeleton widthClass="w-16" />;
-                              }
-                              return (
-                                <span className="shrink-0 text-xs font-normal tabular-nums text-[#161311]">
-                                  {formatted}
-                                </span>
-                              );
-                            })()}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="flex items-center justify-between border-t border-[#d6cec2] bg-[#f7f4ef] px-4 py-2.5 text-[11px]">
-                      <span className="text-[#635a52]">
-                        {searchLoading ? "Updating..." : `${searchTotal} match${searchTotal === 1 ? "" : "es"}`}
-                      </span>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {NAV_LINKS.map((link) => (
                       <Link
-                        href={`/search?q=${encodeURIComponent(query.trim())}`}
+                        key={link.href}
+                        href={link.href}
                         onClick={() => {
                           setSearchOpen(false);
                           setMobileOpen(false);
                         }}
-                        className="inline-flex items-center gap-1 font-semibold uppercase tracking-[0.12em] text-[#a83823] hover:underline"
+                        className="rounded-full border border-[#d6cec2] bg-white px-3.5 py-1.5 text-[11px] font-normal text-[#161311] transition hover:border-[#161311] hover:bg-[#161311] hover:text-[#fbf9f6]"
                       >
-                        View all results <ArrowRight className="h-3 w-3" />
+                        {link.label}
                       </Link>
+                    ))}
+                  </div>
+                </div>
+              ) : searchLoading && searchResults.length === 0 ? (
+                <div className="divide-y divide-[#ece6dc] px-5 py-1" aria-label="Loading search results">
+                  {[0, 1, 2, 3].map((i) => (
+                    <div key={i} className="flex items-center gap-3.5 py-3">
+                      <Skeleton className="h-14 w-12 shrink-0 rounded-lg" />
+                      <div className="flex-1 space-y-2">
+                        <Skeleton className="h-3.5 w-2/3" />
+                        <Skeleton className="h-2.5 w-1/3" />
+                      </div>
+                      <Skeleton className="h-3.5 w-16 shrink-0" />
                     </div>
-                  </>
-                )}
-              </div>
-            )}
+                  ))}
+                </div>
+              ) : searchResults.length === 0 ? (
+                <p className="px-5 py-10 text-center text-xs font-light text-[#635a52]">
+                  No pieces found for &ldquo;{query.trim()}&rdquo;.
+                </p>
+              ) : (
+                <>
+                  <ul className="max-h-[min(60vh,460px)] divide-y divide-[#e5ded3] overflow-y-auto">
+                    {searchResults.map((item) => (
+                      <li key={item.id}>
+                        <Link
+                          href={`/product/${item.slug}`}
+                          onClick={() => {
+                            setSearchOpen(false);
+                            setMobileOpen(false);
+                          }}
+                          className="flex items-center gap-3.5 px-5 py-3 transition hover:bg-[#f1ede6]"
+                        >
+                          <div className="h-14 w-12 shrink-0 overflow-hidden rounded-lg border border-[#e5ded3] bg-[#f1ede6]">
+                            <img
+                              src={item.primaryImage}
+                              alt={item.title}
+                              referrerPolicy="no-referrer"
+                              className="h-full w-full object-cover object-top"
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium text-[#161311]">
+                              {item.title}
+                            </p>
+                            <p className="mt-0.5 text-[11px] font-light text-[#635a52]">
+                              {item.categoryName}
+                              {!item.inStock && (
+                                <span className="ml-2 font-medium text-[#8b1e24]">
+                                  Out of stock
+                                </span>
+                              )}
+                            </p>
+                          </div>
+                          {(() => {
+                            const formatted = formatRange(item.basePrice, item.maxPrice, item.currency);
+                            if (formatted === null || (currency !== item.currency.toUpperCase() && refreshing)) {
+                              return <PriceSkeleton widthClass="w-16" />;
+                            }
+                            return (
+                              <span className="shrink-0 text-xs font-medium tabular-nums text-[#161311]">
+                                {formatted}
+                              </span>
+                            );
+                          })()}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="flex items-center justify-between border-t border-[#e5ded3] bg-[#f7f4ef] px-5 py-3 text-[11px]">
+                    <span className="font-light text-[#635a52]">
+                      {searchLoading ? "Updating..." : `${searchTotal} match${searchTotal === 1 ? "" : "es"}`}
+                    </span>
+                    <Link
+                      href={`/search?q=${encodeURIComponent(query.trim())}`}
+                      onClick={() => {
+                        setSearchOpen(false);
+                        setMobileOpen(false);
+                      }}
+                      className="inline-flex items-center gap-1 font-medium uppercase tracking-[0.14em] text-[#a83823] hover:underline"
+                    >
+                      View all results <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
       )}
-    </header>
 
       {/* Mobile Side Drawer Backdrop */}
       <button
