@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MessageCircle, RotateCcw, Send, X } from "lucide-react";
+import { authClient } from "@/lib/auth-client";
 
 interface ChatMessage {
   id: string;
@@ -140,14 +141,63 @@ function RichMessageBody({ content, isUser }: { content: string; isUser: boolean
 
 export function StoreChatbot() {
   const pathname = usePathname();
+  const { data: session, isPending } = authClient.useSession();
+  const userId = session?.user?.id ?? null;
+
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
+  const [restoredFromHistory, setRestoredFromHistory] = useState(false);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const hidden = EXCLUDED_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+
+  // Hydrate the signed-in user's last conversation (and clear on sign-out)
+  useEffect(() => {
+    if (isPending) return;
+    if (!userId) {
+      setMessages([WELCOME_MESSAGE]);
+      setRestoredFromHistory(false);
+      return;
+    }
+
+    let cancelled = false;
+    fetch("/api/chat", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : { messages: [] }))
+      .then((data: { messages?: Array<{ id?: string; role?: string; content?: string }> }) => {
+        if (cancelled) return;
+        const saved = Array.isArray(data.messages)
+          ? data.messages
+              .filter(
+                (m): m is { id?: string; role: "user" | "assistant"; content: string } =>
+                  (m.role === "user" || m.role === "assistant") &&
+                  typeof m.content === "string" &&
+                  m.content.trim().length > 0
+              )
+              .map((m, idx) => ({
+                id: m.id ?? `saved-${idx}`,
+                role: m.role,
+                content: m.content,
+              }))
+          : [];
+        if (saved.length > 0) {
+          setMessages(saved);
+          setRestoredFromHistory(true);
+        } else {
+          setMessages([WELCOME_MESSAGE]);
+          setRestoredFromHistory(false);
+        }
+      })
+      .catch(() => {
+        // Non-fatal: fall back to fresh welcome message
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, isPending]);
 
   useEffect(() => {
     if (!open) return;
@@ -223,7 +273,11 @@ export function StoreChatbot() {
 
   function handleReset() {
     setMessages([WELCOME_MESSAGE]);
+    setRestoredFromHistory(false);
     setInput("");
+    if (userId) {
+      void fetch("/api/chat", { method: "DELETE" }).catch(() => {});
+    }
   }
 
   return (
@@ -237,6 +291,12 @@ export function StoreChatbot() {
           className="fixed bottom-5 right-5 z-40 inline-flex h-13 w-13 items-center justify-center rounded-full border border-[#d6c4a4]/60 bg-[#161311] text-[#fbf9f6] shadow-xl transition hover:scale-105 hover:border-[#a83823] hover:bg-[#a83823]"
         >
           <MessageCircle className="h-5 w-5" strokeWidth={1.6} />
+          {restoredFromHistory && (
+            <span
+              aria-hidden="true"
+              className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full border border-[#161311] bg-[#d6c4a4]"
+            />
+          )}
         </button>
       )}
 
@@ -282,6 +342,11 @@ export function StoreChatbot() {
 
           {/* Messages */}
           <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
+            {restoredFromHistory && (
+              <p className="text-center text-[10px] font-light uppercase tracking-[0.16em] text-[#786f66]">
+                Welcome back — your last conversation
+              </p>
+            )}
             {messages.map((msg) => (
               <div
                 key={msg.id}

@@ -1,4 +1,10 @@
 import { NextResponse } from "next/server";
+import { getSessionContext } from "@/lib/auth";
+import {
+  clearUserChatHistory,
+  getUserChatHistory,
+  saveUserChatHistory,
+} from "@/lib/chat-history";
 import {
   buildChatbotSystemPrompt,
   getChatbotKnowledgeSnapshot,
@@ -8,6 +14,34 @@ import {
 } from "@/lib/chatbot-context";
 
 export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const session = await getSessionContext();
+  if (!session) {
+    return NextResponse.json(
+      { messages: [] },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
+  }
+  const messages = await getUserChatHistory(session.userId);
+  return NextResponse.json(
+    { messages },
+    { headers: { "Cache-Control": "private, no-store" } }
+  );
+}
+
+export async function DELETE() {
+  const session = await getSessionContext();
+  if (!session) {
+    return NextResponse.json({ cleared: true });
+  }
+  try {
+    await clearUserChatHistory(session.userId);
+    return NextResponse.json({ cleared: true });
+  } catch {
+    return NextResponse.json({ error: "Unable to clear chat history." }, { status: 500 });
+  }
+}
 
 const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const MAX_TURNS = 12;
@@ -172,8 +206,21 @@ export async function POST(req: Request) {
       );
     }
 
+    const cleanReply = sanitizeChatbotReply(rawText);
+
+    // Persist the user's latest conversation server-side when signed in
+    const session = await getSessionContext();
+    if (session) {
+      await saveUserChatHistory(session.userId, [
+        ...sanitized,
+        { role: "assistant", content: cleanReply },
+      ]).catch(() => {
+        // Non-fatal: still return the reply even if persistence briefly fails
+      });
+    }
+
     return NextResponse.json({
-      reply: sanitizeChatbotReply(rawText),
+      reply: cleanReply,
       model,
     });
   } catch {
