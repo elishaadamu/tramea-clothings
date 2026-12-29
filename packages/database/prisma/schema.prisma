@@ -190,7 +190,7 @@ model StoreSettings {
   id                            String   @id @default(cuid())
   storeId                       String   @unique
   storeName                     String   @default("TRAMÉA")
-  supportEmail                  String   @default("concierge@tramea.example")
+  supportEmail                  String   @default("shop.trameaclothings@gmail.com")
   defaultCurrency               String   @default("USD")
   supportedCurrencies           Json     @default("[\"USD\",\"NGN\",\"GBP\",\"EUR\"]")
   freeShippingThreshold         Decimal  @default(180.00) @db.Decimal(12, 2)

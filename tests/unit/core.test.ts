@@ -71,6 +71,11 @@ import {
   NEW_ARRIVAL_WINDOW_MS,
 } from "../../apps/web/src/lib/new-arrival";
 import { resolvePromoForCategory } from "../../apps/web/src/lib/promo-utils";
+import {
+  buildChatbotSystemPrompt,
+  rankRelevantCatalogProducts,
+  sanitizeChatbotReply,
+} from "../../apps/web/src/lib/chatbot-utils";
 
 describe("Decimal-safe money math", () => {
   it("avoids IEEE-754 floating-point drift (0.10 + 0.20 = 0.30)", () => {
@@ -749,5 +754,82 @@ describe("Category-Scoped Discount Code Resolution", () => {
     ];
     expect(resolvePromoForCategory(categoryOnly, "hair-extensions")?.code).toBe("HAIR20");
     expect(resolvePromoForCategory(categoryOnly, "womens-clothing")).toBeNull();
+  });
+});
+
+describe("TRAMÉA Concierge Chatbot Context & Safety", () => {
+  it("ranks matching catalog items, embeds live email/promos, and scrubs forbidden wording", () => {
+    const catalog = [
+      {
+        title: "613 Blonde Lace Front Wig",
+        slug: "613-blonde-wig",
+        categoryName: "Hair Extensions & Wigs",
+        categorySlug: "hair-extensions",
+        priceLabel: "$129.99",
+        colors: ["Honey Blonde"],
+        sizes: ['20"', '24"'],
+        inStock: true,
+        isNewArrival: false,
+        soldCount: 5,
+        reviewCount: 2,
+        avgRating: 4.9,
+        summary: "Unprocessed virgin human hair lace front unit.",
+      },
+      {
+        title: "Chantilly Lace Bralette Set",
+        slug: "chantilly-lace-bralette",
+        categoryName: "Lingerie & Intimates",
+        categorySlug: "lingerie-underwear",
+        priceLabel: "$24.99",
+        colors: ["Black"],
+        sizes: ["S", "M"],
+        inStock: true,
+        isNewArrival: true,
+        soldCount: 1,
+        reviewCount: 0,
+        avgRating: 0,
+        summary: "Breathable floral lace set.",
+      },
+    ];
+
+    const matched = rankRelevantCatalogProducts(catalog, "do you have blonde lace wigs?", 1);
+    expect(matched[0]?.slug).toBe("613-blonde-wig");
+
+    const prompt = buildChatbotSystemPrompt(
+      {
+        generatedAt: Date.now(),
+        supportEmail: "shop.trameaclothings@gmail.com",
+        freeShippingThreshold: "180.00",
+        standardShippingRate: "12.00",
+        expressShippingRate: "28.00",
+        taxRatePercent: "7.50",
+        categories: [{ name: "Hair Extensions & Wigs", slug: "hair-extensions", count: 1 }],
+        promos: [
+          {
+            code: "HAIR20",
+            benefit: "20% off",
+            categoryName: "Hair Extensions & Wigs",
+            categorySlug: "hair-extensions",
+            minOrder: "50",
+            description: "Save on virgin hair.",
+            expiresAt: null,
+          },
+        ],
+        catalog,
+        realReviewCount: 2,
+        realAvgRating: "4.9",
+      },
+      matched
+    );
+
+    expect(prompt).toContain("shop.trameaclothings@gmail.com");
+    expect(prompt).toContain("HAIR20");
+    expect(prompt).toContain("613 Blonde Lace Front Wig");
+    expect(prompt).toContain("/product/613-blonde-wig");
+
+    const scrubbed = sanitizeChatbotReply(
+      "We source via AliExpress dropshipping from Mainland China or visit /admin/orders."
+    );
+    expect(scrubbed).not.toMatch(/aliexpress|dropshipping|mainland china|\/admin/i);
   });
 });

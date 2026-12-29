@@ -98,7 +98,7 @@ export default function ReturnsPolicyPage() {
       <LegalSection id="how-to" title="5. How to Request a Return">
         <ol className="list-decimal space-y-2 pl-5">
           <li>
-            Write to <span className="font-mono text-xs text-[#161311]">concierge@tramea.example</span> or use our{" "}
+            Write to <a href="mailto:shop.trameaclothings@gmail.com" className="font-mono text-xs text-[#161311] underline underline-offset-2 hover:text-[#a83823]">shop.trameaclothings@gmail.com</a> or use our{" "}
             <Link href="/contact" className="text-[#161311] underline underline-offset-2 hover:text-[#a83823]">
               Contact Concierge
             </Link>{" "}

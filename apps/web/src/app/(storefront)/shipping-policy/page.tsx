@@ -140,7 +140,7 @@ export default function ShippingPolicyPage() {
       <LegalSection id="issues" title="7. Delays, Lost & Damaged Parcels">
         <p>
           If a parcel arrives visibly damaged, missing items, or shows no tracking movement for more than 10 business days past its estimated window, write to{" "}
-          <span className="font-mono text-xs text-[#161311]">concierge@tramea.example</span>{" "}
+          <a href="mailto:shop.trameaclothings@gmail.com" className="font-mono text-xs text-[#161311] underline underline-offset-2 hover:text-[#a83823]">shop.trameaclothings@gmail.com</a>{" "}
           within <strong className="font-medium text-[#161311]">7 calendar days</strong> of delivery (or expected arrival) with your order number and clear photographs of the outer box, shipping label, and affected piece so we can investigate with the carrier and arrange a replacement or refund.
         </p>
       </LegalSection>

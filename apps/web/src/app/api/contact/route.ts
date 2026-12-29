@@ -18,7 +18,7 @@ export async function POST(req: Request) {
       data: {
         storeId: store.id,
         channel: "CONTACT_INQUIRY",
-        recipient: "concierge@tramea.example",
+        recipient: "shop.trameaclothings@gmail.com",
         subject: `Inquiry: ${parsed.data.subject}`,
         templateKey: "contact-form",
         status: "RECEIVED",

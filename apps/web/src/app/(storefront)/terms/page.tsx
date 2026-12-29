@@ -41,7 +41,7 @@ export default function TermsPage() {
         </p>
         <p>
           All client communications regarding these terms may be directed to{" "}
-          <span className="font-mono text-xs text-[#161311]">concierge@tramea.example</span>.
+          <a href="mailto:shop.trameaclothings@gmail.com" className="font-mono text-xs text-[#161311] underline underline-offset-2 hover:text-[#a83823]">shop.trameaclothings@gmail.com</a>.
         </p>
       </LegalSection>
 

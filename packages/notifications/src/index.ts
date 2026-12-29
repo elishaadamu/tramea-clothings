@@ -110,7 +110,7 @@ export function getEmailAdapter(): EmailAdapter {
   const user = process.env.SMTP_USER?.trim();
   const pass = process.env.SMTP_PASS?.trim();
   const port = Number(process.env.SMTP_PORT ?? "587") || 587;
-  const from = process.env.EMAIL_FROM?.trim() || (user ? `TRAMÉA <${user}>` : "concierge@tramea.example");
+  const from = process.env.EMAIL_FROM?.trim() || (user ? `TRAMÉA <${user}>` : "shop.trameaclothings@gmail.com");
 
   if ((mode === "smtp" || mode === "") && host && user && pass) {
     return new SmtpEmailAdapter({ host, port, user, pass, from });

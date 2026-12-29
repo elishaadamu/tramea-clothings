@@ -31,7 +31,7 @@ export default function AdminSettingsPage() {
       const s = d.settings;
       setForm({
         storeName: String(s.storeName ?? "TRAMÉA"),
-        supportEmail: String(s.supportEmail ?? "concierge@tramea.example"),
+        supportEmail: String(s.supportEmail ?? "shop.trameaclothings@gmail.com"),
         defaultCurrency: (String(s.defaultCurrency ?? "USD") as SettingsData["defaultCurrency"]),
         freeShippingThreshold: String(s.freeShippingThreshold ?? "180.00"),
         standardShippingRate: String(s.standardShippingRate ?? "12.00"),

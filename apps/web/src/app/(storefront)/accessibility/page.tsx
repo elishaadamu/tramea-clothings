@@ -43,7 +43,7 @@ export default function AccessibilityPage() {
       <LegalSection id="feedback" title="3. Reporting Barriers & Assistance">
         <p>
           If you experience difficulty viewing any content, placing an order, or navigating a feature with assistive technology, please email{" "}
-          <span className="font-mono text-xs text-[#161311]">concierge@tramea.example</span>{" "}
+          <a href="mailto:shop.trameaclothings@gmail.com" className="font-mono text-xs text-[#161311] underline underline-offset-2 hover:text-[#a83823]">shop.trameaclothings@gmail.com</a>{" "}
           or reach us via{" "}
           <Link href="/contact" className="text-[#161311] underline underline-offset-2 hover:text-[#a83823]">
             Contact Concierge

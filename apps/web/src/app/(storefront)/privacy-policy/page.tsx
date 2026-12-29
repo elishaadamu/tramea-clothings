@@ -74,7 +74,7 @@ export default function PrivacyPolicyPage() {
         </p>
         <p>
           For privacy questions, data access requests, or deletion requests, email{" "}
-          <span className="font-mono text-xs text-[#161311]">concierge@tramea.example</span>{" "}
+          <a href="mailto:shop.trameaclothings@gmail.com" className="font-mono text-xs text-[#161311] underline underline-offset-2 hover:text-[#a83823]">shop.trameaclothings@gmail.com</a>{" "}
           with the subject line <em>&ldquo;Privacy Request&rdquo;</em>.
         </p>
       </LegalSection>
@@ -196,7 +196,7 @@ export default function PrivacyPolicyPage() {
             Email Preferences
           </Link>
           . For export or deletion requests, email{" "}
-          <span className="font-mono text-xs text-[#161311]">concierge@tramea.example</span>.
+          <a href="mailto:shop.trameaclothings@gmail.com" className="font-mono text-xs text-[#161311] underline underline-offset-2 hover:text-[#a83823]">shop.trameaclothings@gmail.com</a>.
         </p>
       </LegalSection>
 

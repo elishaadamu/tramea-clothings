@@ -124,10 +124,10 @@ export function LegalLayout({
             <span>
               Questions about this policy? Reach our team at{" "}
               <a
-                href="mailto:concierge@tramea.example"
-                className="font-mono text-[#161311] underline underline-offset-2"
+                href="mailto:shop.trameaclothings@gmail.com"
+                className="font-mono text-[#161311] underline underline-offset-2 hover:text-[#a83823]"
               >
-                concierge@tramea.example
+                shop.trameaclothings@gmail.com
               </a>
               .
             </span>
