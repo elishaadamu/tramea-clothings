@@ -533,7 +533,7 @@ export default async function HomePage() {
             {heroHeadline.leftSub && (
               <p
                 aria-hidden="true"
-                className={`mt-2 text-[10px] font-light uppercase tracking-[0.22em] ${
+                className={`relative z-20 mt-2 text-[10px] font-light uppercase tracking-[0.22em] ${
                   customHeroLightText ? "text-[#c7b9a4]" : "text-[#635a52]"
                 }`}
               >
@@ -542,20 +542,16 @@ export default async function HomePage() {
             )}
 
             {centerVisualSrc && (
-              <div className="relative z-10 -mt-3 flex w-full justify-center" style={heroBottomFadeMask}>
+              <div className="relative z-10 mt-6 flex w-full justify-center sm:mt-7" style={heroBottomFadeMask}>
                 {centerVisualIsCutout ? (
                   <img
                     src={centerVisualSrc}
                     alt={centerVisualAlt}
                     referrerPolicy="no-referrer"
-                    className="block h-[330px] w-auto max-w-full object-contain object-bottom sm:h-[420px]"
-                    style={{
-                      transform: `translate(${heroConfig.imageOffsetX}%, ${heroConfig.imageOffsetY}%) scale(${heroConfig.imageScale})`,
-                      transformOrigin: "center bottom",
-                    }}
+                    className="block h-[330px] w-auto max-w-full object-contain object-top sm:h-[420px]"
                   />
                 ) : (
-                  <div className="mt-4 aspect-[3/4] w-full max-w-[280px] overflow-hidden rounded-t-full border border-[#3b332c] bg-[#fbf9f6] sm:max-w-[330px]">
+                  <div className="aspect-[3/4] w-full max-w-[280px] overflow-hidden rounded-t-full border border-[#3b332c] bg-[#fbf9f6] sm:max-w-[330px]">
                     <img
                       src={centerVisualSrc}
                       alt={centerVisualAlt}

@@ -714,10 +714,15 @@ export default function AdminHeroPage() {
                 <p className={`font-serif text-5xl font-normal leading-[0.86] ${isLightText ? "text-[#ede2ce]" : "text-[#161311]"}`}>
                   {previewHeadline.leftWord}
                 </p>
+                {previewHeadline.leftSub && (
+                  <p className={`relative z-20 mt-2 text-[9px] font-light uppercase tracking-[0.22em] ${isLightText ? "text-[#c7b9a4]" : "text-[#635a52]"}`}>
+                    {previewHeadline.leftSub}
+                  </p>
+                )}
                 {effectivePreviewImage && (
-                  <div className="relative z-10 -mt-2 flex justify-center" style={previewBottomFadeMask}>
+                  <div className="relative z-10 mt-5 flex justify-center" style={previewBottomFadeMask}>
                     {isHeroCover ? (
-                      <div className="mt-3 aspect-[3/4] w-[220px] overflow-hidden rounded-t-full border border-[#3b332c] bg-[#fbf9f6]">
+                      <div className="aspect-[3/4] w-[220px] overflow-hidden rounded-t-full border border-[#3b332c] bg-[#fbf9f6]">
                         <img src={effectivePreviewImage} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover object-top" />
                       </div>
                     ) : (
@@ -725,11 +730,7 @@ export default function AdminHeroPage() {
                         src={effectivePreviewImage}
                         alt=""
                         referrerPolicy="no-referrer"
-                        className="block h-[260px] w-auto object-contain object-bottom"
-                        style={{
-                          transform: `translate(${config.imageOffsetX}%, ${config.imageOffsetY}%) scale(${config.imageScale})`,
-                          transformOrigin: "center bottom",
-                        }}
+                        className="block h-[260px] w-auto object-contain object-top"
                       />
                     )}
                   </div>
