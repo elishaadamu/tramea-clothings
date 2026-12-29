@@ -67,11 +67,6 @@ export function TestimonialsCarousel({
           </div>
 
           <div className="flex items-center gap-2.5">
-            {!hasRealReviews && (
-              <span className="mr-2 rounded-full border border-[#d6cec2] bg-[#fbf9f6] px-3 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-[#786f66]">
-                Sample Stories
-              </span>
-            )}
             <button
               type="button"
               onClick={goPrev}
