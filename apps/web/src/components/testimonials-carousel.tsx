@@ -127,7 +127,7 @@ export function TestimonialsCarousel({
               ))}
               {current.isSample ? (
                 <span className="ml-2 text-[10px] uppercase tracking-[0.16em] text-[#786f66]">
-                  Sample Review
+                  Review
                 </span>
               ) : (
                 <span className="ml-2 text-[10px] uppercase tracking-[0.16em] text-[#2b241d]">
