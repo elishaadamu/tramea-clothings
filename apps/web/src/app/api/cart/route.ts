@@ -8,6 +8,7 @@ export async function GET() {
     const cart = await getHydratedCart();
     return NextResponse.json(cart);
   } catch (err) {
+    console.error("[GET /api/cart]", err);
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to load cart" },
       { status: 500 }
@@ -74,6 +75,7 @@ export async function POST(req: Request) {
     }
     return res;
   } catch (err) {
+    console.error("[POST /api/cart]", err);
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to add item to cart" },
       { status: 500 }

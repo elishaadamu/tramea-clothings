@@ -23,7 +23,7 @@ export async function resolveCart(createIfMissing = false) {
     if (userCart) return { cart: userCart, guestToken, userId: session.userId };
     if (guestToken) {
       const guestCart = await db.cart.findUnique({ where: { guestToken } });
-      if (guestCart) {
+      if (guestCart && !guestCart.userId) {
         const adopted = await db.cart.update({
           where: { id: guestCart.id },
           data: { userId: session.userId },

@@ -40,8 +40,18 @@ export function createPrismaClient(connectionString?: string): PrismaClient {
 
   const adapter = new PrismaPg(
     isSupabaseOrSslRequire
-      ? { connectionString: url, ssl: { rejectUnauthorized: false } }
-      : { connectionString: url }
+      ? {
+          connectionString: url,
+          ssl: { rejectUnauthorized: false },
+          max: 5,
+          idleTimeoutMillis: 10_000,
+          connectionTimeoutMillis: 10_000,
+        }
+      : {
+          connectionString: url,
+          max: 10,
+          idleTimeoutMillis: 30_000,
+        }
   );
   return new PrismaClient({
     adapter,
