@@ -9,7 +9,7 @@ function resolveAppBaseUrl(): string {
   return (
     process.env.NEXT_PUBLIC_APP_URL?.trim() ||
     process.env.BETTER_AUTH_URL?.trim() ||
-    "https://tramea-clothings.vercel.app"
+    "https://trameaclothings.shop"
   ).replace(/\/$/, "");
 }
 

@@ -340,9 +340,9 @@ export async function runInlineJobProcessor(
             lineTotal: i.lineTotal.toString(),
           })),
           shippingAddressLine: [addr.line1, addr.city, addr.state, addr.country].filter(Boolean).join(", "),
-          trackingUrl: `${(process.env.NEXT_PUBLIC_APP_URL || process.env.BETTER_AUTH_URL || "https://tramea-clothings.vercel.app").replace(/\/$/, "")}/track?order=${encodeURIComponent(order.orderNumber)}`,
+          trackingUrl: `${(process.env.NEXT_PUBLIC_APP_URL || process.env.BETTER_AUTH_URL || "https://trameaclothings.shop").replace(/\/$/, "")}/track?order=${encodeURIComponent(order.orderNumber)}`,
           isDemo: order.isDemo,
-          appUrl: (process.env.NEXT_PUBLIC_APP_URL || process.env.BETTER_AUTH_URL || "https://tramea-clothings.vercel.app").replace(/\/$/, ""),
+          appUrl: (process.env.NEXT_PUBLIC_APP_URL || process.env.BETTER_AUTH_URL || "https://trameaclothings.shop").replace(/\/$/, ""),
         });
         const adapter = getEmailAdapter();
         const sent = await adapter.send({

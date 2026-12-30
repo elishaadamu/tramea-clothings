@@ -27,6 +27,8 @@ const trustedOrigins = Array.from(
       authBaseUrl,
       process.env.NEXT_PUBLIC_APP_URL,
       process.env.BETTER_AUTH_URL,
+      "https://trameaclothings.shop",
+      "https://www.trameaclothings.shop",
       "https://tramea-clothings.vercel.app",
       "http://localhost:3000",
     ].filter((u): u is string => Boolean(u && u.trim()))

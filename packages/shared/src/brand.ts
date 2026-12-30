@@ -2,7 +2,7 @@ export const BRAND = {
   name: "TRAMÉA",
   asciiName: "tramea",
   tagline: "Composed silhouettes, intimates & virgin hair.",
-  domain: "tramea-clothings.vercel.app",
+  domain: "trameaclothings.shop",
   supportEmail: "shop.trameaclothings@gmail.com",
   engineName: "Miterline",
   engineTagline: "Supply Orchestration Engine",
