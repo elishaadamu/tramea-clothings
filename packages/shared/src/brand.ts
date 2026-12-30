@@ -1,6 +1,12 @@
 export const BRAND = {
   name: "TRAMÉA",
   asciiName: "tramea",
+  legalName: "TRAMEA CLOTHINGS BUSINESSES",
+  registrationNumber: "10096488",
+  registrationAuthority: "Corporate Affairs Commission (CAC), Federal Republic of Nigeria",
+  registrationAct: "Companies and Allied Matters Act 2020",
+  businessNature: "Fashion Boutique",
+  registeredAddress: "8, New Layout, Bassa, Plateau State, Nigeria",
   tagline: "Composed silhouettes, intimates & virgin hair.",
   domain: "trameaclothings.shop",
   supportEmail: "shop.trameaclothings@gmail.com",

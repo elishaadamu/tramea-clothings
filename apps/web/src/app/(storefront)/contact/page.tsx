@@ -42,7 +42,7 @@ export default function ContactPage() {
           <div className="space-y-4 border-t border-[#d6cec2] pt-6 text-sm">
             <p className="flex items-center gap-3"><Mail className="h-4 w-4 shrink-0 text-[#a83823]" /> <a href="mailto:shop.trameaclothings@gmail.com" className="underline underline-offset-2 hover:text-[#a83823]">shop.trameaclothings@gmail.com</a></p>
             <p className="flex items-center gap-3"><Clock className="h-4 w-4 text-[#8e6e3f]" /> Mon – Sat, 09:00 – 19:00 WAT / GMT</p>
-            <p className="flex items-center gap-3"><MapPin className="h-4 w-4 text-[#8e6e3f]" /> Victoria Island, Lagos · International Dispatch</p>
+            <p className="flex items-start gap-3"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#8e6e3f]" /> <span>8, New Layout, Bassa, Plateau State, Nigeria · International Dispatch<br /><span className="text-xs text-[#635a52]">TRAMEA CLOTHINGS BUSINESSES · CAC BN 10096488</span></span></p>
           </div>
         </div>
         <form onSubmit={onSubmit} className="space-y-4 border border-[#d6cec2] bg-white p-8 lg:col-span-7">

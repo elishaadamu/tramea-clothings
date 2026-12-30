@@ -114,7 +114,7 @@ export function LegalLayout({
               <strong className="font-medium uppercase tracking-[0.12em]">
                 Sandbox &amp; Pre-Launch Legal Notice:
               </strong>{" "}
-              This storefront currently operates in sandbox/demo mode with test payments and simulated fulfilment. Bracketed fields such as <code className="font-mono text-[11px]">[Registered Legal Entity Name]</code> represent business registration details to be completed and reviewed by qualified legal counsel prior to enabling live commercial transactions.
+              This storefront currently operates in sandbox/demo mode with test payments and simulated fulfilment. Business registration reflects <strong className="font-medium">TRAMEA CLOTHINGS BUSINESSES (CAC BN 10096488)</strong>; policy terms should be reviewed by qualified legal counsel prior to enabling live commercial transactions.
             </div>
           )}
 

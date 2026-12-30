@@ -70,7 +70,7 @@ export default function PrivacyPolicyPage() {
 
       <LegalSection id="controller" title="1. Data Controller & Contact">
         <p>
-          The data controller responsible for personal data collected via this storefront is <code className="font-mono text-xs">[Registered Legal Entity Name]</code>, trading as <strong className="font-medium text-[#161311]">TRAMÉA</strong>, located at <code className="font-mono text-xs">[Registered Business Street Address, City, Country]</code>.
+          The data controller responsible for personal data collected via this storefront is <strong className="font-medium text-[#161311]">TRAMEA CLOTHINGS BUSINESSES</strong> (CAC Business Name Registration No. <span className="font-mono text-xs text-[#161311]">10096488</span>), trading as <strong className="font-medium text-[#161311]">TRAMÉA</strong>, with principal place of business at <strong className="font-medium text-[#161311]">8, New Layout, Bassa, Plateau State, Nigeria</strong>.
         </p>
         <p>
           For privacy questions, data access requests, or deletion requests, email{" "}

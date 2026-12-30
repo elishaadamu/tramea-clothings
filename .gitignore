@@ -37,3 +37,6 @@ npm-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+
+# Private business certificates (keep local only)
+Tramea Clothings Businesses-10096488.pdf

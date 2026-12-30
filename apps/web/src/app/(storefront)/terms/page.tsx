@@ -37,7 +37,7 @@ export default function TermsPage() {
     >
       <LegalSection id="entity" title="1. Scope & Business Identity">
         <p>
-          This storefront operates under the brand <strong className="font-medium text-[#161311]">TRAMÉA</strong>, owned and operated by <code className="font-mono text-xs">[Registered Legal Entity Name]</code>, registration number <code className="font-mono text-xs">[Company Registration No.]</code>, with registered address at <code className="font-mono text-xs">[Registered Business Street Address, City, Country]</code>.
+          This storefront operates under the brand <strong className="font-medium text-[#161311]">TRAMÉA</strong>, a business name registered as <strong className="font-medium text-[#161311]">TRAMEA CLOTHINGS BUSINESSES</strong> with the Corporate Affairs Commission (CAC) of the Federal Republic of Nigeria under the Companies and Allied Matters Act 2020, Business Name Registration No. <span className="font-mono text-xs text-[#161311]">10096488</span> (nature of business: Fashion Boutique), with principal place of business at <strong className="font-medium text-[#161311]">8, New Layout, Bassa, Plateau State, Nigeria</strong>.
         </p>
         <p>
           All client communications regarding these terms may be directed to{" "}
@@ -179,7 +179,7 @@ export default function TermsPage() {
 
       <LegalSection id="law" title="15. Governing Law, Disputes & Changes">
         <p>
-          These terms are governed by the laws of <code className="font-mono text-xs">[Governing Country / State, e.g., Federal Republic of Nigeria]</code>, without prejudice to any mandatory consumer protection laws applicable in your country of residence. Disputes that cannot be resolved amicably through client concierge shall be submitted to the competent courts of <code className="font-mono text-xs">[Venue / City]</code> unless local consumer law requires otherwise.
+          These terms are governed by the laws of the <strong className="font-medium text-[#161311]">Federal Republic of Nigeria</strong>, without prejudice to any mandatory consumer protection laws applicable in your country of residence. Disputes that cannot be resolved amicably through client concierge shall be submitted to the competent courts of <strong className="font-medium text-[#161311]">Plateau State, Nigeria</strong> unless local consumer law requires otherwise.
         </p>
         <p>
           We may update these Terms &amp; Conditions periodically to reflect operational, regulatory, or service changes. The &ldquo;Last updated&rdquo; date indicates the latest revision; continued use after updates constitutes acceptance of the revised terms.

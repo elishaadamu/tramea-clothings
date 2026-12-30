@@ -75,7 +75,7 @@ export function StoreFooter() {
         </div>
 
         <div className="mt-14 flex flex-col items-start justify-between gap-4 border-t border-[#2b2622] pt-8 text-xs font-light text-[#a2988d] sm:flex-row sm:items-center">
-          <p>© {new Date().getFullYear()} TRAMÉA. All rights reserved. Demo commerce build — sandbox payments only.</p>
+          <p>© {new Date().getFullYear()} TRAMÉA — TRAMEA CLOTHINGS BUSINESSES (CAC BN 10096488). All rights reserved. Demo commerce build — sandbox payments only.</p>
           <div className="flex items-center gap-3">
             <span className="text-[10px] uppercase tracking-[0.16em] text-[#a2988d]">Currency</span>
             <CurrencySelector dark compact />
