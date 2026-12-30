@@ -323,7 +323,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
       <div className="grid gap-12 lg:grid-cols-12">
         {/* Image Gallery */}
         <div className="min-w-0 lg:col-span-7">
-          <div className="flex justify-center">
+          <div className="w-full">
             <div
               onPointerEnter={(e) => {
                 if (e.pointerType !== "mouse") return;
@@ -342,14 +342,14 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
               onPointerLeave={() => {
                 setMagnify((prev) => (prev.active ? { ...prev, active: false } : prev));
               }}
-              className="relative inline-block w-fit max-w-full overflow-hidden border border-[#e5ded3] bg-white lg:cursor-crosshair"
+              className="relative flex aspect-[4/5] max-h-[56vh] w-full items-center justify-center overflow-hidden rounded-2xl border border-[#e5ded3] bg-white sm:max-h-[66vh] lg:max-h-[80vh] lg:cursor-crosshair"
             >
               <img
                 src={activeImage.url}
                 alt={activeImage.altText}
                 referrerPolicy="no-referrer"
                 style={{ transformOrigin: `${magnify.x}% ${magnify.y}%` }}
-                className={`block h-auto max-h-[56vh] w-auto max-w-full object-contain transition-transform duration-150 ease-out will-change-transform sm:max-h-[66vh] lg:max-h-[80vh] ${
+                className={`block h-full w-full object-contain transition-transform duration-150 ease-out will-change-transform ${
                   magnify.active ? "lg:scale-[2.2]" : "scale-100"
                 }`}
               />
@@ -379,23 +379,31 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
                 <ZoomIn className="h-3.5 w-3.5" /> Hover to magnify
               </span>
             </div>
+
+            {product.images.length > 1 && (
+              <div className="mt-3 grid w-full grid-cols-4 gap-2.5 sm:grid-cols-5 lg:grid-cols-6">
+                {product.images.map((img, i) => (
+                  <button
+                    key={img.id}
+                    type="button"
+                    onClick={() => setActiveImageIdx(i)}
+                    className={`aspect-square w-full overflow-hidden rounded-lg border bg-white transition ${
+                      i === activeImageIdx
+                        ? "border-[#a83823] ring-1 ring-[#a83823]"
+                        : "border-[#e5ded3] opacity-80 hover:border-[#b5aa9a] hover:opacity-100"
+                    }`}
+                  >
+                    <img
+                      src={img.url}
+                      alt={img.altText}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover object-top"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-          {product.images.length > 1 && (
-            <div className="mt-4 flex flex-wrap justify-center gap-2.5">
-              {product.images.map((img, i) => (
-                <button
-                  key={img.id}
-                  type="button"
-                  onClick={() => setActiveImageIdx(i)}
-                  className={`flex h-20 w-20 items-center justify-center overflow-hidden border bg-white transition sm:h-24 sm:w-24 ${
-                    i === activeImageIdx ? "border-[#a83823] ring-1 ring-[#a83823]" : "border-[#d6cec2] opacity-80 hover:opacity-100"
-                  }`}
-                >
-                  <img src={img.url} alt={img.altText} referrerPolicy="no-referrer" className="h-full w-full object-cover object-top" />
-                </button>
-              ))}
-            </div>
-          )}
         </div>
 
         {/* Product Info & Variant Purchase Panel */}
