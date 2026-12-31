@@ -324,31 +324,14 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
   const sizeGuide = resolvedSizeGuide.guide;
 
   return (
-    <div className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
-      <div className="grid gap-8 lg:grid-cols-12 lg:items-start lg:gap-10">
-        {/* Image Gallery (compact, frameless main image) */}
+    <div className="mx-auto max-w-[1400px] px-4 py-5 sm:px-6 lg:px-10 lg:py-6">
+      <div className="grid gap-6 lg:grid-cols-12 lg:items-start lg:gap-9">
+        {/* Image Gallery (fits cleanly alongside all styles within 100vh) */}
         <div className="min-w-0 lg:col-span-5">
           <div className="w-full">
             <div
-              onPointerEnter={(e) => {
-                if (activeVideo || e.pointerType !== "mouse") return;
-                const rect = e.currentTarget.getBoundingClientRect();
-                const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
-                const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
-                setMagnify({ active: true, x, y });
-              }}
-              onPointerMove={(e) => {
-                if (activeVideo || e.pointerType !== "mouse") return;
-                const rect = e.currentTarget.getBoundingClientRect();
-                const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
-                const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
-                setMagnify({ active: true, x, y });
-              }}
-              onPointerLeave={() => {
-                setMagnify((prev) => (prev.active ? { ...prev, active: false } : prev));
-              }}
-              className={`relative flex aspect-[4/5] max-h-[48vh] w-full items-center justify-center overflow-hidden rounded-xl sm:max-h-[56vh] lg:max-h-[64vh] ${
-                activeVideo ? "bg-[#161311]" : "bg-transparent lg:cursor-crosshair"
+              className={`relative flex h-[44vh] w-full items-center justify-center overflow-hidden rounded-xl sm:h-[50vh] lg:h-[52vh] lg:max-h-[470px] ${
+                activeVideo ? "bg-[#161311]" : "bg-transparent"
               }`}
             >
               {activeVideo ? (
@@ -363,17 +346,38 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
                 />
               ) : (
                 <>
-                  <img
-                    src={activeImage.url}
-                    alt={activeImage.altText}
-                    referrerPolicy="no-referrer"
-                    style={{ transformOrigin: `${magnify.x}% ${magnify.y}%` }}
-                    className={`block h-full w-full object-contain transition-transform duration-150 ease-out will-change-transform ${
-                      magnify.active ? "lg:scale-[2.2]" : "scale-100"
-                    }`}
-                  />
+                  <div
+                    onPointerEnter={(e) => {
+                      if (e.pointerType !== "mouse") return;
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+                      const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+                      setMagnify({ active: true, x, y });
+                    }}
+                    onPointerMove={(e) => {
+                      if (e.pointerType !== "mouse") return;
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+                      const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+                      setMagnify({ active: true, x, y });
+                    }}
+                    onPointerLeave={() => {
+                      setMagnify((prev) => (prev.active ? { ...prev, active: false } : prev));
+                    }}
+                    className="relative inline-flex h-full max-w-full items-center justify-center overflow-hidden rounded-xl lg:cursor-crosshair"
+                  >
+                    <img
+                      src={activeImage.url}
+                      alt={activeImage.altText}
+                      referrerPolicy="no-referrer"
+                      style={{ transformOrigin: `${magnify.x}% ${magnify.y}%` }}
+                      className={`block h-full w-auto max-w-full object-contain transition-transform duration-150 ease-out will-change-transform ${
+                        magnify.active ? "lg:scale-[2.0]" : "scale-100"
+                      }`}
+                    />
+                  </div>
                   {activeColorMeta && !hasColorTaggedImages && colors.length > 1 && (
-                    <div className="absolute bottom-3 left-3 inline-flex items-center gap-2 border border-[#d6cec2] bg-[#f7f4ef]/95 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#161311]">
+                    <div className="pointer-events-none absolute bottom-3 left-3 inline-flex items-center gap-2 border border-[#d6cec2] bg-[#f7f4ef]/95 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#161311]">
                       <span
                         className={`h-3 w-3 border ${isLightSwatch(activeColorMeta.hex) ? "border-[#635a52]" : "border-[#b5aa9a]"}`}
                         style={{ backgroundColor: activeColorMeta.hex }}
@@ -391,18 +395,18 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
                   </button>
                   <span
                     aria-hidden="true"
-                    className={`pointer-events-none absolute bottom-3 right-3 hidden items-center gap-1.5 border border-[#d6cec2] bg-[#f7f4ef]/90 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#161311] transition-opacity duration-150 lg:inline-flex ${
+                    className={`pointer-events-none absolute bottom-3 right-3 hidden items-center gap-1.5 border border-[#d6cec2] bg-[#f7f4ef]/90 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#161311] transition-opacity duration-150 lg:inline-flex ${
                       magnify.active ? "opacity-0" : "opacity-100"
                     }`}
                   >
-                    <ZoomIn className="h-3.5 w-3.5" /> Hover to magnify
+                    <ZoomIn className="h-3 w-3" /> Hover to magnify
                   </span>
                 </>
               )}
             </div>
 
             {(product.images.length > 1 || videos.length > 0) && (
-              <div className="mt-3 grid w-full grid-cols-4 gap-2 sm:grid-cols-5">
+              <div className="mt-2.5 grid w-full grid-cols-5 gap-1.5 sm:grid-cols-6 lg:grid-cols-6 xl:grid-cols-7">
                 {videos.map((vid, vi) => (
                   <button
                     key={vid.id}
@@ -412,7 +416,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
                       setActiveVideoIdx(vi);
                     }}
                     aria-label={vid.title ? `Play video: ${vid.title}` : `Play product video ${vi + 1}`}
-                    className={`relative aspect-square w-full overflow-hidden rounded-lg bg-[#161311] p-0 transition ${
+                    className={`relative aspect-square w-full overflow-hidden rounded-md bg-[#161311] p-0 transition ${
                       activeVideoIdx === vi
                         ? "ring-2 ring-[#a83823] ring-offset-2 ring-offset-[#f7f4ef]"
                         : "opacity-90 hover:opacity-100"
@@ -425,11 +429,11 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
                       referrerPolicy="no-referrer"
                       className="block h-full w-full object-cover object-top opacity-75"
                     />
-                    <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-[#161311]/35 text-[#fbf9f6]">
-                      <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#161311]/85 ring-1 ring-[#fbf9f6]/60">
-                        <Play className="ml-0.5 h-3.5 w-3.5 fill-current" strokeWidth={1.6} />
+                    <span className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 bg-[#161311]/35 text-[#fbf9f6]">
+                      <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#161311]/85 ring-1 ring-[#fbf9f6]/60">
+                        <Play className="ml-0.5 h-3 w-3 fill-current" strokeWidth={1.6} />
                       </span>
-                      <span className="text-[9px] font-medium uppercase tracking-[0.14em]">
+                      <span className="text-[8px] font-medium uppercase tracking-[0.12em]">
                         Video
                       </span>
                     </span>
@@ -443,7 +447,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
                       setActiveVideoIdx(null);
                       setActiveImageIdx(i);
                     }}
-                    className={`aspect-square w-full overflow-hidden rounded-lg p-0 transition ${
+                    className={`aspect-square w-full overflow-hidden rounded-md p-0 transition ${
                       activeVideoIdx === null && i === activeImageIdx
                         ? "ring-2 ring-[#a83823] ring-offset-2 ring-offset-[#f7f4ef]"
                         : "opacity-85 hover:opacity-100"
