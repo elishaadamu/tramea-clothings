@@ -22,6 +22,7 @@ import { safeDecryptCredentials } from "@/lib/integrations";
 import { inferSizeGuideType, type SizeGuideType } from "@/lib/size-guide";
 import { ensureCoreCategories } from "@/lib/core-categories";
 import { notifySubscribersOfNewProduct } from "@/lib/newsletter-alerts";
+import { extractVideosFromRawPayload, saveProductVideos } from "@/lib/product-videos";
 
 async function resolveProviderForSupplier(
   storeId: string,
@@ -315,8 +316,12 @@ export async function POST(req: Request) {
       const imgs = Array.isArray(sp.images)
         ? (sp.images as string[]).filter((u) => typeof u === "string" && u.length > 0)
         : [];
-      const rawPayloadObj = (sp.rawPayload ?? {}) as { colorImages?: Array<{ color: string; url: string }> };
+      const rawPayloadObj = (sp.rawPayload ?? {}) as {
+        colorImages?: Array<{ color: string; url: string }>;
+        videos?: Array<{ url: string; posterUrl?: string | null }>;
+      };
       const colorImages = Array.isArray(rawPayloadObj.colorImages) ? rawPayloadObj.colorImages : [];
+      const stagedVideos = extractVideosFromRawPayload(rawPayloadObj);
       const seenUrls = new Set<string>();
       const imageRows: Array<{
         productId: string;
@@ -362,6 +367,9 @@ export async function POST(req: Request) {
 
       if (imageRows.length > 0) {
         await db.productImage.createMany({ data: imageRows });
+      }
+      if (stagedVideos.length > 0) {
+        await saveProductVideos(product.id, stagedVideos).catch(() => {});
       }
 
       let vIdx = 0;
@@ -519,7 +527,12 @@ export async function POST(req: Request) {
           title: catalogItem.title,
           description: catalogItem.description,
           images: catalogItem.images,
-          rawPayload: { adapter: supplier.adapterKey, isDemo: provider.isDemo, colorImages },
+          rawPayload: {
+            adapter: supplier.adapterKey,
+            isDemo: provider.isDemo,
+            colorImages,
+            videos: catalogItem.videos ?? [],
+          },
           baseCost: catalogItem.baseCost,
           shippingCost: catalogItem.shippingCost,
           lastSyncedAt: new Date(),
@@ -534,7 +547,12 @@ export async function POST(req: Request) {
           categoryHint: catalogItem.categoryHint,
           images: catalogItem.images,
           specifications: catalogItem.specifications,
-          rawPayload: { adapter: supplier.adapterKey, isDemo: provider.isDemo, colorImages },
+          rawPayload: {
+            adapter: supplier.adapterKey,
+            isDemo: provider.isDemo,
+            colorImages,
+            videos: catalogItem.videos ?? [],
+          },
           currency: catalogItem.currency,
           baseCost: catalogItem.baseCost,
           shippingCost: catalogItem.shippingCost,
@@ -665,6 +683,17 @@ export async function POST(req: Request) {
       }
       if (imageRows.length > 0) {
         await db.productImage.createMany({ data: imageRows });
+      }
+      if (catalogItem.videos && catalogItem.videos.length > 0) {
+        await saveProductVideos(
+          product.id,
+          catalogItem.videos.map((v, idx) => ({
+            id: `sup-vid-${idx}`,
+            url: v.url,
+            posterUrl: v.posterUrl ?? null,
+            source: "supplier",
+          }))
+        ).catch(() => {});
       }
 
       for (let i = 0; i < stagedVariants.length; i++) {
@@ -812,7 +841,12 @@ export async function POST(req: Request) {
         title: catalogItem.title,
         description: catalogItem.description,
         images: catalogItem.images,
-        rawPayload: { adapter: supplier.adapterKey, isDemo: provider.isDemo, colorImages },
+        rawPayload: {
+          adapter: supplier.adapterKey,
+          isDemo: provider.isDemo,
+          colorImages,
+          videos: catalogItem.videos ?? [],
+        },
         baseCost: catalogItem.baseCost,
         shippingCost: catalogItem.shippingCost,
         lastSyncedAt: new Date(),
@@ -827,7 +861,12 @@ export async function POST(req: Request) {
         categoryHint: catalogItem.categoryHint,
         images: catalogItem.images,
         specifications: catalogItem.specifications,
-        rawPayload: { adapter: supplier.adapterKey, isDemo: provider.isDemo, colorImages },
+        rawPayload: {
+          adapter: supplier.adapterKey,
+          isDemo: provider.isDemo,
+          colorImages,
+          videos: catalogItem.videos ?? [],
+        },
         currency: catalogItem.currency,
         baseCost: catalogItem.baseCost,
         shippingCost: catalogItem.shippingCost,

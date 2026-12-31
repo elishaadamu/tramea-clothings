@@ -76,6 +76,10 @@ import {
   rankRelevantCatalogProducts,
   sanitizeChatbotReply,
 } from "../../apps/web/src/lib/chatbot-utils";
+import {
+  extractVideosFromRawPayload,
+  normalizeSafeVideoUrl,
+} from "../../apps/web/src/lib/product-video-utils";
 
 describe("Decimal-safe money math", () => {
   it("avoids IEEE-754 floating-point drift (0.10 + 0.20 = 0.30)", () => {
@@ -831,5 +835,58 @@ describe("TRAMÉA Concierge Chatbot Context & Safety", () => {
       "We source via AliExpress dropshipping from Mainland China or visit /admin/orders."
     );
     expect(scrubbed).not.toMatch(/aliexpress|dropshipping|mainland china|\/admin/i);
+  });
+});
+
+describe("Product Video Extraction & Safe URL Validation", () => {
+  it("extracts ae_video_dtos from AliExpress responses and rejects unsafe URLs", () => {
+    const parsed = normalizeAliExpressProductResponse(
+      {
+        aliexpress_ds_product_get_response: {
+          result: {
+            ae_item_base_info_dto: {
+              product_id: "100500888777666",
+              subject: "Silk Wrap Midi Dress",
+            },
+            ae_multimedia_info_dto: {
+              image_urls: "https://ae01.alicdn.com/kf/dress.jpg",
+              ae_video_dtos: {
+                ae_video_d_t_o: [
+                  {
+                    video_url: "//video.aliexpress-media.com/play/sample.mp4",
+                    poster_url: "//ae01.alicdn.com/kf/poster.jpg",
+                  },
+                  {
+                    video_url: "javascript:alert(1)",
+                  },
+                ],
+              },
+            },
+            ae_item_sku_info_dtos: { ae_item_sku_info_d_t_o: [] },
+          },
+        },
+      },
+      "100500888777666"
+    );
+
+    expect(parsed.videos).toEqual([
+      {
+        url: "https://video.aliexpress-media.com/play/sample.mp4",
+        posterUrl: "https://ae01.alicdn.com/kf/poster.jpg",
+      },
+    ]);
+
+    expect(normalizeSafeVideoUrl("http://cdn.example.com/v.mp4")).toBe("https://cdn.example.com/v.mp4");
+    expect(normalizeSafeVideoUrl("javascript:alert(1)")).toBeNull();
+    expect(normalizeSafeVideoUrl("data:text/html,hi")).toBeNull();
+
+    const extracted = extractVideosFromRawPayload({
+      videos: [
+        { url: "//cdn.example.com/clip.mp4", posterUrl: "https://cdn.example.com/p.jpg" },
+        { url: "//cdn.example.com/clip.mp4" },
+      ],
+    });
+    expect(extracted).toHaveLength(1);
+    expect(extracted[0]?.url).toBe("https://cdn.example.com/clip.mp4");
   });
 });

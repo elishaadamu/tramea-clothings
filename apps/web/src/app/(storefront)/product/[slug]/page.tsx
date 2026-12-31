@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { db } from "@tramea/database";
 import { getSessionContext } from "@/lib/auth";
 import { getProductBySlug, queryStorefrontProducts } from "@/lib/store-data";
+import { getProductVideos } from "@/lib/product-videos";
 import { ProductDetailClient } from "@/components/product-detail-client";
 import { PersonalizedShelf } from "@/components/personalized-shelf";
 
@@ -39,12 +40,13 @@ export default async function ProductDetailPage({
   const product = await getProductBySlug(slug);
   if (!product || product.status !== "ACTIVE") notFound();
 
-  const [related, session] = await Promise.all([
+  const [related, session, videos] = await Promise.all([
     queryStorefrontProducts({
       categorySlug: product.category.slug,
       pageSize: 5,
     }),
     getSessionContext(),
+    getProductVideos(product.id),
   ]);
   const relatedFiltered = related.items.filter((p) => p.id !== product.id).slice(0, 4);
 
@@ -112,6 +114,12 @@ export default async function ProductDetailPage({
             url: i.url,
             altText: i.altText,
             variantColor: i.variantColor ?? null,
+          })),
+          videos: videos.map((v) => ({
+            id: v.id,
+            url: v.url,
+            posterUrl: v.posterUrl ?? null,
+            title: v.title ?? null,
           })),
           initialColor: sp.color ?? null,
           reviewEligibility,

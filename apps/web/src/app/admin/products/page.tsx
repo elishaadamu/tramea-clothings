@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, ExternalLink, Pencil, Plus, Search, Sparkles, Star, Trash2, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, ExternalLink, Pencil, Plus, RefreshCw, Search, Sparkles, Star, Trash2, Video, X } from "lucide-react";
 import { formatMoney } from "@tramea/shared";
 import { SIZE_GUIDE_OPTIONS, type SizeGuideType } from "@/lib/size-guide";
 import { Skeleton } from "@/components/skeleton";
@@ -30,6 +30,14 @@ interface AdminImageRow {
   variantColor: string | null;
 }
 
+interface AdminVideoRow {
+  id: string;
+  url: string;
+  posterUrl?: string | null;
+  title?: string | null;
+  source?: "supplier" | "manual";
+}
+
 interface AdminProductRow {
   id: string;
   sku: string;
@@ -51,6 +59,7 @@ interface AdminProductRow {
   demoOrderCount: number;
   category: { id: string; name: string };
   images: AdminImageRow[];
+  videos?: AdminVideoRow[];
   variants: AdminVariantRow[];
 }
 
@@ -87,6 +96,10 @@ export default function AdminProductsPage() {
   const [bulkPriceInput, setBulkPriceInput] = useState("");
   const [newImageUrl, setNewImageUrl] = useState("");
   const [newImageColor, setNewImageColor] = useState("");
+  const [newVideoUrl, setNewVideoUrl] = useState("");
+  const [newVideoPoster, setNewVideoPoster] = useState("");
+  const [newVideoTitle, setNewVideoTitle] = useState("");
+  const [syncingVideo, setSyncingVideo] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
 
@@ -234,6 +247,9 @@ export default function AdminProductsPage() {
     setEditVariants(vMap);
     setNewImageUrl("");
     setNewImageColor("");
+    setNewVideoUrl("");
+    setNewVideoPoster("");
+    setNewVideoTitle("");
   }
 
   async function saveEditProduct() {
@@ -339,6 +355,44 @@ export default function AdminProductsPage() {
       }
     } finally {
       setSavingEdit(false);
+    }
+  }
+
+  async function mutateVideo(payload: Record<string, unknown>, isSync = false) {
+    if (!editing) return;
+    if (isSync) setSyncingVideo(true);
+    else setSavingEdit(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/admin/products", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: editing.id, ...payload }),
+      });
+      const d = (await res.json()) as { videos?: AdminVideoRow[]; foundCount?: number; error?: string };
+      if (!res.ok) {
+        setMsg({ kind: "err", text: d.error ?? "Failed to update product video." });
+        return;
+      }
+      const nextVideos = d.videos ?? [];
+      setProducts((prev) => prev.map((p) => (p.id === editing.id ? { ...p, videos: nextVideos } : p)));
+      setEditing((prev) => (prev ? { ...prev, videos: nextVideos } : null));
+      if (isSync) {
+        setMsg({
+          kind: "ok",
+          text:
+            (d.foundCount ?? 0) > 0
+              ? `Found and attached ${d.foundCount} video${d.foundCount === 1 ? "" : "s"} from source listing.`
+              : "No video was attached to this supplier listing. You can paste a custom MP4 URL below.",
+        });
+      } else {
+        setNewVideoUrl("");
+        setNewVideoPoster("");
+        setNewVideoTitle("");
+      }
+    } finally {
+      if (isSync) setSyncingVideo(false);
+      else setSavingEdit(false);
     }
   }
 
@@ -1237,6 +1291,110 @@ export default function AdminProductsPage() {
                     className="bg-[#161311] px-3 py-1.5 text-[10px] font-semibold uppercase text-white sm:col-span-3 disabled:opacity-50"
                   >
                     Add Image
+                  </button>
+                </div>
+              </div>
+
+              {/* Product Videos Manager */}
+              <div className="space-y-3 border border-[#d6cec2] bg-white p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em]">
+                    <Video className="h-3.5 w-3.5 text-[#8e6e3f]" />
+                    Product Videos ({editing.videos?.length ?? 0})
+                  </h3>
+                  <button
+                    type="button"
+                    disabled={syncingVideo || savingEdit}
+                    onClick={() => void mutateVideo({ syncSupplierVideo: true }, true)}
+                    className="inline-flex items-center gap-1.5 border border-[#161311] bg-white px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] hover:bg-[#161311] hover:text-[#f7f4ef] disabled:opacity-50"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${syncingVideo ? "animate-spin" : ""}`} />
+                    {syncingVideo ? "Checking..." : "Fetch Video from Source"}
+                  </button>
+                </div>
+
+                {(editing.videos?.length ?? 0) === 0 ? (
+                  <p className="text-[11px] font-light text-[#635a52]">
+                    No videos attached yet. Click <strong>Fetch Video from Source</strong> to check the listing, or paste a direct HTTPS MP4 URL below. Videos appear right beside images on the product page and can be downloaded for Reels/TikTok.
+                  </p>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {(editing.videos ?? []).map((vid) => (
+                      <div key={vid.id} className="space-y-2 border border-[#d6cec2] bg-[#f7f4ef] p-2.5 text-[10px]">
+                        <video
+                          src={vid.url}
+                          poster={vid.posterUrl ?? undefined}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          className="aspect-video w-full bg-[#161311] object-contain"
+                        />
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 truncate">
+                            <span className="border border-[#c9bfae] bg-[#efeae1] px-1.5 py-0.5 font-semibold uppercase text-[#2b241d]">
+                              {vid.source === "supplier" ? "SOURCE" : "CUSTOM"}
+                            </span>
+                            {vid.title && <span className="truncate text-[#2b241d]">{vid.title}</span>}
+                          </span>
+                          <div className="flex items-center gap-2.5">
+                            <a
+                              href={vid.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              download
+                              className="inline-flex items-center gap-1 font-semibold text-[#161311] hover:underline"
+                            >
+                              <Download className="h-3 w-3" /> Open / Download
+                            </a>
+                            <button
+                              type="button"
+                              disabled={savingEdit}
+                              onClick={() => void mutateVideo({ deleteVideoId: vid.id })}
+                              className="font-semibold text-[#8b1e24] hover:underline"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="grid gap-2 pt-2 sm:grid-cols-12">
+                  <input
+                    value={newVideoUrl}
+                    onChange={(e) => setNewVideoUrl(e.target.value)}
+                    placeholder="Add MP4 video URL (https://...)"
+                    className="border border-[#b5aa9a] px-3 py-1.5 text-xs sm:col-span-5"
+                  />
+                  <input
+                    value={newVideoPoster}
+                    onChange={(e) => setNewVideoPoster(e.target.value)}
+                    placeholder="Poster image URL (optional)"
+                    className="border border-[#b5aa9a] px-3 py-1.5 text-xs sm:col-span-3"
+                  />
+                  <input
+                    value={newVideoTitle}
+                    onChange={(e) => setNewVideoTitle(e.target.value)}
+                    placeholder="Label (optional)"
+                    className="border border-[#b5aa9a] px-3 py-1.5 text-xs sm:col-span-2"
+                  />
+                  <button
+                    type="button"
+                    disabled={!newVideoUrl.trim() || savingEdit}
+                    onClick={() =>
+                      void mutateVideo({
+                        addVideo: {
+                          url: newVideoUrl.trim(),
+                          posterUrl: newVideoPoster.trim() || null,
+                          title: newVideoTitle.trim() || null,
+                        },
+                      })
+                    }
+                    className="bg-[#161311] px-3 py-1.5 text-[10px] font-semibold uppercase text-white sm:col-span-2 disabled:opacity-50"
+                  >
+                    Add Video
                   </button>
                 </div>
               </div>

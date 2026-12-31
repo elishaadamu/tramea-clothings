@@ -8,12 +8,20 @@ import {
   notifySubscribersOfNewProduct,
   notifySubscribersOfNewProducts,
 } from "@/lib/newsletter-alerts";
+import {
+  getAllProductVideosMap,
+  getProductVideos,
+  normalizeSafeVideoUrl,
+  saveProductVideos,
+} from "@/lib/product-videos";
+import { safeDecryptCredentials } from "@/lib/integrations";
+import { AliExpressProvider } from "@tramea/supplier-aliexpress";
 
 export async function GET() {
   try {
     await requireAdminApi("products:read");
     const store = await getDefaultStore();
-    const [rawProducts, demoSupplierProductCount] = await Promise.all([
+    const [rawProducts, demoSupplierProductCount, videosMap] = await Promise.all([
       db.product.findMany({
         orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
         include: {
@@ -29,6 +37,7 @@ export async function GET() {
       db.supplierProduct.count({
         where: { supplier: { storeId: store.id, isDemo: true } },
       }),
+      getAllProductVideosMap(),
     ]);
 
     const products = rawProducts.map(({ orderItems, ...rest }) => {
@@ -40,6 +49,7 @@ export async function GET() {
       }
       return {
         ...rest,
+        videos: videosMap[rest.id] ?? [],
         liveOrderCount: liveOrderIds.size,
         demoOrderCount: demoOrderIds.size,
       };
@@ -160,6 +170,9 @@ export async function PATCH(req: Request) {
       deleteImageId?: string;
       setPrimaryImageId?: string;
       updateImage?: { id: string; variantColor?: string | null };
+      addVideo?: { url: string; posterUrl?: string | null; title?: string | null };
+      deleteVideoId?: string;
+      syncSupplierVideo?: boolean;
     };
     const store = await getDefaultStore();
 
@@ -240,6 +253,93 @@ export async function PATCH(req: Request) {
       include: { variants: true, images: true },
     });
     if (!before) return NextResponse.json({ error: "Product not found" }, { status: 404 });
+
+    // Dedicated product video mutations (zero-migration Notification store)
+    if (body.addVideo) {
+      const safeUrl = normalizeSafeVideoUrl(body.addVideo.url);
+      if (!safeUrl) {
+        return NextResponse.json(
+          { error: "Please enter a valid HTTPS video URL (e.g., https://.../clip.mp4)." },
+          { status: 422 }
+        );
+      }
+      const existingVideos = await getProductVideos(before.id);
+      const nextVideos = await saveProductVideos(before.id, [
+        ...existingVideos,
+        {
+          id: `vid-${Date.now().toString(36)}`,
+          url: safeUrl,
+          posterUrl: normalizeSafeVideoUrl(body.addVideo.posterUrl),
+          title: body.addVideo.title?.trim() || null,
+          source: "manual",
+        },
+      ]);
+      return NextResponse.json({ videos: nextVideos });
+    }
+
+    if (body.deleteVideoId) {
+      const existingVideos = await getProductVideos(before.id);
+      const nextVideos = await saveProductVideos(
+        before.id,
+        existingVideos.filter((v) => v.id !== body.deleteVideoId)
+      );
+      return NextResponse.json({ videos: nextVideos });
+    }
+
+    if (body.syncSupplierVideo) {
+      const sp = await db.supplierProduct.findFirst({
+        where: { importedProductId: before.id },
+        orderBy: { updatedAt: "desc" },
+        include: { supplier: true },
+      });
+      if (!sp || sp.supplier.adapterKey !== "aliexpress") {
+        return NextResponse.json(
+          { error: "This product is not linked to an external video-capable listing." },
+          { status: 404 }
+        );
+      }
+      const rec = await db.integrationCredential.findUnique({
+        where: {
+          storeId_providerKey_environment: {
+            storeId: store.id,
+            providerKey: "aliexpress",
+            environment: "SANDBOX",
+          },
+        },
+      });
+      const provider = new AliExpressProvider(safeDecryptCredentials(rec));
+      const fetched = await provider.getProduct(sp.externalProductId);
+      const foundVideos = fetched.videos ?? [];
+      if (foundVideos.length > 0) {
+        const currentPayload =
+          sp.rawPayload && typeof sp.rawPayload === "object" && !Array.isArray(sp.rawPayload)
+            ? (sp.rawPayload as Record<string, unknown>)
+            : {};
+        await db.supplierProduct.update({
+          where: { id: sp.id },
+          data: {
+            rawPayload: {
+              ...currentPayload,
+              videos: foundVideos,
+            },
+          },
+        });
+      }
+      const existingVideos = await getProductVideos(before.id);
+      const nextVideos =
+        foundVideos.length > 0
+          ? await saveProductVideos(before.id, [
+              ...existingVideos,
+              ...foundVideos.map((v, idx) => ({
+                id: `sup-vid-${Date.now().toString(36)}-${idx}`,
+                url: v.url,
+                posterUrl: v.posterUrl ?? null,
+                source: "supplier" as const,
+              })),
+            ])
+          : existingVideos;
+      return NextResponse.json({ videos: nextVideos, foundCount: foundVideos.length });
+    }
 
     const normalizeMoney = (raw: string | undefined | null): string | null => {
       if (raw === null || raw === undefined || raw.trim() === "") return null;

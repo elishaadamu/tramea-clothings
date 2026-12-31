@@ -307,6 +307,31 @@ export function normalizeAliExpressProductResponse(
     .map((u) => normalizeImageUrl(u))
     .filter((u): u is string => Boolean(u));
 
+  // Videos: `ae_multimedia_info_dto.ae_video_dtos.ae_video_d_t_o` (array or single object)
+  const videoRoot =
+    (multi?.ae_video_dtos as Record<string, unknown> | undefined) ??
+    (multi?.ae_video_list as Record<string, unknown> | undefined) ??
+    (result.ae_video_dtos as Record<string, unknown> | undefined);
+  const rawVideos = asArray(
+    (videoRoot?.ae_video_d_t_o as Record<string, unknown>[] | undefined) ??
+      (videoRoot?.ae_video_dto as Record<string, unknown>[] | undefined) ??
+      (Array.isArray(videoRoot) ? (videoRoot as Record<string, unknown>[]) : [])
+  );
+  const seenVideoUrls = new Set<string>();
+  const videos: Array<{ url: string; posterUrl?: string | null }> = [];
+  for (const v of rawVideos) {
+    const rawUrl = String(v.video_url ?? v.media_url ?? v.url ?? "").trim();
+    if (!rawUrl) continue;
+    const normalized = rawUrl.startsWith("//")
+      ? `https:${rawUrl}`
+      : rawUrl.replace(/^http:\/\//i, "https://");
+    if (!/^https:\/\//i.test(normalized) || seenVideoUrls.has(normalized)) continue;
+    seenVideoUrls.add(normalized);
+    const posterRaw = v.poster_url ?? v.cover_url ?? v.thumbnail_url ?? null;
+    const posterUrl = posterRaw ? normalizeImageUrl(posterRaw) : null;
+    videos.push({ url: normalized, posterUrl });
+  }
+
   // Specs
   const propsRoot = result.ae_item_properties as Record<string, unknown> | undefined;
   const propsList = asArray(
@@ -401,6 +426,7 @@ export function normalizeAliExpressProductResponse(
     description: plainDesc,
     categoryHint: inferCategoryHint(title),
     images,
+    ...(videos.length > 0 ? { videos } : {}),
     currency,
     baseCost,
     shippingCost: "0.00",

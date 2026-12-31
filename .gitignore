@@ -40,3 +40,6 @@ Thumbs.db
 
 # Private business certificates (keep local only)
 Tramea Clothings Businesses-10096488.pdf
+
+# Local rendered marketing videos
+marketing/*.mp4
