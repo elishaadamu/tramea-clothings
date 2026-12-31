@@ -324,10 +324,10 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
   const sizeGuide = resolvedSizeGuide.guide;
 
   return (
-    <div className="mx-auto max-w-[1400px] px-6 py-12 lg:px-10">
-      <div className="grid gap-12 lg:grid-cols-12">
-        {/* Image Gallery */}
-        <div className="min-w-0 lg:col-span-7">
+    <div className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
+      <div className="grid gap-8 lg:grid-cols-12 lg:items-start lg:gap-10">
+        {/* Image Gallery (compact, frameless main image) */}
+        <div className="min-w-0 lg:col-span-5">
           <div className="w-full">
             <div
               onPointerEnter={(e) => {
@@ -347,8 +347,8 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
               onPointerLeave={() => {
                 setMagnify((prev) => (prev.active ? { ...prev, active: false } : prev));
               }}
-              className={`relative flex aspect-[4/5] max-h-[56vh] w-full items-center justify-center overflow-hidden rounded-2xl border border-[#e5ded3] sm:max-h-[66vh] lg:max-h-[80vh] ${
-                activeVideo ? "bg-[#161311]" : "bg-white lg:cursor-crosshair"
+              className={`relative flex aspect-[4/5] max-h-[48vh] w-full items-center justify-center overflow-hidden rounded-xl sm:max-h-[56vh] lg:max-h-[64vh] ${
+                activeVideo ? "bg-[#161311]" : "bg-transparent lg:cursor-crosshair"
               }`}
             >
               {activeVideo ? (
@@ -402,7 +402,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
             </div>
 
             {(product.images.length > 1 || videos.length > 0) && (
-              <div className="mt-3 grid w-full grid-cols-4 gap-2.5 sm:grid-cols-5 lg:grid-cols-6">
+              <div className="mt-3 grid w-full grid-cols-4 gap-2 sm:grid-cols-5">
                 {videos.map((vid, vi) => (
                   <button
                     key={vid.id}
@@ -412,10 +412,10 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
                       setActiveVideoIdx(vi);
                     }}
                     aria-label={vid.title ? `Play video: ${vid.title}` : `Play product video ${vi + 1}`}
-                    className={`relative aspect-square w-full overflow-hidden rounded-lg border bg-[#161311] transition ${
+                    className={`relative aspect-square w-full overflow-hidden rounded-lg bg-[#161311] p-0 transition ${
                       activeVideoIdx === vi
-                        ? "border-[#a83823] ring-1 ring-[#a83823]"
-                        : "border-[#e5ded3] opacity-90 hover:border-[#b5aa9a] hover:opacity-100"
+                        ? "ring-2 ring-[#a83823] ring-offset-2 ring-offset-[#f7f4ef]"
+                        : "opacity-90 hover:opacity-100"
                     }`}
                   >
                     <img
@@ -423,7 +423,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
                       alt=""
                       aria-hidden="true"
                       referrerPolicy="no-referrer"
-                      className="h-full w-full object-cover object-top opacity-70"
+                      className="block h-full w-full object-cover object-top opacity-75"
                     />
                     <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-[#161311]/35 text-[#fbf9f6]">
                       <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#161311]/85 ring-1 ring-[#fbf9f6]/60">
@@ -443,17 +443,17 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
                       setActiveVideoIdx(null);
                       setActiveImageIdx(i);
                     }}
-                    className={`aspect-square w-full overflow-hidden rounded-lg border bg-white transition ${
+                    className={`aspect-square w-full overflow-hidden rounded-lg p-0 transition ${
                       activeVideoIdx === null && i === activeImageIdx
-                        ? "border-[#a83823] ring-1 ring-[#a83823]"
-                        : "border-[#e5ded3] opacity-80 hover:border-[#b5aa9a] hover:opacity-100"
+                        ? "ring-2 ring-[#a83823] ring-offset-2 ring-offset-[#f7f4ef]"
+                        : "opacity-85 hover:opacity-100"
                     }`}
                   >
                     <img
                       src={img.url}
                       alt={img.altText}
                       referrerPolicy="no-referrer"
-                      className="h-full w-full object-cover object-top"
+                      className="block h-full w-full object-cover object-top"
                     />
                   </button>
                 ))}
@@ -462,12 +462,12 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
           </div>
         </div>
 
-        {/* Product Info & Variant Purchase Panel */}
-        <div className="min-w-0 lg:col-span-5">
+        {/* Product Info, Styles & Variant Purchase Panel */}
+        <div className="min-w-0 lg:col-span-7">
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6e542e]">
             {product.categoryName}
           </p>
-          <h1 className="mt-2 font-serif text-3xl font-normal leading-tight sm:text-4xl lg:text-5xl">
+          <h1 className="mt-1.5 font-serif text-2xl font-normal leading-snug sm:text-[1.75rem] lg:text-[2rem]">
             {product.title}
           </h1>
           {product.subtitle && (
@@ -537,7 +537,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
                     >
                       {c.imageUrl ? (
                         <span
-                          className={`relative inline-flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden border border-[#b5aa9a] bg-[#f1ede6] ${
+                          className={`relative inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-[#f1ede6] p-0 ${
                             !c.inStock ? "opacity-45" : ""
                           }`}
                         >
@@ -546,7 +546,7 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
                             alt=""
                             aria-hidden="true"
                             referrerPolicy="no-referrer"
-                            className="h-full w-full object-cover"
+                            className="block h-full w-full object-cover object-top"
                           />
                           {active && (
                             <span className="absolute inset-0 flex items-center justify-center bg-[#161311]/45">
