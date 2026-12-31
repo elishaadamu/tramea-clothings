@@ -325,10 +325,10 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 py-5 sm:px-6 lg:px-10 lg:py-6">
-      <div className="grid gap-6 lg:grid-cols-12 lg:items-start lg:gap-9">
+      <div className="grid gap-6 lg:grid-cols-12 lg:items-start lg:gap-10">
         {/* Image Gallery (fits cleanly alongside all styles within 100vh) */}
-        <div className="min-w-0 lg:col-span-5">
-          <div className="w-full">
+        <div className="min-w-0 lg:col-span-7">
+          <div className="mx-auto w-full lg:max-w-[620px]">
             <div
               className={`relative flex h-[44vh] w-full items-center justify-center overflow-hidden rounded-xl sm:h-[50vh] lg:h-[52vh] lg:max-h-[470px] ${
                 activeVideo ? "bg-[#161311]" : "bg-transparent"
@@ -466,8 +466,8 @@ export function ProductDetailClient({ product }: ProductDetailProps) {
           </div>
         </div>
 
-        {/* Product Info, Styles & Variant Purchase Panel */}
-        <div className="min-w-0 lg:col-span-7">
+        {/* Product Info, Styles & Variant Purchase Panel (compact width) */}
+        <div className="min-w-0 lg:col-span-5 lg:max-w-[490px]">
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6e542e]">
             {product.categoryName}
           </p>
